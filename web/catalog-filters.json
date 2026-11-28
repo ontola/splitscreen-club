@@ -1,5 +1,5 @@
 {
-  "about": "Platform browser = games the browser host lists in browser_library (ids may end in -warp) or games whose platforms include browser. One definition of the store's filters and sort orders (Featured = featured listings first, then catalog order; other sorts break ties in Featured order), used by the website (/catalog) and the Flutter app (mobile/lib/catalog_filter_spec.dart). Change it here; both test suites run the cases below, so the two stores cannot drift.",
+  "about": "Platform browser = games the browser host lists in browser_library (ids may end in -warp) or games whose platforms include browser. One definition of the store's filters and sort orders (Featured = featured listings first, then catalog order; other sorts break ties in Featured order), used by the website (/catalog) and the Flutter app (mobile/lib/catalog_filter_spec.dart). availability says what each store card offers on this device; the Warp lobby catalog (warp-game-engine lobbies/game-room) uses the same order and room reasons. Change it here; both test suites run the cases below, so the two stores cannot drift.",
   "version": 1,
   "players": [1, 2, 3, 4, 5, 6, 8],
   "price": [
@@ -41,6 +41,14 @@
     {"id": "free", "label": "Free first", "short": "Free"},
     {"id": "liked", "label": "Most liked", "short": "Liked"}
   ],
+  "availability": {
+    "about": "What a store card offers outside a room, on this device. device.os: windows, mac, linux or phone (phones and tablets). device.hosts_here: this device runs the browser host (a computer browser with WebGPU, or the Android app). device.desktop_app: this browser has seen the desktop app. Rules, first match wins: hosts_here and the game is in browser_library: play. os phone: none (cover only). platforms include os: open_app with desktop_app, else get_app (to /get?game=ID). In browser_library: unavailable needs_webgpu. One desktop platform: unavailable only. Else unavailable not_on (os). Every card on a computer gets a button or its reason, so no card is left without one. In a room the host decides: playable games get Play and Queue, the rest are dimmed with the host's reason (room_reasons, from the Warp lobby's shortfall and hardware_note). The Featured sort (the default) orders games by rank, lowest first, then in Featured order; in a room playable games come first. The Warp lobby catalog does the same with the games that fit the party.",
+    "labels": {"play": "Play", "open_app": "Open in app", "get_app": "Get for {platform}"},
+    "reasons": {"needs_webgpu": "Needs a WebGPU browser", "only": "{platform} only", "not_on": "Not on {platform}"},
+    "rank": {"play": 0, "open_app": 0, "get_app": 1, "none": 1, "unavailable": 2},
+    "dim": ["unavailable"],
+    "room_reasons": ["Needs {n} players", "Needs {n} controllers", "Needs {n} phones", "Needs a phone", "Needs controllers", "One player per keyboard", "Too many players", "May stutter here"]
+  },
   "cases": {
     "games": [
       {"id": "a", "title": "Älpine Rush", "tagline": "Ski race", "developer": "Ontola", "tags": ["Racing", "coop"], "players": {"min": 1, "max": 4}, "price": "free", "platforms": ["windows", "mac"], "match_minutes": 5, "added": 300, "updated": 300},
@@ -73,6 +81,14 @@
     ],
     "tags": [
       {"tags": ["Racing", "coop", " Co-Op ", "Split Screen", "local_multiplayer"], "expect": ["racing", "co-op", "splitscreen", "local-multiplayer"]}
+    ],
+    "availability": [
+      {"device": {"os": "windows", "hosts_here": true, "desktop_app": false}, "expect": {"a": "play Play", "b": "get_app Get for Windows", "c": "play Play"}, "featured": ["a", "c", "b"]},
+      {"device": {"os": "mac", "hosts_here": false, "desktop_app": false}, "expect": {"a": "get_app Get for macOS", "b": "unavailable Windows only", "c": "unavailable Needs a WebGPU browser"}, "featured": ["a", "b", "c"]},
+      {"device": {"os": "mac", "hosts_here": false, "desktop_app": true}, "expect": {"a": "open_app Open in app", "b": "unavailable Windows only", "c": "unavailable Needs a WebGPU browser"}, "featured": ["a", "b", "c"]},
+      {"device": {"os": "linux", "hosts_here": false, "desktop_app": false}, "expect": {"a": "unavailable Needs a WebGPU browser", "b": "unavailable Windows only", "c": "get_app Get for Linux"}, "featured": ["c", "b", "a"]},
+      {"device": {"os": "phone", "hosts_here": false, "desktop_app": false}, "expect": {"a": "none", "b": "none", "c": "none"}, "featured": ["b", "a", "c"]},
+      {"device": {"os": "phone", "hosts_here": true, "desktop_app": false}, "expect": {"a": "play Play", "b": "none", "c": "play Play"}, "featured": ["a", "c", "b"]}
     ]
   }
 }

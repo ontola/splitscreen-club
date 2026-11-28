@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -92,6 +93,26 @@ class _CatalogSectionState extends State<CatalogSection> {
     BrowserHostBlocker.app => Apps.supported,
     _ => false,
   };
+
+  /// The device the cards are for (web/catalog-filters.json
+  /// "availability"): its system, whether it hosts browser games itself,
+  /// and whether this browser has seen the desktop app.
+  late final CardDevice _device = CardDevice(
+    os: browserHostBlocker() == BrowserHostBlocker.phone
+        ? 'phone'
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.windows => 'windows',
+            TargetPlatform.macOS => 'mac',
+            TargetPlatform.linux => 'linux',
+            _ => 'phone',
+          },
+    hostsHere: _hostsHere,
+    desktopApp: desktopAppSeen(),
+  );
+
+  /// What [game]'s card offers outside a room.
+  CardAvailability _offer(CatalogGame game) =>
+      cardAvailability(game.platforms, _browser.containsKey(game.id), _device);
 
   @override
   void initState() {
@@ -255,6 +276,23 @@ class _CatalogSectionState extends State<CatalogSection> {
       if (mounted) toast(context, e.message);
     } finally {
       if (mounted) setState(() => _adding.remove(game.id));
+    }
+  }
+
+  /// Outside a room, the card's button: play here, open the desktop app on
+  /// the game, or get the desktop app for it.
+  void _playOffer(CatalogGame game) {
+    final id = Uri.encodeQueryComponent(game.id);
+    switch (_offer(game).offer) {
+      case CardOffer.play:
+        _playHere(game);
+      case CardOffer.openApp:
+        unawaited(launchUrl(Uri.parse('gamenight://play/$id')));
+      case CardOffer.getApp:
+        unawaited(launchUrl(Uri.parse('$apiOrigin/get?game=$id'),
+            webOnlyWindowName: '_self'));
+      case CardOffer.none || CardOffer.unavailable:
+        break;
     }
   }
 
@@ -746,8 +784,9 @@ class _CatalogSectionState extends State<CatalogSection> {
           if (value.playable) key,
       };
 
-  /// The chosen order; in the Featured order, games the room's host can
-  /// play come first.
+  /// The chosen order. In the Featured order (the default) what you can
+  /// play now comes first, as in the lobby's catalog: in a room what the
+  /// room's host can play, elsewhere by [CardAvailability.rank].
   List<CatalogGame> _sorted(List<CatalogGame> list) {
     final games = sortCatalog(
       list,
@@ -756,7 +795,8 @@ class _CatalogSectionState extends State<CatalogSection> {
       ratings: _ratings,
     );
     if (_sort != CatalogSort.store) return games;
-    if (!_inRoom || _host.isEmpty) return games;
+    if (!_inRoom) return byRank(games, (g) => _offer(g).rank);
+    if (_host.isEmpty) return games;
     final playable = [
       for (final g in games)
         if (_host[g.id]?.playable ?? false) g,
@@ -782,9 +822,10 @@ class _CatalogSectionState extends State<CatalogSection> {
         final width = (box.maxWidth - gap * (columns - 1)) / columns;
         // Until the host says which games it has, cards are for browsing only.
         final queueable = _inRoom && _host.isNotEmpty;
-        bool here(CatalogGame g) =>
-            !_inRoom && _hostsHere && _browser.containsKey(g.id);
-        final row = queueable || games.any(here);
+        CardAvailability? offer(CatalogGame g) => _inRoom ? null : _offer(g);
+        final row = queueable ||
+            games.any(
+                (g) => offer(g)?.offer != CardOffer.none && offer(g) != null);
         final extent = width * 4 / 3 + (row ? GameCard.queueRow : 0);
         return GridView.builder(
           shrinkWrap: true,
@@ -806,11 +847,11 @@ class _CatalogSectionState extends State<CatalogSection> {
               inRoom: queueable,
               playable: host?.playable ?? false,
               unavailable: host?.unavailable,
-              playsHere: here(game),
+              offer: offer(game),
               row: row,
               adding: _adding.contains(game.id),
               onAdd: () => _add(game),
-              onPlay: () => queueable ? _playNow(game) : _playHere(game),
+              onPlay: () => queueable ? _playNow(game) : _playOffer(game),
             );
           },
         );
@@ -822,15 +863,17 @@ class _CatalogSectionState extends State<CatalogSection> {
 /// One game in the catalog: its cover (the art carries the title; the
 /// game page has the rest) and what you can do with it. In a room: Play
 /// (start it now on the room's TV) and Queue, or why the room can't start
-/// it. Outside a room: Play, when this device runs the game itself.
+/// it. Outside a room: what this device can do with it ([offer]): Play,
+/// Open in app, Get for Windows, or why it can't (dimmed), as
+/// web/catalog-filters.json "availability" says.
 class GameCard extends StatelessWidget {
   final CatalogGame game;
   final VoidCallback onOpen;
   final bool inRoom;
   final bool playable;
 
-  /// Outside a room: this device runs the game itself (Play starts it).
-  final bool playsHere;
+  /// Outside a room: what the card offers on this device.
+  final CardAvailability? offer;
 
   /// In a room, the host has it but can't start it now: why ("Needs 2
   /// players"). Null: the host doesn't have it.
@@ -845,26 +888,27 @@ class GameCard extends StatelessWidget {
   /// get the room for it).
   final bool row;
 
-  const GameCard({
+  GameCard({
     super.key,
     required this.game,
     required this.onOpen,
     this.inRoom = false,
     this.playable = false,
-    this.playsHere = false,
+    this.offer,
     this.unavailable,
     this.adding = false,
     this.onAdd,
     this.onPlay,
     bool? row,
-  }) : row = row ?? (inRoom || playsHere);
+  }) : row =
+            row ?? (inRoom || (offer != null && offer.offer != CardOffer.none));
 
   /// Height under the cover for the button row.
   static const queueRow = 44.0;
 
   @override
   Widget build(BuildContext context) {
-    final dim = inRoom && !playable;
+    final dim = inRoom ? !playable : (offer?.dim ?? false);
     final cover = Tooltip(
       message: game.title,
       waitDuration: const Duration(milliseconds: 600),
@@ -890,7 +934,9 @@ class GameCard extends StatelessWidget {
       ),
       onPressed: adding ? null : onPlay,
       icon: const Icon(Icons.play_arrow_rounded, size: 20),
-      label: const Text('Play', maxLines: 1),
+      label: Text(
+          !inRoom && offer?.offer == CardOffer.openApp ? offer!.text : 'Play',
+          maxLines: 1),
     );
     Widget? buttons;
     if (inRoom && playable) {
@@ -926,8 +972,32 @@ class GameCard extends StatelessWidget {
           style: const TextStyle(fontSize: 12, color: GnColors.muted),
         ),
       );
-    } else if (playsHere) {
+    } else if (offer?.offer case CardOffer.play || CardOffer.openApp) {
       buttons = play;
+    } else if (offer?.offer == CardOffer.getApp) {
+      // A secondary button (white 10 %, DESIGN.md "Button"): it gets the
+      // game rather than starting it.
+      buttons = FilledButton.icon(
+        key: const ValueKey('card-get'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 36),
+          padding: compact,
+          backgroundColor: Colors.white.withValues(alpha: 0.10),
+          foregroundColor: GnColors.text,
+        ),
+        onPressed: onPlay,
+        icon: const Icon(Icons.download_rounded, size: 18),
+        label: Text(offer!.text, maxLines: 1, overflow: TextOverflow.ellipsis),
+      );
+    } else if (offer?.offer == CardOffer.unavailable) {
+      buttons = Center(
+        child: Text(
+          offer!.text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12, color: GnColors.muted),
+        ),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

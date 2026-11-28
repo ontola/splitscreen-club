@@ -62,9 +62,52 @@ void main() {
     }
   });
 
+  availabilityTests();
+
   test('shared tag cases', () {
     for (final c in cases['tags'] as List) {
       expect(normalizeTags((c['tags'] as List).cast<String>()), c['expect']);
+    }
+  });
+}
+
+void availabilityTests() {
+  final spec =
+      jsonDecode(File('../web/catalog-filters.json').readAsStringSync())
+          as Map<String, dynamic>;
+  final a = spec['availability'] as Map<String, dynamic>;
+  final cases = spec['cases'] as Map<String, dynamic>;
+  final games = parseCatalog(cases['games'] as List);
+  final browser = browserGameIds(cases['browser_library']);
+
+  test('availability matches the shared definition', () {
+    expect(cardOfferLabels, a['labels']);
+    expect(cardOfferReasons, a['reasons']);
+    expect(cardOfferRank, a['rank']);
+    expect(cardOfferDim, a['dim']);
+    expect(cardOfferIds.values.toSet(), (a['rank'] as Map).keys.toSet());
+  });
+
+  test('shared availability cases', () {
+    for (final c in cases['availability'] as List) {
+      final d = c['device'] as Map;
+      final device = CardDevice(
+          os: d['os'] as String,
+          hostsHere: d['hosts_here'] as bool,
+          desktopApp: d['desktop_app'] as bool);
+      CardAvailability of(CatalogGame g) =>
+          cardAvailability(g.platforms, browser.contains(g.id), device);
+      for (final g in games) {
+        final got = of(g);
+        expect(
+            [cardOfferIds[got.offer], if (got.text.isNotEmpty) got.text]
+                .join(' '),
+            (c['expect'] as Map)[g.id],
+            reason: '$d ${g.id}');
+      }
+      final featured =
+          byRank(sortCatalog(games, CatalogSort.store), (g) => of(g).rank);
+      expect([for (final g in featured) g.id], c['featured'], reason: '$d');
     }
   });
 }

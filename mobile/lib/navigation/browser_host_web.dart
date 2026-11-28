@@ -22,3 +22,13 @@ BrowserHostBlocker? browserHostBlocker() {
 
 /// Whether this browser can run the browser host (/play/).
 bool canHostInThisBrowser() => browserHostBlocker() == null;
+
+/// Whether this browser has seen the desktop app (the website's
+/// play-model.mjs `gamenight_desktop_seen_v1`; /app/ shares its origin).
+bool desktopAppSeen() {
+  try {
+    return web.window.localStorage.getItem('gamenight_desktop_seen_v1') == '1';
+  } catch (_) {
+    return false;
+  }
+}

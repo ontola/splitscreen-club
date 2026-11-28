@@ -90,6 +90,15 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      # The store shows the Warp lobby's reasons for games a room can't
+      # play; web/catalog-filters.json lists the same words.
+      - uses: actions/checkout@v4
+        with:
+          repository: ontola/warp-game-engine
+          path: warp
+          sparse-checkout: lobbies/game-room/src/host.rs
+          sparse-checkout-cone-mode: false
+      - run: python3 ../scripts/check-room-reasons.py ../warp
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -152,3 +152,108 @@ bool searchMatches(String query, String text) {
       .where((word) => word.isNotEmpty)
       .every(haystack.contains);
 }
+
+/// What a store card offers outside a room ("availability" in
+/// web/catalog-filters.json).
+enum CardOffer { play, openApp, getApp, none, unavailable }
+
+/// The spec's ids for [CardOffer], as in its rank and cases.
+const cardOfferIds = {
+  CardOffer.play: 'play',
+  CardOffer.openApp: 'open_app',
+  CardOffer.getApp: 'get_app',
+  CardOffer.none: 'none',
+  CardOffer.unavailable: 'unavailable',
+};
+
+const cardOfferLabels = {
+  'play': 'Play',
+  'open_app': 'Open in app',
+  'get_app': 'Get for {platform}',
+};
+const cardOfferReasons = {
+  'needs_webgpu': 'Needs a WebGPU browser',
+  'only': '{platform} only',
+  'not_on': 'Not on {platform}',
+};
+
+/// Featured order: lower rank first, then Featured order.
+const cardOfferRank = {
+  'play': 0,
+  'open_app': 0,
+  'get_app': 1,
+  'none': 1,
+  'unavailable': 2,
+};
+const cardOfferDim = ['unavailable'];
+
+/// The device a store card is shown on. [os] is windows, mac, linux or
+/// phone (phones and tablets).
+class CardDevice {
+  final String os;
+
+  /// Runs the browser host: a computer browser with WebGPU, or the
+  /// Android app.
+  final bool hostsHere;
+
+  /// This browser has seen the desktop app.
+  final bool desktopApp;
+  const CardDevice(
+      {required this.os, this.hostsHere = false, this.desktopApp = false});
+}
+
+/// A card's offer and the words on it: the button label, or the reason
+/// for [CardOffer.unavailable]; empty for [CardOffer.none].
+class CardAvailability {
+  final CardOffer offer;
+  final String text;
+  const CardAvailability(this.offer, [this.text = '']);
+  int get rank => cardOfferRank[cardOfferIds[offer]]!;
+  bool get dim => cardOfferDim.contains(cardOfferIds[offer]);
+}
+
+const _desktopOs = ['windows', 'mac', 'linux'];
+
+/// What the card of a game on [platforms] offers on [device]. [inBrowser]:
+/// the browser host's library has it.
+CardAvailability cardAvailability(
+    List<String> platforms, bool inBrowser, CardDevice device) {
+  String platform(String os) => platformOptions[os] ?? os;
+  if (device.hostsHere && inBrowser) {
+    return CardAvailability(CardOffer.play, cardOfferLabels['play']!);
+  }
+  if (!_desktopOs.contains(device.os)) {
+    return const CardAvailability(CardOffer.none);
+  }
+  if (platforms.contains(device.os)) {
+    return device.desktopApp
+        ? CardAvailability(CardOffer.openApp, cardOfferLabels['open_app']!)
+        : CardAvailability(
+            CardOffer.getApp,
+            cardOfferLabels['get_app']!
+                .replaceAll('{platform}', platform(device.os)));
+  }
+  if (inBrowser) {
+    return CardAvailability(
+        CardOffer.unavailable, cardOfferReasons['needs_webgpu']!);
+  }
+  final desktop = platforms.where(_desktopOs.contains).toList();
+  return CardAvailability(
+      CardOffer.unavailable,
+      desktop.length == 1
+          ? cardOfferReasons['only']!
+              .replaceAll('{platform}', platform(desktop.single))
+          : cardOfferReasons['not_on']!
+              .replaceAll('{platform}', platform(device.os)));
+}
+
+/// [games] in [rank] order, keeping their order within a rank (a stable
+/// sort).
+List<T> byRank<T>(List<T> games, int Function(T) rank) {
+  final indexed = [for (var i = 0; i < games.length; i++) (i, games[i])];
+  indexed.sort((a, b) {
+    final r = rank(a.$2) - rank(b.$2);
+    return r != 0 ? r : a.$1 - b.$1;
+  });
+  return [for (final (_, g) in indexed) g];
+}
