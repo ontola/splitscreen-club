@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../layout.dart';
 import '../navigation/open_website.dart';
 
-/// Sign in with a GameNight account: GameNight emails an 8-digit code.
+/// Sign in with a GameNight account: GameNight emails a 6-digit code.
 /// Pops with true once signed in.
 class SignInScreen extends StatefulWidget {
   final AppState state;
@@ -132,22 +132,22 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Text(_busy ? 'Sending…' : 'Email me a code'),
             )
           else ...[
-            Hint('We sent an 8-digit code to ${_email.text.trim()}. '
+            Hint('We sent a 6-digit code to ${_email.text.trim()}. '
                 'Open the email link on this device, or paste the code here. It expires in 10 minutes.'),
             const SizedBox(height: 12),
             TextField(
               controller: _code,
               autofocus: true,
               keyboardType: TextInputType.number,
-              maxLength: 8,
+              maxLength: 6,
               textAlign: TextAlign.center,
               style: const TextStyle(
                   fontSize: 26, letterSpacing: 8, fontFamily: 'monospace'),
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration:
-                  const InputDecoration(hintText: '········', counterText: ''),
+                  const InputDecoration(hintText: '······', counterText: ''),
               onChanged: (v) {
-                if (v.length == 8) _verify();
+                if (v.length == 6) _verify();
               },
             ),
             const SizedBox(height: 12),

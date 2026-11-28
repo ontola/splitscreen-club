@@ -381,11 +381,12 @@ class CloudApi {
     return true;
   }
 
-  /// Emails an 8-digit code (and a link) to [email].
+  /// Emails a 6-digit code (and a link) to [email].
   Future<void> requestCode(String email, {String? returnTo}) async {
     final response = await _raw('POST', '/auth/email/request', body: {
       'email': email.trim(),
       'client': browserCookies ? 'browser' : 'app',
+      'code_digits': 6,
       if (browserCookies) 'return_to': returnTo ?? '/app/'
     });
     switch (response.statusCode) {
@@ -426,7 +427,7 @@ class CloudApi {
         emailBinding = null;
         return;
       case 400:
-        throw const ApiError('The code has 8 digits.');
+        throw const ApiError('The code has 6 digits.');
       case 401:
         throw const ApiError(
             'That code is wrong or expired. Check it, or ask for a new one.');
@@ -575,7 +576,7 @@ class CloudApi {
       'request': request,
       'code': code.trim()
     }, errors: const {
-      400: 'Enter the 8-digit code from the email.',
+      400: 'Enter the 6-digit code from the email.',
       403: 'That code is wrong or has expired.',
       409: 'Another Splitscreen Club account already uses this email.',
     }) as Map;

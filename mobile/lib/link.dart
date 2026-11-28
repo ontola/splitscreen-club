@@ -128,7 +128,7 @@ HostLink parseHostLink(String input) {
           pair != null && pair.isNotEmpty && pair.length <= 200 ? pair : null);
 }
 
-/// The link in the sign-in email: `https://gamenight.ontola.io/auth/app#code=12345678`.
+/// The link in the sign-in email: `https://gamenight.ontola.io/auth/app#code=123456`.
 /// On Android it opens the app, which finishes the sign-in it started.
 class SignInLink {
   final String code;
@@ -146,7 +146,7 @@ class SignInLink {
       return null;
     }
     final code = fragment['code'];
-    if (code == null || !RegExp(r'^\d{8}$').hasMatch(code)) return null;
+    if (code == null || !RegExp(r'^(\d{6}|\d{8})$').hasMatch(code)) return null;
     return SignInLink(code);
   }
 }

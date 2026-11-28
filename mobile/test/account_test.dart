@@ -150,6 +150,7 @@ void main() {
     await state.requestSignInCode(' Joep@Example.com ');
     expect(state.accountEmail, 'joep@example.com');
     expect(cloud.bodies['POST /auth/email/request']['client'], 'app');
+    expect(cloud.bodies['POST /auth/email/request']['code_digits'], 6);
     await expectLater(
         state.verifySignInCode('00000000'), throwsA(isA<Exception>()));
     // A wrong code keeps the binding so the right one still works.
@@ -282,6 +283,11 @@ void main() {
     final link = SignInLink.parse(
         Uri.parse('https://gamenight.ontola.io/auth/app#code=12345678'))!;
     expect(link.code, '12345678');
+    expect(
+        SignInLink.parse(
+                Uri.parse('https://gamenight.ontola.io/auth/app#code=123456'))!
+            .code,
+        '123456');
     for (final other in [
       'https://gamenight.ontola.io/auth/login#code=12345678',
       'https://gamenight.ontola.io/auth/app',

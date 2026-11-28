@@ -41,12 +41,12 @@ async function sendCode() {
   if (busy) return;
   setBusy(true); status("Sending your sign-in email…");
   try {
-    await submit("/auth/email/request", {email: $("email").value.trim()});
+    await submit("/auth/email/request", {email: $("email").value.trim(), code_digits: 6});
     $("email-form").hidden = true; $("code-form").hidden = false;
     fromEmailLink = false; $("resend").hidden = false;
     $("destination").textContent = "Sent to " + $("email").value.trim();
     $("code").value = ""; $("code").focus();
-    resendAt = Date.now() + 60000; status("Check your inbox. Open the sign-in link or enter your 8-digit code below.");
+    resendAt = Date.now() + 60000; status("Check your inbox. Open the sign-in link or enter your 6-digit code below.");
   } catch(error) { status(error.message); } finally { setBusy(false); }
 }
 $("email-form").addEventListener("submit", event => { event.preventDefault(); sendCode(); });
@@ -63,7 +63,7 @@ setInterval(() => {
   $("resend").textContent = seconds ? `Resend in ${seconds}s` : "Send a new email";
   $("resend").disabled = busy || seconds > 0;
 }, 1000);
-if (emailCode && /^\d{8}$/.test(emailCode)) {
+if (emailCode && /^(\d{6}|\d{8})$/.test(emailCode)) {
   fromEmailLink = true;
   $("email-form").hidden = true; $("code-form").hidden = false;
   $("code").value = emailCode;
