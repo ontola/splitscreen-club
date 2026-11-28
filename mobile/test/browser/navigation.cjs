@@ -13,7 +13,7 @@ const output=process.env.GAMENIGHT_TEST_SCREENSHOTS;
   const token='synthetic-navigation-guest';
   const room={status:'connected',guest:true,room_code:'ABC234',players:2,fresh:true,seat:{index:0,player:'fixture-player',revision:1},discovery:{current:'moon-cards',games:[],playlist:{entries:[]}}};
   page.on('pageerror',e=>{errors.push(e.message);if(process.env.GAMENIGHT_DEBUG_SEMANTICS)console.log(e.message);});
-  await page.route('https://gamenight.ontola.io/app/**',async route=>{
+  await page.route('https://splitscreen.club/app/**',async route=>{
    let rel=new URL(route.request().url()).pathname.slice(5);if(!rel||rel.endsWith('/'))rel+='index.html';
    const file=path.join(build,rel),types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.wasm':'application/wasm','.png':'image/png','.woff2':'font/woff2'};
    if(!file.startsWith(path.resolve(build)+path.sep)||!fs.existsSync(file))return route.fulfill({status:404});
@@ -29,7 +29,7 @@ const output=process.env.GAMENIGHT_TEST_SCREENSHOTS;
    else if(p.startsWith('/v1/companion/'))return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><body style="background:#163c32;color:#f5efdf;font-family:system-ui;padding:24px"><h1>Your private hand</h1><p>Browser navigation fixture</p></body>'});
    return route.fulfill({json:data});
   });
-  await page.goto('https://gamenight.ontola.io/app/?room=ABC234',{waitUntil:'networkidle',timeout:60000});
+  await page.goto('https://splitscreen.club/app/?room=ABC234',{waitUntil:'networkidle',timeout:60000});
   // A new phone names its player first; Join room keeps the suggested name.
   await page.evaluate(()=>document.querySelector('flt-semantics-placeholder')?.click());
   await page.getByRole('button',{name:'Join room'}).click({timeout:30000});
@@ -112,13 +112,13 @@ const output=process.env.GAMENIGHT_TEST_SCREENSHOTS;
    localStorage.clear();sessionStorage.clear();
    sessionStorage.setItem('gamenight_guest_v1',JSON.stringify({token:'synthetic-navigation-guest',room:'ABC234',profile:{display_name:'Returning guest'}}));
   });
-  await page.goto('https://gamenight.ontola.io/app/?room=ABC234',{waitUntil:'networkidle'});
+  await page.goto('https://splitscreen.club/app/?room=ABC234',{waitUntil:'networkidle'});
   await page.frameLocator('iframe').getByText('Your private hand').waitFor();
   assert.equal(joins,1,'Migrated website guest must not join again');
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('gamenight_guest_v1')),null);
   assert(!page.url().includes(token));assert.deepEqual(errors,[]);
   // Choosing a game on the website survives joining, but does not queue it.
-  await page.goto('https://gamenight.ontola.io/app/?room=ABC234&game=fixture-0',{waitUntil:'networkidle'});
+  await page.goto('https://splitscreen.club/app/?room=ABC234&game=fixture-0',{waitUntil:'networkidle'});
   await page.evaluate(()=>document.querySelector('flt-semantics-placeholder')?.click());
   await page.getByRole('button',{name:'Share game'}).waitFor({timeout:30000});
   await page.getByText('Rocket Rally',{exact:true}).first().waitFor();

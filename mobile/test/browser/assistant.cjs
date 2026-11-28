@@ -9,7 +9,7 @@ const output=process.env.GAMENIGHT_TEST_SCREENSHOTS;
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
   const errors=[],posts=[];let quoted=0,requests=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.route('https://gamenight.ontola.io/app/**',async route=>{
+  await page.route('https://splitscreen.club/app/**',async route=>{
    let rel=new URL(route.request().url()).pathname.slice(5);if(!rel||rel.endsWith('/'))rel+='index.html';
    const file=path.join(build,rel),types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.wasm':'application/wasm','.png':'image/png','.woff2':'font/woff2'};
    if(!file.startsWith(path.resolve(build)+path.sep)||!fs.existsSync(file))return route.fulfill({status:404});
@@ -34,7 +34,7 @@ const output=process.env.GAMENIGHT_TEST_SCREENSHOTS;
    }
    return route.fulfill({json:data});
   });
-  await page.goto('https://gamenight.ontola.io/app/#/assistant',{waitUntil:'networkidle',timeout:90000});
+  await page.goto('https://splitscreen.club/app/#/assistant',{waitUntil:'networkidle',timeout:90000});
   await page.evaluate(()=>document.querySelector('flt-semantics-placeholder')?.click());
   await page.getByText('What shall we change?',{exact:true}).waitFor({timeout:30000});
   // On a slow runner the first fill can land before Flutter's field

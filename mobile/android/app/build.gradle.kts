@@ -55,7 +55,7 @@ android {
 
     // CI signs with one fixed key (a GitHub secret), so a new APK can update
     // the installed app and Android can verify the app's links on
-    // gamenight.ontola.io (the site's assetlinks.json holds the key's
+    // splitscreen.club (the site's assetlinks.json holds the key's
     // fingerprint). Without the key, e.g. a local build, the debug key is used.
     val keystoreFile = System.getenv("GAMENIGHT_KEYSTORE_FILE")
     if (keystoreFile != null) {

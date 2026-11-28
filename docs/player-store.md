@@ -9,7 +9,7 @@ redb on disk), in `crates/gamenight-store`.
   `GAMENIGHT_STORE`. Test daemons keep everything in memory.
 - Each host has its own Atomic agent, a key pair in `agent.secret` next to the
   database, and a private drive. Keep that file private: it signs every change.
-- One resource (class `https://gamenight.ontola.io/ns/PlayerGame`) per profile
+- One resource (class `https://splitscreen.club/ns/PlayerGame`) per profile
   and game holds that profile's setting values and saved progress. Changes are
   signed commits, so every record has a history.
 - Profiles are the owners the host already uses (`account:<id>` for a signed-in
@@ -39,7 +39,7 @@ they play on, with Atomic's own sync protocol (`atomic_lib::sync`: version
 vectors, Loro merges, so edits made offline on two devices both survive).
 
 - The cloud (`gamenight-internal`, `atomic_hub.rs`) runs the hub at
-  `wss://gamenight.ontola.io/atomic/ws`, with its own Atomic store next to
+  `wss://splitscreen.club/atomic/ws`, with its own Atomic store next to
   the cloud database. Every account gets one drive there, owned by the hub's
   agent.
 - Devices keep their own key pairs; nobody gets the account's credential.

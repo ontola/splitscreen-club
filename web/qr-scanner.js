@@ -18,7 +18,7 @@
     try { url = new URL(text); } catch (_) { return false; }
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return false;
     // Automatic navigation is only safe for our hosted app or this local host.
-    if (url.origin !== window.location.origin && url.origin !== 'https://gamenight.ontola.io') return false;
+    if (url.origin !== window.location.origin && !['https://splitscreen.club', 'https://gamenight.ontola.io'].includes(url.origin)) return false;
     const compactRoom=url.pathname==='/' && /^[A-Z2-9]{6}$/.test(url.searchParams.get('r')||'');
     if (!compactRoom && !/^\/(session(?:\/[^/]+)?|studio|mobile)\/?$/.test(url.pathname)) return false;
     stop();

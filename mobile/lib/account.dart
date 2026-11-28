@@ -1,4 +1,4 @@
-// A GameNight account on gamenight.ontola.io: email sign-in, the saved
+// A GameNight account on splitscreen.club: email sign-in, the saved
 // player (name, skin, faces) and hosted rooms joined by room code.
 //
 // The website signs in with cookies; the app does the same exchange by hand

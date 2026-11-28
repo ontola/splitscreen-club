@@ -61,7 +61,7 @@ fn valid_url(url: &str) -> bool {
         return true;
     }
 
-    let Some(args) = url.strip_prefix("https://gamenight.ontola.io/play#desktop=") else {
+    let Some(args) = url.strip_prefix("https://splitscreen.club/play#desktop=") else {
         return false;
     };
     let Some((ticket, rest)) = args.split_once("&port=") else {
@@ -108,7 +108,7 @@ mod tests {
     use super::*;
     #[test]
     fn browser_request_cannot_open_arbitrary_urls_or_partial_writes() {
-        let good="https://gamenight.ontola.io/play#desktop=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&port=7913&platform=windows";
+        let good="https://splitscreen.club/play#desktop=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&port=7913&platform=windows";
         assert!(valid_url(good));
         assert!(valid_url("http://127.0.0.1:7913/host/lobby?recovery=1"));
         assert!(!valid_url("http://192.0.2.1:7913/host/lobby?recovery=1"));

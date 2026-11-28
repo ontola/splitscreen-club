@@ -8,7 +8,7 @@ const output=process.env.GAMENIGHT_TEST_SCREENSHOTS;
  try {
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3,reducedMotion:'reduce'});
   let release,failed=false;
-  await page.route('https://gamenight.ontola.io/app/**',async route=>{
+  await page.route('https://splitscreen.club/app/**',async route=>{
    const rel=new URL(route.request().url()).pathname.slice(5)||'index.html';
    if(rel==='flutter_bootstrap.js') {
     if(failed)return route.abort('failed');
@@ -20,7 +20,7 @@ const output=process.env.GAMENIGHT_TEST_SCREENSHOTS;
    return route.fulfill({body:fs.readFileSync(file),contentType:rel.endsWith('.html')?'text/html':rel.endsWith('.svg')?'image/svg+xml':'application/octet-stream'});
   });
   await page.clock.install();
-  await page.goto('https://gamenight.ontola.io/app/',{waitUntil:'domcontentloaded'});
+  await page.goto('https://splitscreen.club/app/',{waitUntil:'domcontentloaded'});
   await page.getByText('Getting ready…').waitFor();
   // Real mobile emulation: without an early viewport the browser starts at
   // ~980 CSS px, then jumps when Flutter sets its device-width viewport.

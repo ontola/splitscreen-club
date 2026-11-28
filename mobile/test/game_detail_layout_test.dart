@@ -238,7 +238,7 @@ void main() {
     await tester.tap(find.byTooltip('Share game'));
     await tester.pumpAndSettle();
     expect(received!.uri,
-        Uri.parse('https://gamenight.ontola.io/games/blast-party'));
+        Uri.parse('https://splitscreen.club/games/blast-party'));
     expect(received!.uri, _games.first.page);
     expect(received!.title, 'Blast Party');
     final anchor = received!.sharePositionOrigin!;

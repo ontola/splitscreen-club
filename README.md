@@ -15,7 +15,7 @@ players across integrated games.
 
 [Download for Windows](https://splitscreen.club/download/Splitscreen-Club-Setup.exe) ·
 [Download for Mac](https://splitscreen.club/download/Splitscreen-Club.dmg) ·
-[Browse games](https://gamenight.ontola.io/catalog) ·
+[Browse games](https://splitscreen.club/catalog) ·
 [Developer docs](https://splitscreen.club/docs)
 
 ## Play

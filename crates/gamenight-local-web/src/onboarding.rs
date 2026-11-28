@@ -56,7 +56,7 @@ pub(crate) fn start(state: &SharedState, port: u16) {
             return;
         }
         let url = format!(
-            "https://gamenight.ontola.io/play#desktop={ticket}&port={port}&platform={}",
+            "https://splitscreen.club/play#desktop={ticket}&port={port}&platform={}",
             gamenight_catalog::current_platform()
         );
         if let Err(error) = open_browser(&url) {

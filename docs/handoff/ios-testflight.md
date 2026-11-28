@@ -43,7 +43,7 @@ De Splitscreen Club player-app (Flutter, `ontola/gamepad-party`, map `mobile/`) 
 
 ## Niet in scope
 
-- Universal links (sign-in-link uit de e-mail opent nu Safari, de code plakken in de app werkt wel). Kan later met Associated Domains en een `apple-app-site-association` op gamenight.ontola.io.
+- Universal links (sign-in-link uit de e-mail opent nu Safari, de code plakken in de app werkt wel). Kan later met Associated Domains en een `apple-app-site-association` op splitscreen.club.
 - App Store-publicatie; alleen TestFlight.
 
 ## Klaar wanneer

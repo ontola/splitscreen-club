@@ -28,7 +28,7 @@ void main() {
     expect(ball.coverUrl, isNull);
     expect(ball.color, const Color(0xFFFF7547));
     expect(
-        ball.page, Uri.parse('https://gamenight.ontola.io/games/ballkickers'));
+        ball.page, Uri.parse('https://splitscreen.club/games/ballkickers'));
 
     final guns = games[1];
     expect(guns.coverBytes, isNull);
@@ -40,7 +40,7 @@ void main() {
     expect(
         stack.coverUrl,
         Uri.parse(
-            'https://gamenight.ontola.io/media/stack-together/cover.png'));
+            'https://splitscreen.club/media/stack-together/cover.png'));
     expect(stack.players, '2 players');
     expect(stack.color, isNull);
   });
@@ -53,14 +53,14 @@ void main() {
         reason: 'looping preview first, images last, insecure videos dropped');
     expect(stack.media[0].preview, isTrue);
     expect(stack.media[0].poster!.url.toString(),
-        'https://gamenight.ontola.io/media/stack-together/preview.jpg');
+        'https://splitscreen.club/media/stack-together/preview.jpg');
     expect(stack.platformLabel, 'Windows · Linux');
     expect(stack.links.keys, ['homepage'], reason: 'only web links');
     expect(stack.mediaSource, Uri.parse('https://example.org/stack-together'));
 
     final ball = games[0];
     expect(ball.media.single.image!.url,
-        Uri.parse('https://gamenight.ontola.io/game-images/ballkickers.png'),
+        Uri.parse('https://splitscreen.club/game-images/ballkickers.png'),
         reason: 'the screenshot is a slide');
     expect(ball.matchMinutes, 2);
     expect(games[1].media, isEmpty,
@@ -85,7 +85,7 @@ void main() {
     expect(games[0].players, '1 player');
     expect(games[0].color, isNull);
     expect(games[1].coverUrl,
-        Uri.parse('https://gamenight.ontola.io/media/b.png'));
+        Uri.parse('https://splitscreen.club/media/b.png'));
     expect(games[1].players, '');
     expect(() => parseCatalog({'games': []}), throwsFormatException);
   });
@@ -97,7 +97,7 @@ void main() {
       client: MockClient((request) async {
         calls++;
         expect(
-            request.url, Uri.parse('https://gamenight.ontola.io/v1/catalog'));
+            request.url, Uri.parse('https://splitscreen.club/v1/catalog'));
         if (fail) return http.Response('down', 503);
         return http.Response.bytes(utf8.encode(jsonEncode(fixture())), 200);
       }),
@@ -110,10 +110,10 @@ void main() {
   });
 
   test('images on any of the site names load from the store the app uses', () {
-    // Outside a web build the store is gamenight.ontola.io; on the web it is
+    // Outside a web build the store is splitscreen.club; on the web it is
     // the name the app was loaded from, so images never need CORS.
     expect(onStore(Uri.parse('https://splitscreen.club/v1/game-media/a.png')),
-        Uri.parse('https://gamenight.ontola.io/v1/game-media/a.png'));
+        Uri.parse('https://splitscreen.club/v1/game-media/a.png'));
     expect(onStore(Uri.parse('https://example.com/a.png')),
         Uri.parse('https://example.com/a.png'));
   });

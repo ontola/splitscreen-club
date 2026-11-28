@@ -39,9 +39,9 @@ void main() {
       await tester.pumpAndSettle();
       if (viaLink) {
         links.add(
-            Uri.parse('https://gamenight.ontola.io/auth/app#code=12345678'));
+            Uri.parse('https://splitscreen.club/auth/app#code=12345678'));
         links.add(
-            Uri.parse('https://gamenight.ontola.io/auth/app#code=12345678'));
+            Uri.parse('https://splitscreen.club/auth/app#code=12345678'));
       } else {
         await tester.enterText(
             find.descendant(

@@ -134,7 +134,7 @@ jobs:
           from pathlib import Path
           cert = re.search(r"certificate SHA-256 digest: ([0-9a-fA-F]+)",
                            Path(os.environ["RUNNER_TEMP"], "apk-cert.txt").read_text()).group(1).upper()
-          origin = "https://gamenight.ontola.io"
+          origin = "https://splitscreen.club"
           for attempt in range(30):
               try:
                   with urllib.request.urlopen(origin + "/.well-known/assetlinks.json", timeout=15) as response:

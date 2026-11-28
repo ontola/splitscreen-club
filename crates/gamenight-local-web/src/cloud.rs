@@ -209,7 +209,7 @@ fn service_origin(configured: Option<&str>, offline: bool) -> Option<String> {
     if offline {
         return None;
     }
-    let origin = configured.unwrap_or("https://gamenight.ontola.io");
+    let origin = configured.unwrap_or("https://splitscreen.club");
     let url = reqwest::Url::parse(origin).ok()?;
     if url.scheme() != "https"
         || url.host_str().is_none()
@@ -233,7 +233,7 @@ mod configuration_tests {
     fn website_downloads_use_central_service_and_offline_is_explicit() {
         assert_eq!(
             service_origin(None, false).as_deref(),
-            Some("https://gamenight.ontola.io")
+            Some("https://splitscreen.club")
         );
         assert_eq!(service_origin(None, true), None);
         assert_eq!(

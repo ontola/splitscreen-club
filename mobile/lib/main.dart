@@ -709,7 +709,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final link = SignInLink.parse(uri);
     if (link == null) {
       // Only trusted GameNight links can ask the app to join a room.
-      if (uri.scheme != 'https' || uri.origin != hostedOrigin) return;
+      if (uri.scheme != 'https' || !hostedOrigins.contains(uri.origin)) return;
       try {
         final room = parseHostLink(uri.toString());
         if (room.roomCode == null && room.pair == null) return;

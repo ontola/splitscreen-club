@@ -142,7 +142,7 @@ void main() {
     final links = StreamController<Uri>();
     addTearDown(links.close);
     await tester.pumpWidget(GameNightApp(state: state, links: links.stream));
-    links.add(Uri.parse('https://gamenight.ontola.io/auth/app#code=12345678'));
+    links.add(Uri.parse('https://splitscreen.club/auth/app#code=12345678'));
     await tester.pumpAndSettle();
     expect(find.textContaining('belongs to another phone or browser'),
         findsOneWidget,

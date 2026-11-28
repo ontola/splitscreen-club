@@ -217,7 +217,7 @@ fn run(restart: bool) -> Result<Next, Box<dyn std::error::Error>> {
         .env(
             "GAMENIGHT_CATALOG_FEED",
             std::env::var("GAMENIGHT_CATALOG_FEED")
-                .unwrap_or_else(|_| "https://gamenight.ontola.io/v1/game-catalog".into()),
+                .unwrap_or_else(|_| "https://splitscreen.club/v1/game-catalog".into()),
         )
         .env_remove("GAMENIGHT_NO_PREWARM")
         .env("GAMENIGHT_EXIT_WITH_LOBBY", "1")

@@ -103,7 +103,7 @@ def main():
                         break
                     time.sleep(.1)
                 opened = urllib.parse.urlparse((root / "opened-url").read_text())
-                assert opened.scheme == "https" and opened.netloc == "gamenight.ontola.io"
+                assert opened.scheme == "https" and opened.netloc == "splitscreen.club"
                 params = urllib.parse.parse_qs(opened.fragment)
                 ticket = params["desktop"][0]
                 assert params["port"] == [str(web_port)] and len(ticket) == 32

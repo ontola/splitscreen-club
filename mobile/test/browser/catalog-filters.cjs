@@ -16,7 +16,7 @@ games[0].tags=['party','action'];games[1].tags=['co-op','party'];games[2].tags=[
  try {
   const context=await browser.newContext({...devices['Pixel 7'],deviceScaleFactor:1});
   let signedIn=true;const errors=[];
-  await context.route('https://gamenight.ontola.io/app/**',route=>{
+  await context.route('https://splitscreen.club/app/**',route=>{
    let rel=new URL(route.request().url()).pathname.slice(5);if(!rel||rel.endsWith('/'))rel+='index.html';
    const file=path.join(build,rel),types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.wasm':'application/wasm','.png':'image/png','.woff2':'font/woff2'};
    if(!file.startsWith(path.resolve(build)+path.sep)||!fs.existsSync(file))return route.fulfill({status:404});
@@ -39,7 +39,7 @@ games[0].tags=['party','action'];games[1].tags=['co-op','party'];games[2].tags=[
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   async function semantics(){await page.waitForFunction(()=>document.querySelector('flt-semantics-placeholder'));await page.evaluate(()=>{const e=document.querySelector('flt-semantics-placeholder'),r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));});}
   async function shot(name){if(out){fs.mkdirSync(out,{recursive:true});await page.waitForTimeout(300);await page.screenshot({path:path.join(out,name+'.png')});}}
-  await page.goto('https://gamenight.ontola.io/app/#/games',{waitUntil:'networkidle'});await semantics(); await page.waitForTimeout(500); if(process.env.GAMENIGHT_DEBUG_SEMANTICS)console.log(await page.locator('body').ariaSnapshot());
+  await page.goto('https://splitscreen.club/app/#/games',{waitUntil:'networkidle'});await semantics(); await page.waitForTimeout(500); if(process.env.GAMENIGHT_DEBUG_SEMANTICS)console.log(await page.locator('body').ariaSnapshot());
   await page.getByRole('button',{name:'Filter',exact:true}).waitFor();
   await shot('catalog-phone');
   await page.getByRole('button',{name:'Filter',exact:true}).click();
@@ -69,7 +69,7 @@ games[0].tags=['party','action'];games[1].tags=['co-op','party'];games[2].tags=[
   const request=context.waitForEvent('request',{predicate:r=>r.url().endsWith('/app-latest/gamenight.apk')});
   await page.getByRole('button',{name:'Download APK',exact:true}).click();await request;
   signedIn=false;
-  await page.goto('https://gamenight.ontola.io/app/#/room',{waitUntil:'networkidle'});await page.reload({waitUntil:'networkidle'});await semantics(); await page.waitForTimeout(500); if(process.env.GAMENIGHT_DEBUG_SEMANTICS)console.log(await page.locator('body').ariaSnapshot());
+  await page.goto('https://splitscreen.club/app/#/room',{waitUntil:'networkidle'});await page.reload({waitUntil:'networkidle'});await semantics(); await page.waitForTimeout(500); if(process.env.GAMENIGHT_DEBUG_SEMANTICS)console.log(await page.locator('body').ariaSnapshot());
   const input=page.getByRole('textbox').first();await input.click();
   await shot('room-code-phone');
   await input.fill('ab2');await shot('room-code-typed-phone');

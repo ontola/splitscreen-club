@@ -204,7 +204,7 @@ speech. CI builds do not substitute for that check.
 
 Game pages respect the system navigation inset, including three-button Android
 navigation. The Share button opens the phone share sheet with the canonical
-`https://gamenight.ontola.io/games/<id>` page, not a local-room URL. If sharing is
+`https://splitscreen.club/games/<id>` page, not a local-room URL. If sharing is
 unavailable, it shows a selectable link and a copy action.
 
 Room invitations survive sign-in: scanned QR/typed room destinations are kept

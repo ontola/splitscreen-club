@@ -58,20 +58,20 @@
       "local-multiplayer",
       "love2d"
     ],
-    "cover": "https://gamenight.ontola.io/media/stack-together/cover.png",
+    "cover": "https://splitscreen.club/media/stack-together/cover.png",
     "media": {
       "source": "https://example.org/stack-together",
       "items": [
         {
           "kind": "image",
-          "url": "https://gamenight.ontola.io/media/stack-together/shot.png",
+          "url": "https://splitscreen.club/media/stack-together/shot.png",
           "label": "Gameplay"
         },
         {
           "kind": "video",
-          "url": "https://gamenight.ontola.io/media/stack-together/preview.mp4",
+          "url": "https://splitscreen.club/media/stack-together/preview.mp4",
           "label": "Preview",
-          "poster": "https://gamenight.ontola.io/media/stack-together/preview.jpg",
+          "poster": "https://splitscreen.club/media/stack-together/preview.jpg",
           "preview": true,
           "duration": 5
         },

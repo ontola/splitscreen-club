@@ -15,7 +15,7 @@ const browser =
 const session =
     'c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1';
 
-/// gamenight.ontola.io as the app sees it: cookies for sign-in, then a
+/// splitscreen.club as the app sees it: cookies for sign-in, then a
 /// bearer session for everything else.
 class FakeCloud {
   final calls = <String>[];
@@ -31,7 +31,7 @@ class FakeCloud {
     calls.add(key);
     if (request.body.isNotEmpty) bodies[key] = jsonDecode(request.body);
     if (request.url.path.startsWith('/auth/email/') &&
-        request.headers['Origin'] != 'https://gamenight.ontola.io') {
+        request.headers['Origin'] != 'https://splitscreen.club') {
       return http.Response('', 403);
     }
     switch (key) {
@@ -270,18 +270,18 @@ void main() {
   });
 
   test('hosted lobby QR codes are understood', () {
-    final pair = parseHostLink('https://gamenight.ontola.io/studio#pair=t1');
+    final pair = parseHostLink('https://splitscreen.club/studio#pair=t1');
     expect(pair.hosted, isTrue);
     expect(pair.pair, 't1');
     expect(
-        parseHostLink('https://gamenight.ontola.io/join#room=abc234').roomCode,
+        parseHostLink('https://splitscreen.club/join#room=abc234').roomCode,
         'ABC234');
   });
 
   test('the link in the email finishes the sign-in, even after a restart',
       () async {
     final link = SignInLink.parse(
-        Uri.parse('https://gamenight.ontola.io/auth/app#code=12345678'))!;
+        Uri.parse('https://splitscreen.club/auth/app#code=12345678'))!;
     expect(link.code, '12345678');
     expect(
         SignInLink.parse(
@@ -289,12 +289,12 @@ void main() {
             .code,
         '123456');
     for (final other in [
-      'https://gamenight.ontola.io/auth/login#code=12345678',
-      'https://gamenight.ontola.io/auth/app',
-      'https://gamenight.ontola.io/auth/app#code=1234',
-      'https://gamenight.ontola.io/studio#code=12345678',
+      'https://splitscreen.club/auth/login#code=12345678',
+      'https://splitscreen.club/auth/app',
+      'https://splitscreen.club/auth/app#code=1234',
+      'https://splitscreen.club/studio#code=12345678',
       'https://evil.example/auth/app#code=12345678',
-      'http://gamenight.ontola.io/auth/app#code=12345678',
+      'http://splitscreen.club/auth/app#code=12345678',
     ]) {
       expect(SignInLink.parse(Uri.parse(other)), isNull, reason: other);
     }

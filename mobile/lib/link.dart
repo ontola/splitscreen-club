@@ -6,22 +6,22 @@
 //   http://192.168.1.20:7913/studio?claim=<id>&link_revision=2   a character
 //   http://192.168.1.20:7913/mobile                         just the host
 // When the lobby is online, its QR points at the website instead:
-//   https://gamenight.ontola.io/studio#pair=<ticket>        a seat, needs sign-in
-//   https://gamenight.ontola.io/studio#room=ABC234          a hosted room code
+//   https://splitscreen.club/studio#pair=<ticket>        a seat, needs sign-in
+//   https://splitscreen.club/studio#room=ABC234          a hosted room code
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 const int defaultWebPort = 7913;
-const String hostedOrigin = 'https://gamenight.ontola.io';
+const String hostedOrigin = 'https://splitscreen.club';
 
 /// The website as people type it. It sends each device on to the browser
 /// host or the app download itself.
 const String siteAddress = 'splitscreen.club';
 
-/// Origins of the hosted site. splitscreen.club is the new name; links on the
-/// older addresses keep working during the move.
+/// Origins of the hosted site. Links on the older addresses
+/// (gamenight.ontola.io, gamepad.party) keep working during the move.
 const Set<String> hostedOrigins = {
   hostedOrigin,
-  'https://splitscreen.club',
+  'https://gamenight.ontola.io',
   'https://gamepad.party'
 };
 
@@ -128,7 +128,7 @@ HostLink parseHostLink(String input) {
           pair != null && pair.isNotEmpty && pair.length <= 200 ? pair : null);
 }
 
-/// The link in the sign-in email: `https://gamenight.ontola.io/auth/app#code=123456`.
+/// The link in the sign-in email: `https://splitscreen.club/auth/app#code=123456`.
 /// On Android it opens the app, which finishes the sign-in it started.
 class SignInLink {
   final String code;
