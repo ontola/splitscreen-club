@@ -115,19 +115,31 @@ switch games often. The template does all of this; keep it as you build.
   playing. Then Resume, then New round (apply options), then the settings.
   No button hints in the menu (choose, change, select, resume): a highlighted
   row and ‹ › around its value speak for themselves.
-- **The Start menu shows the controls.** Draw the button mapping beside the
-  menu, or add a Controls row that opens it. This is the one place a player
-  who joined mid-game, or never played before, can look up what each button
-  does. During play there are still no control hints.
-- **Keyboard support is a plus.** Not every room has a controller for
-  everyone, so let one player play on the keyboard when you can, and say so
-  with `"keyboard": true` under `players` in `gamenight.json`, so the
-  catalog records which games work that way. Keys alone and keyboard plus
-  mouse are not the same: add `"mouse": true` only when the mouse is part of
-  play (aiming, looking around). A keyboard player in a game with neither is
-  told the game is made for controllers. If two players can share one
-  keyboard (one on WASD, one on the arrows, a few buttons each), add
-  `"shared_keyboard": 2`: a second player joins the keyboard with G.
+- **The Start menu shows the controls, per player.** List each player's
+  buttons in the Start menu, one column per player, with that player's own
+  glyph or key: the A disc on a controller, Space on the whole keyboard, C or
+  `,` on a keyboard half. Warp games export `controls` and the engine draws it
+  (see warp-cli.md, The start menu). This is the one place a player who joined
+  mid-game, or never played before, can look up what each button does. During
+  play there are still no control hints.
+- **Keyboard support is a plus, at one of three levels.** Not every room has a
+  controller for everyone. Say under `players` in `gamenight.json` how far
+  your game goes, so the catalog shows it:
+  - `"keyboard": true`: one player can play on the whole keyboard (WASD to
+    move, Space A, Backspace B, R X, F Y, Q and E the shoulders, Tab Back,
+    Enter Start) without the mouse. Nothing may need an analog stick.
+  - `"mouse": true` (implies keyboard): the mouse is part of play, for aiming
+    or looking around. Add it only when the game is made for it, not when it
+    merely works.
+  - `"shared_keyboard": 2` (implies keyboard): two players share one keyboard.
+    Player 1 has WASD with C, V, B, F as A, B, X, Y (Tab Back, 1 Start);
+    player 2 has the arrows with `,` `.` `/` L (Backspace Back, Enter Start).
+    A half has no shoulders, triggers or mouse, so everything must work with
+    move plus A, B, X and Y. Player 2 joins by pressing `,`, their A; who sits
+    left on the couch gets the left half.
+  A keyboard player in a game with none of these is told the game is made for
+  controllers. A connected controller always wins: picking one up moves the
+  player to it.
 - **Leave Back alone.** Back (Select) returns to the party; Splitscreen Club handles
   it and pauses your game. Never bind it to anything in the game.
 - **Use the players' colours, names and faces.** Each player picks them once

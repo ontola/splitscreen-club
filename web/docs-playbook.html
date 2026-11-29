@@ -131,19 +131,34 @@ Start opens it, also mid-game, so everyone in the room learns what they are
 playing. Then Resume, then New round (apply options), then the settings.
 No button hints in the menu (choose, change, select, resume): a highlighted
 row and ‹ › around its value speak for themselves.</li>
-<li><strong>The Start menu shows the controls.</strong> Draw the button mapping beside the
-menu, or add a Controls row that opens it. This is the one place a player
-who joined mid-game, or never played before, can look up what each button
-does. During play there are still no control hints.</li>
-<li><strong>Keyboard support is a plus.</strong> Not every room has a controller for
-everyone, so let one player play on the keyboard when you can, and say so
-with <code>&quot;keyboard&quot;: true</code> under <code>players</code> in <code>gamenight.json</code>, so the
-catalog records which games work that way. Keys alone and keyboard plus
-mouse are not the same: add <code>&quot;mouse&quot;: true</code> only when the mouse is part of
-play (aiming, looking around). A keyboard player in a game with neither is
-told the game is made for controllers. If two players can share one
-keyboard (one on WASD, one on the arrows, a few buttons each), add
-<code>&quot;shared_keyboard&quot;: 2</code>: a second player joins the keyboard with G.</li>
+<li><strong>The Start menu shows the controls, per player.</strong> List each player's
+buttons in the Start menu, one column per player, with that player's own
+glyph or key: the A disc on a controller, Space on the whole keyboard, C or
+<code>,</code> on a keyboard half. Warp games export <code>controls</code> and the engine draws it
+(see warp-cli.md, The start menu). This is the one place a player who joined
+mid-game, or never played before, can look up what each button does. During
+play there are still no control hints.</li>
+<li><strong>Keyboard support is a plus, at one of three levels.</strong> Not every room has a
+controller for everyone. Say under <code>players</code> in <code>gamenight.json</code> how far
+your game goes, so the catalog shows it:
+<ul>
+<li><code>&quot;keyboard&quot;: true</code>: one player can play on the whole keyboard (WASD to
+move, Space A, Backspace B, R X, F Y, Q and E the shoulders, Tab Back,
+Enter Start) without the mouse. Nothing may need an analog stick.</li>
+<li><code>&quot;mouse&quot;: true</code> (implies keyboard): the mouse is part of play, for aiming
+or looking around. Add it only when the game is made for it, not when it
+merely works.</li>
+<li><code>&quot;shared_keyboard&quot;: 2</code> (implies keyboard): two players share one keyboard.
+Player 1 has WASD with C, V, B, F as A, B, X, Y (Tab Back, 1 Start);
+player 2 has the arrows with <code>,</code> <code>.</code> <code>/</code> L (Backspace Back, Enter Start).
+A half has no shoulders, triggers or mouse, so everything must work with
+move plus A, B, X and Y. Player 2 joins by pressing <code>,</code>, their A; who sits
+left on the couch gets the left half.
+A keyboard player in a game with none of these is told the game is made for
+controllers. A connected controller always wins: picking one up moves the
+player to it.</li>
+</ul>
+</li>
 <li><strong>Leave Back alone.</strong> Back (Select) returns to the party; Splitscreen Club handles
 it and pauses your game. Never bind it to anything in the game.</li>
 <li><strong>Use the players' colours, names and faces.</strong> Each player picks them once
@@ -239,7 +254,7 @@ such as one with the CI run id.</li>
 first seconds of play don't stutter.</li>
 </ul>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/playbook.md">Edit this page</a><span data-source-fingerprint="60f6ee1b6b092945e61c5a771f2ba42da54e2f9585d6a91f4dd6f66f45021436">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/playbook.md">Edit this page</a><span data-source-fingerprint="08880e7b02ebd4db60090b335477f6e43f6f899ea701a117c5993bcf56e8c6d2">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/share"><small>Previous</small>Share your game</a><a href="/docs/engines"><small>Next</small>Engine support</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#start-from-the-template">Start from the template</a><a href="#the-loop">The loop</a><a href="#make-it-deterministic-from-day-one">Make it deterministic from day one</a><a href="#see-the-game-without-a-person">See the game without a person</a><a href="#make-3d-models">Make 3D models</a><a href="#design-for-the-couch">Design for the couch</a><a href="#the-store-clip">The store clip</a><a href="#release-and-store-page">Release and store page</a><a href="#pitfalls-we-hit">Pitfalls we hit</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>
