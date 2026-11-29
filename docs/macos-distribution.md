@@ -12,8 +12,8 @@ The packaging job installs the pinned universal Godot 4.5.2 (`.github/actions/se
 
 The app contains:
 
-- `Contents/MacOS/GameNight`: launcher, without a separate Dock icon.
-- `Contents/Helpers/GameNight.app`: the visible lobby, app name Splitscreen Club. Its executable is the universal Warp Game Room (`game-room` from ontola/warp-game-engine), as on Windows.
+- `Contents/MacOS/Splitscreen Club`: launcher, without a separate Dock icon.
+- `Contents/Helpers/Splitscreen Club Game Room.app`: the visible lobby, app name Splitscreen Club. Its executable is the universal Warp Game Room (`game-room` from ontola/warp-game-engine), as on Windows.
 - `Contents/Resources/bin/gamenight-daemon`: session host.
 - `Contents/Resources/notices/game-room`: Godot's and the lobby fonts' licenses.
 - `Contents/Resources/catalog`: downloadable Mac games. Shared LÖVE games use the same game archives as Windows and a separately pinned Mac runtime.

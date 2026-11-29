@@ -11,19 +11,20 @@ def verify(app):
     assert app.name == "Splitscreen Club.app", app.name
     contents = app / "Contents"
     resources = contents / "Resources"
-    helper = contents / "Helpers/GameNight.app/Contents"
-    links = contents / "Helpers/GameNight Link.app/Contents"
+    helper = contents / "Helpers/Splitscreen Club Game Room.app/Contents"
+    links = contents / "Helpers/Splitscreen Club Link.app/Contents"
     link_info = plistlib.loads((links / "Info.plist").read_bytes())
     assert link_info["CFBundleURLTypes"][0]["CFBundleURLSchemes"] == ["gamenight"]
     assert (links / "MacOS" / link_info["CFBundleExecutable"]).is_file(), "Link app executable name mismatch"
-    subprocess.run(["lipo", str(links / "MacOS/GameNight Link"), "-verify_arch", "arm64", "x86_64"], check=True)
+    subprocess.run(["lipo", str(links / "MacOS/Splitscreen Club Link"), "-verify_arch", "arm64", "x86_64"], check=True)
     for bundle in [contents, helper]:
         data = plistlib.loads((bundle / "Info.plist").read_bytes())
         for key in ["CFBundleName", "CFBundleDisplayName"]:
             assert data[key] == "Splitscreen Club", (bundle, key)
-        assert data["CFBundleExecutable"] == "GameNight", bundle
+        assert (bundle / "MacOS" / data["CFBundleExecutable"]).is_file(), bundle
+        assert data["CFBundleExecutable"].startswith("Splitscreen Club"), bundle
         assert (bundle / "Resources" / data["CFBundleIconFile"]).stat().st_size > 100
-    for binary in [contents / "MacOS/GameNight", helper / "MacOS/GameNight", resources / "bin/gamenight-daemon"]:
+    for binary in [contents / "MacOS/Splitscreen Club", helper / "MacOS/Splitscreen Club Game Room", resources / "bin/gamenight-daemon"]:
         subprocess.run(["lipo", str(binary), "-verify_arch", "arm64", "x86_64"], check=True)
     manifest = json.loads((resources / "build.json").read_text())
     assert manifest["assets"], "Empty asset manifest"
@@ -41,7 +42,7 @@ def verify(app):
         if download["url"].endswith(".love"):
             assert download["entrypoint"] == download["url"].rsplit("/", 1)[-1], file.name
             assert download["runtime"]["argument"] == "entry_point", file.name
-    assert (helper / "MacOS/GameNight").stat().st_size > 1_000_000, "Missing Warp Game Room"
+    assert (helper / "MacOS/Splitscreen Club Game Room").stat().st_size > 1_000_000, "Missing Warp Game Room"
     print(f"Verified the Game Room lobby and both Mac architectures: {manifest['commit']}")
 
 

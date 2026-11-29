@@ -14,7 +14,7 @@ final class LinkReceiver: NSObject, NSApplicationDelegate {
         }
         let contents = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
         let process = Process()
-        process.executableURL = contents.appendingPathComponent("MacOS/GameNight")
+        process.executableURL = contents.appendingPathComponent("MacOS/Splitscreen Club")
         process.arguments = ["--open-url", url.absoluteString]
         do { try process.run() } catch { NSLog("Splitscreen Club could not open: %@", error.localizedDescription) }
         NSApp.terminate(nil)

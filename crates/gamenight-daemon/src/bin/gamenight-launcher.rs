@@ -66,10 +66,10 @@ fn run(restart: bool) -> Result<Next, Box<dyn std::error::Error>> {
     let daemon = root.join("bin/gamenight-daemon");
     #[cfg(target_os = "macos")]
     let game_room = root
-        .join("../Helpers/GameNight.app/Contents/MacOS")
+        .join("../Helpers/Splitscreen Club Game Room.app/Contents/MacOS")
         .canonicalize()?;
     #[cfg(target_os = "macos")]
-    let game_room_command = game_room.join("GameNight");
+    let game_room_command = game_room.join("Splitscreen Club Game Room");
     #[cfg(not(target_os = "macos"))]
     let daemon = root.join("bin/gamenight-daemon.exe");
     #[cfg(not(target_os = "macos"))]

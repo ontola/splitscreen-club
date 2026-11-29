@@ -68,7 +68,7 @@ pub fn register() -> io::Result<()> {
         let helper = std::env::current_exe()?
             .parent()
             .unwrap()
-            .join("../Helpers/GameNight Link.app");
+            .join("../Helpers/Splitscreen Club Link.app");
         if helper.is_dir() {
             std::process::Command::new("open")
                 .args(["-gj"])

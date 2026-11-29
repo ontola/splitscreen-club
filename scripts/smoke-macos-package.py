@@ -40,8 +40,8 @@ def lobby_connected():
 def diagnose():
     # Run the helper on its own, verbosely and with a window as the launcher
     # starts it, so a failed run shows how far the Game Room got.
-    helper = app / "Contents/Helpers/GameNight.app/Contents"
-    command = [str(helper / "MacOS/GameNight")]
+    helper = app / "Contents/Helpers/Splitscreen Club Game Room.app/Contents"
+    command = [str(helper / "MacOS/Splitscreen Club Game Room")]
     try:
         result = subprocess.run(command, env=dict(os.environ, GAMENIGHT_ADDR="127.0.0.1:9", RUST_BACKTRACE="1"),
                                 capture_output=True, text=True, timeout=60)
@@ -55,7 +55,7 @@ def diagnose():
 
 
 with (output / "launcher.log").open("w") as log:
-    process = subprocess.Popen([str(app / "Contents/MacOS/GameNight"), "17912"],
+    process = subprocess.Popen([str(app / "Contents/MacOS/Splitscreen Club"), "17912"],
                                cwd=output, env=env, stdout=log, stderr=log, start_new_session=True)
     try:
         deadline = time.monotonic() + args.timeout
