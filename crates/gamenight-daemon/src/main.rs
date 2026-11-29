@@ -183,6 +183,7 @@ async fn run() -> std::io::Result<()> {
 
     let listener = TcpListener::bind(&addr).await?;
     if std::env::var_os("GAMENIGHT_EXIT_WITH_LOBBY").is_some() {
+        gamenight_daemon::host_lifetime::stop_with_launcher();
         let lobby =
             lobby_game.ok_or_else(|| std::io::Error::other("Desktop mode requires a lobby"))?;
         gamenight_daemon::run_desktop(

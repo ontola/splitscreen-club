@@ -32,6 +32,7 @@ ab_glyph = "0.2.32"
 
 [target.'cfg(not(windows))'.dependencies]
 gilrs = "0.10"
+libc = "0.2"
 
 # Undoing the screen-steal a process launch causes on macOS — see `macos.rs`.
 [target.'cfg(target_os = "macos")'.dependencies]

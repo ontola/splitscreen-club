@@ -7,6 +7,7 @@
 
 mod activity;
 mod focus;
+pub mod host_lifetime;
 mod keyboard;
 mod lobby_input;
 #[cfg(target_os = "macos")]

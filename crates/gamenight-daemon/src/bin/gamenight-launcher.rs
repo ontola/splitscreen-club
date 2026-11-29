@@ -270,6 +270,10 @@ fn run(restart: bool) -> Result<Next, Box<dyn std::error::Error>> {
             command.env("GAMENIGHT_HOST_APP_ID", locator.get_app_user_model_id());
         }
     }
+    // Its own process group, which its lobby and games join: when this
+    // launcher goes, the daemon stops the group (see host_lifetime).
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut child = command.spawn()?;
     #[cfg(windows)]
     let job = match windows::ProcessTree::attach(&child) {
@@ -417,6 +421,49 @@ fn main() {
             let _ = links::unregister();
         })
         .run();
+    // A Mac app has to answer Apple events (Quit from AppleScript, logout,
+    // Force Quit's polite first ask). Run the host on a thread and give the
+    // main thread to AppKit; quitting ends this launcher, and the daemon then
+    // stops the lobby and games with it (host_lifetime).
+    #[cfg(target_os = "macos")]
+    {
+        std::thread::spawn(|| {
+            host();
+            std::process::exit(0);
+        });
+        macos_app::run();
+    }
+    #[cfg(not(target_os = "macos"))]
+    host();
+}
+
+#[cfg(target_os = "macos")]
+mod macos_app {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+
+    #[link(name = "AppKit", kind = "framework")]
+    unsafe extern "C" {}
+
+    pub fn run() -> ! {
+        unsafe {
+            if let Some(class) = AnyClass::get(c"NSApplication") {
+                let app: *mut AnyObject = msg_send![class, sharedApplication];
+                if !app.is_null() {
+                    // Accessory: no Dock icon or menu bar (LSUIElement), the
+                    // Game Room helper is the app people see.
+                    let _: bool = msg_send![app, setActivationPolicy: 1i64];
+                    let _: () = msg_send![app, run];
+                }
+            }
+        }
+        loop {
+            std::thread::park();
+        }
+    }
+}
+
+fn host() {
     let mut restart = false;
     let result = loop {
         match run(restart) {
