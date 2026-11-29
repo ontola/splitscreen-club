@@ -207,6 +207,9 @@ async fn run() -> std::io::Result<()> {
                 resume.write(&update.resume)?;
             }
         }
+        // The lobby closed (Quit in the Game Room, Force Quit): warm games
+        // go with it.
+        gamenight_daemon::host_lifetime::end_children();
         return Ok(());
     }
     gamenight_daemon::run_with_prewarm_progress(

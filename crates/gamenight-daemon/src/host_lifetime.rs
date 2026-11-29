@@ -2,7 +2,10 @@
 //! killed (or quit by an Apple event) left the daemon, the Game Room and a
 //! warm game running. The launcher starts the daemon as the leader of its own
 //! process group, which every lobby and game joins. When the launcher goes
-//! away, or the daemon is asked to stop, the daemon stops that whole group.
+//! away, the daemon is asked to stop, or the lobby closes, the daemon stops
+//! that whole group. The launcher is no NSApplication on purpose: once it
+//! checked in with AppKit, macOS gave it the launch activation and the Game
+//! Room could not take fullscreen as the active app (a 120 px strip stayed).
 //! (Windows uses the launcher's kill-on-close job instead.)
 
 #[cfg(unix)]
@@ -53,8 +56,23 @@ fn stop_group() -> ! {
     std::process::exit(0)
 }
 
+/// Ask the rest of the process group (lobby, warm games) to stop; this
+/// process exits by itself right after.
+#[cfg(unix)]
+pub fn end_children() {
+    unsafe {
+        if libc::getpgrp() == libc::getpid() {
+            libc::signal(libc::SIGTERM, libc::SIG_IGN);
+            libc::killpg(0, libc::SIGTERM);
+        }
+    }
+}
+
 #[cfg(windows)]
 pub fn stop_with_launcher() {}
+
+#[cfg(windows)]
+pub fn end_children() {}
 
 #[cfg(all(test, unix))]
 mod tests {

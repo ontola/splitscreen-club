@@ -421,48 +421,7 @@ fn main() {
             let _ = links::unregister();
         })
         .run();
-    // A Mac app has to answer Apple events (Quit from AppleScript, logout,
-    // Force Quit's polite first ask). Run the host on a thread and give the
-    // main thread to AppKit; quitting ends this launcher, and the daemon then
-    // stops the lobby and games with it (host_lifetime).
-    #[cfg(target_os = "macos")]
-    {
-        std::thread::spawn(|| {
-            host();
-            std::process::exit(0);
-        });
-        macos_app::run();
-    }
-    #[cfg(not(target_os = "macos"))]
     host();
-}
-
-#[cfg(target_os = "macos")]
-mod macos_app {
-    use objc2::msg_send;
-    use objc2::runtime::{AnyClass, AnyObject};
-
-    #[link(name = "AppKit", kind = "framework")]
-    unsafe extern "C" {}
-
-    pub fn run() -> ! {
-        unsafe {
-            if let Some(class) = AnyClass::get(c"NSApplication") {
-                let app: *mut AnyObject = msg_send![class, sharedApplication];
-                if !app.is_null() {
-                    // Prohibited (background only): it still answers Apple
-                    // events but never becomes the active app. Accessory let
-                    // it take activation, so the Game Room asked for
-                    // fullscreen while inactive and kept a 120 px strip.
-                    let _: bool = msg_send![app, setActivationPolicy: 2i64];
-                    let _: () = msg_send![app, run];
-                }
-            }
-        }
-        loop {
-            std::thread::park();
-        }
-    }
 }
 
 fn host() {
