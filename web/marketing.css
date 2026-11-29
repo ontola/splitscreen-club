@@ -76,6 +76,9 @@ html[data-phone="android"] [data-app="ios"], html[data-phone="ios"] [data-app="a
 .app-note { margin-top: 12px; font-size: 15px; opacity: .8; }
 .app-note a { color: inherit; }
 html[data-phone] .cta.cta-host { margin-top: 26px; }
+/* Play with strangers: follows a stranger's couch in the browser host, so not on phones. */
+.btn.btn-strangers { padding: 18px 28px; font-size: 18px; font-weight: 800; }
+html[data-phone] .cta-host .btn-strangers { display: none; }
 html[data-phone] .cta-host .btn-host { padding: 13px 26px; font-size: 16px; font-weight: 700; background: var(--card); border-color: var(--line); color: inherit; box-shadow: none; }
 html[data-phone] .host-note { font-size: 14px; opacity: .72; }
 html[data-phone] .cta-download, html[data-phone] .dl-note { display: none; }
