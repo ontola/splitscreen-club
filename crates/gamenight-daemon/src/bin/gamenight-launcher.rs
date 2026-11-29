@@ -450,9 +450,11 @@ mod macos_app {
             if let Some(class) = AnyClass::get(c"NSApplication") {
                 let app: *mut AnyObject = msg_send![class, sharedApplication];
                 if !app.is_null() {
-                    // Accessory: no Dock icon or menu bar (LSUIElement), the
-                    // Game Room helper is the app people see.
-                    let _: bool = msg_send![app, setActivationPolicy: 1i64];
+                    // Prohibited (background only): it still answers Apple
+                    // events but never becomes the active app. Accessory let
+                    // it take activation, so the Game Room asked for
+                    // fullscreen while inactive and kept a 120 px strip.
+                    let _: bool = msg_send![app, setActivationPolicy: 2i64];
                     let _: () = msg_send![app, run];
                 }
             }
