@@ -3089,7 +3089,9 @@ async fn run_inner(
                         None => (true, false),
                         // Only a lobby that got as far as saying hello was
                         // closed by someone; before that it failed to start.
-                        Some(status) => (false, status.success() && !pending),
+                        // Force Quit (SIGKILL) or a polite SIGTERM is a
+                        // person ending the session too, not a crash.
+                        Some(status) => (false, (status.success() && !pending) || host_lifetime::stopped_by_someone(&status)),
                     },
                     None => (false, false),
                 };

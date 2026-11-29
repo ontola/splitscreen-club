@@ -68,6 +68,19 @@ pub fn end_children() {
     }
 }
 
+/// Ended by a kill signal from outside (Force Quit sends SIGKILL, `kill`
+/// SIGTERM), which a crash (SIGSEGV, SIGABRT, an exit code) never is.
+#[cfg(unix)]
+pub fn stopped_by_someone(status: &std::process::ExitStatus) -> bool {
+    use std::os::unix::process::ExitStatusExt;
+    matches!(status.signal(), Some(libc::SIGKILL | libc::SIGTERM))
+}
+
+#[cfg(windows)]
+pub fn stopped_by_someone(_: &std::process::ExitStatus) -> bool {
+    false
+}
+
 #[cfg(windows)]
 pub fn stop_with_launcher() {}
 
@@ -82,5 +95,17 @@ mod tests {
         assert!(super::launcher_gone(4242, 1));
         assert!(super::launcher_gone(4242, 777)); // a subreaper took us
         assert!(!super::launcher_gone(1, 1)); // started by launchd itself
+    }
+
+    #[test]
+    fn force_quit_is_a_person_but_a_crash_is_not() {
+        use std::os::unix::process::ExitStatusExt;
+        let signalled = |signal| std::process::ExitStatus::from_raw(signal);
+        assert!(super::stopped_by_someone(&signalled(libc::SIGKILL)));
+        assert!(super::stopped_by_someone(&signalled(libc::SIGTERM)));
+        assert!(!super::stopped_by_someone(&signalled(libc::SIGSEGV)));
+        assert!(!super::stopped_by_someone(
+            &std::process::ExitStatus::from_raw(1 << 8)
+        ));
     }
 }
