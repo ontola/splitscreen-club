@@ -82,6 +82,17 @@
             <meta-data android:name="android.app.lib_name" android:value="splitscreen_host" />
         </activity>
         <receiver android:name=".InstallReceiver" android:exported="false"/>
+        <!-- Takes a room's notification away once the player is out of it,
+             also with the app closed (RoomNotifications.kt). Next to
+             Firebase's own receiver for the same messages. -->
+        <receiver
+            android:name=".RoomNotifications"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE"/>
+            </intent-filter>
+        </receiver>
         <receiver android:name=".UpdatedReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>

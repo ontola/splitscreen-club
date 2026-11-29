@@ -50,6 +50,15 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gamenight/notifications")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "clearRooms") {
+                    RoomNotifications.clear(this)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gamenight/apps")
             .setMethodCallHandler { call, result ->
                 if (BuildConfig.PLAY_STORE && call.method in setOf(

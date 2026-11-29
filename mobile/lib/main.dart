@@ -12,6 +12,7 @@ import 'api.dart' show ApiError;
 import 'app_update.dart';
 import 'app_state.dart';
 import 'push_notifications.dart';
+import 'room_notifications.dart';
 import 'link.dart';
 import 'layout.dart';
 import 'player_face.dart';
@@ -135,6 +136,7 @@ class _GameNightAppState extends State<GameNightApp> {
   @override
   void initState() {
     super.initState();
+    unawaited(RoomNotifications.clear());
     final push = widget.pushDevice;
     if (push != null) {
       _pushOpened = push.opened.listen((_) => unawaited(_openPushRoom()));
@@ -692,6 +694,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.resumed) {
       widget.state.resumed();
+      unawaited(RoomNotifications.clear());
       unawaited(widget.reports?.flush());
       if (widget.state.cloud.browserCookies) {
         unawaited(widget.state.loadAccount());
