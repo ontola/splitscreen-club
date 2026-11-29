@@ -139,7 +139,7 @@ jobs:
           mkdir -p universal stage release
           for name in gamenight-launcher gamenight-daemon game-room; do
             lipo -create binaries/binaries-aarch64-apple-darwin/$name binaries/binaries-x86_64-apple-darwin/$name -output universal/$name
-            lipo universal/$name -verify_arch arm64 x86_64
+            for arch in arm64 x86_64; do lipo universal/$name -verify_arch $arch; done
           done
           binary_revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BINARY_RUN" --jq .head_sha)
           if [ -n "$SOURCE_REVISION" ]; then binary_revision="$SOURCE_REVISION"; fi

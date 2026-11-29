@@ -7,6 +7,12 @@ import sys
 from pathlib import Path
 
 
+def universal(binary):
+    # One architecture per call: newer lipo rejects several after -verify_arch.
+    for arch in ["arm64", "x86_64"]:
+        subprocess.run(["lipo", str(binary), "-verify_arch", arch], check=True)
+
+
 def verify(app):
     assert app.name == "Splitscreen Club.app", app.name
     contents = app / "Contents"
@@ -16,7 +22,7 @@ def verify(app):
     link_info = plistlib.loads((links / "Info.plist").read_bytes())
     assert link_info["CFBundleURLTypes"][0]["CFBundleURLSchemes"] == ["gamenight"]
     assert (links / "MacOS" / link_info["CFBundleExecutable"]).is_file(), "Link app executable name mismatch"
-    subprocess.run(["lipo", str(links / "MacOS/Splitscreen Club Link"), "-verify_arch", "arm64", "x86_64"], check=True)
+    universal(links / "MacOS/Splitscreen Club Link")
     for bundle in [contents, helper]:
         data = plistlib.loads((bundle / "Info.plist").read_bytes())
         for key in ["CFBundleName", "CFBundleDisplayName"]:
@@ -25,7 +31,7 @@ def verify(app):
         assert data["CFBundleExecutable"].startswith("Splitscreen Club"), bundle
         assert (bundle / "Resources" / data["CFBundleIconFile"]).stat().st_size > 100
     for binary in [contents / "MacOS/Splitscreen Club", helper / "MacOS/Splitscreen Club Game Room", resources / "bin/gamenight-daemon"]:
-        subprocess.run(["lipo", str(binary), "-verify_arch", "arm64", "x86_64"], check=True)
+        universal(binary)
     manifest = json.loads((resources / "build.json").read_text())
     assert manifest["assets"], "Empty asset manifest"
     for name, digest in manifest["assets"].items():
