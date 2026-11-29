@@ -44,7 +44,7 @@ pub(crate) fn start(state: &SharedState, port: u16) {
     state.lock().unwrap().onboarding = Some(Handoff {
         ticket: ticket.clone(),
         expires: Instant::now() + Duration::from_secs(1200),
-        file,
+        file: file.clone(),
         busy: false,
         accepted: None,
     });
@@ -55,6 +55,11 @@ pub(crate) fn start(state: &SharedState, port: u16) {
         if resume_requested_game(&state, &ticket, &saved).await {
             return;
         }
+        // Offer the browser catalog once per installation. Later launches keep
+        // the local handoff (the page can still claim it) but stay quiet.
+        if !offer_browser_once(&saved, &file) {
+            return;
+        }
         let url = format!(
             "https://splitscreen.club/play#desktop={ticket}&port={port}&platform={}",
             gamenight_catalog::current_platform()
@@ -63,6 +68,20 @@ pub(crate) fn start(state: &SharedState, port: u16) {
             tracing::warn!(%error, "Could not open catalog setup; local play is still available");
         }
     });
+}
+
+/// True the first time only: records `offered` so later launches never open
+/// the browser again. If the mark cannot be saved, do not open it either.
+fn offer_browser_once(saved: &Value, file: &std::path::Path) -> bool {
+    if saved["offered"] == true {
+        return false;
+    }
+    let mut marked = saved.clone();
+    if !marked.is_object() {
+        marked = json!({"complete":false});
+    }
+    marked["offered"] = json!(true);
+    save(file, marked).is_ok()
 }
 
 /// An explicit choice belongs to the lobby, even if it is not available yet.
@@ -435,6 +454,18 @@ mod tests {
     use super::*;
     use crate::ServerState;
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn browser_handoff_is_offered_only_once() {
+        let file = std::env::temp_dir().join(format!("offer-{}.json", uuid::Uuid::new_v4()));
+        let saved = json!({"complete":false});
+        assert!(offer_browser_once(&saved, &file));
+        let again: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(again["offered"], true);
+        assert_eq!(again["complete"], false);
+        assert!(!offer_browser_once(&again, &file));
+        let _ = std::fs::remove_file(file);
+    }
 
     fn fixture() -> (SharedState, PathBuf) {
         let file = std::env::temp_dir().join(format!(
