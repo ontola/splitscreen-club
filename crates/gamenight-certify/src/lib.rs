@@ -307,6 +307,8 @@ pub async fn certify(config: Config) -> Result<Report, String> {
     let library = vec![GameMeta {
         id: game.clone(),
         title: game.0.clone(),
+        beta: false,
+        version: None,
         tagline: None,
         cover: None,
         icon: None,

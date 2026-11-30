@@ -146,6 +146,8 @@ pub fn game_meta(entry: &CatalogEntry, installed: &InstalledGame) -> GameMeta {
         play_with: entry.players.play_with.into(),
         min_phones: entry.players.min_phones,
         launch: Some(installed.launch_spec()),
+        beta: entry.beta,
+        version: entry.version.clone(),
     }
 }
 

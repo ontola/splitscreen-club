@@ -17,6 +17,8 @@ fn spawnable_meta(id: &str) -> GameMeta {
     GameMeta {
         id: GameId::new(id),
         title: id.to_string(),
+        beta: false,
+        version: None,
         tagline: None,
         cover: None,
         icon: None,

@@ -2190,6 +2190,11 @@ pub fn add_catalog_art(library: &mut [GameMeta], catalog: &[gamenight_catalog::C
         let Some(entry) = catalog.iter().find(|e| e.id == game.id.0) else {
             continue;
         };
+        // An open beta and its version, as the catalogue says.
+        game.beta |= entry.beta;
+        if game.version.is_none() {
+            game.version.clone_from(&entry.version);
+        }
         for (art, from) in [
             (&mut game.cover, &entry.cover),
             (&mut game.icon, &entry.icon),
@@ -2371,6 +2376,8 @@ pub fn demo_library() -> Vec<GameMeta> {
     vec![GameMeta {
         id: GameId::new("demo-game"),
         title: "Demo Game".into(),
+        beta: false,
+        version: None,
         tagline: Some("A tiny SDK game, warm and waiting.".into()),
         cover: None,
         icon: None,
@@ -2826,6 +2833,8 @@ fn project_meta(
             &project.id,
         )),
         title: project.title.clone(),
+        beta: false,
+        version: None,
         tagline: Some(match base {
             Some(base) => format!("A player's mod of {}", base.title),
             None if project

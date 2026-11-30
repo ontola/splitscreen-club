@@ -323,6 +323,53 @@ fn bug_panel_for(
     )
 }
 
+/// How long an open beta is played before the table is asked about it
+/// (as the browser host and the room's notice, warp lobby.rs `watch_beta`).
+const BETA_PLAY: Duration = Duration::from_secs(60);
+
+/// Open betas (`GameMeta::beta`) this host is watching: the one running and
+/// since when, and those the cloud was already told about tonight.
+#[derive(Default)]
+pub(crate) struct BetaWatch {
+    running: Option<(gamenight_protocol::GameId, std::time::Instant)>,
+    told: std::collections::HashSet<gamenight_protocol::GameId>,
+}
+
+impl BetaWatch {
+    /// The beta to report now (`{game, title, version}` for
+    /// `/v1/lobbies/beta-played`): one that ran a minute or more and is no
+    /// longer running (back in the room, paused or over). Once per game.
+    pub(crate) fn step(
+        &mut self,
+        party: &gamenight_protocol::PartySnapshot,
+        now: std::time::Instant,
+    ) -> Option<serde_json::Value> {
+        let running = party
+            .active_session
+            .as_ref()
+            .filter(|s| s.phase == gamenight_protocol::SessionPhase::Running)
+            .map(|s| &s.game)
+            .filter(|g| party.library.iter().any(|m| &m.id == *g && m.beta));
+        if let Some(game) = running {
+            if self.running.as_ref().is_none_or(|(g, _)| g != game) {
+                self.running = Some((game.clone(), now));
+            }
+            return None;
+        }
+        let (game, since) = self.running.take()?;
+        if now.duration_since(since) < BETA_PLAY || !self.told.insert(game.clone()) {
+            return None;
+        }
+        let meta = party.library.iter().find(|m| m.id == game)?;
+        Some(serde_json::json!({
+            "game": game.0,
+            "title": meta.title,
+            // The cloud groups answers by version; a build without one says "unversioned".
+            "version": meta.version.clone().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| "unversioned".into()),
+        }))
+    }
+}
+
 /// Bug reports not sent yet (for tests).
 #[doc(hidden)]
 pub fn queued_bug_reports() -> Vec<serde_json::Value> {
@@ -593,6 +640,7 @@ impl Bridge {
         // Since when each player has been quiet (asleep, or in a paused
         // match): the poll's `idle`, after which the cloud lets a profile go.
         let mut quiet: HashMap<PlayerId, std::time::Instant> = HashMap::new();
+        let mut beta = BetaWatch::default();
         loop {
             tokio::select! {
                 _ = tokio::time::sleep(Duration::from_secs(3)) => {},
@@ -630,6 +678,23 @@ impl Bridge {
             }
             if !BUG_REPORTS.lock().unwrap().is_empty() {
                 self.send_bug_reports(token.as_deref().unwrap()).await;
+            }
+            // Out of an open beta: the cloud asks every seated phone in the
+            // app how it was (the room's own notice tells the table).
+            if let Some(played) = beta.step(&party, std::time::Instant::now()) {
+                let sent = self
+                    .http
+                    .post(format!("{}/v1/lobbies/beta-played", self.origin))
+                    .bearer_auth(token.as_deref().unwrap())
+                    .timeout(Duration::from_secs(20))
+                    .json(&played)
+                    .send()
+                    .await;
+                match sent {
+                    Ok(r) if r.status().is_success() => tracing::info!("asked the table about beta {}", played["game"]),
+                    Ok(r) => tracing::warn!("beta feedback: HTTP {}", r.status()),
+                    Err(e) => tracing::warn!("beta feedback: {e}"),
+                }
             }
             let mut discovery = discovery::snapshot(&party, &acknowledged);
             discovery["agent_receipt"] = receipt.clone().unwrap_or(serde_json::Value::Null);
@@ -1039,6 +1104,30 @@ async fn deliver(state: &SharedState, message: ClientMessage) -> bool {
 
 #[cfg(test)]
 mod grant_tests {
+    #[test]
+    fn an_open_beta_played_a_minute_asks_the_table_once() {
+        fn party(phase: Option<&str>) -> gamenight_protocol::PartySnapshot {
+            let mut v = serde_json::json!({"vote": {"positions": []}, "history": [], "playlist": {"entries": []}, "seats": [], "players": []});
+            v["library"] = serde_json::json!([{"id": "dead-miles", "title": "Dead Miles", "beta": true}, {"id": "pong", "title": "Pong"}]);
+            v["active_session"] = match phase {
+                Some(p) => serde_json::json!({"id": "00000000-0000-0000-0000-000000000001", "game": "dead-miles", "phase": p}),
+                None => serde_json::Value::Null,
+            };
+            serde_json::from_value(v).unwrap()
+        }
+        let t0 = std::time::Instant::now();
+        let mut watch = BetaWatch::default();
+        assert!(watch.step(&party(Some("running")), t0).is_none());
+        // Paused after a few seconds: too short to ask.
+        assert!(watch.step(&party(Some("paused")), t0 + Duration::from_secs(5)).is_none());
+        assert!(watch.step(&party(Some("running")), t0 + Duration::from_secs(10)).is_none());
+        let asked = watch.step(&party(None), t0 + Duration::from_secs(90)).unwrap();
+        assert_eq!(asked, serde_json::json!({"game": "dead-miles", "title": "Dead Miles", "version": "unversioned"}));
+        // Once per game.
+        assert!(watch.step(&party(Some("running")), t0 + Duration::from_secs(100)).is_none());
+        assert!(watch.step(&party(None), t0 + Duration::from_secs(300)).is_none());
+    }
+
     use super::*;
 
     #[test]

@@ -121,6 +121,8 @@ mod night_tests {
         GameMeta {
             id: GameId::new(id),
             title: id.to_uppercase(),
+            beta: false,
+            version: None,
             tagline: None,
             cover: None,
             icon: None,
@@ -1553,6 +1555,8 @@ mod night_tests {
         night.set_library(vec![gamenight_protocol::GameMeta {
             id: GameId::new("g9"),
             title: "The Niner".into(),
+            beta: false,
+            version: None,
             tagline: None,
             cover: None,
             icon: None,
@@ -1609,6 +1613,8 @@ mod night_tests {
             gamenight_protocol::GameMeta {
                 id: GameId::new("launchable"),
                 title: "Launchable".into(),
+                beta: false,
+                version: None,
                 tagline: None,
                 cover: None,
                 icon: None,
@@ -1632,6 +1638,8 @@ mod night_tests {
             gamenight_protocol::GameMeta {
                 id: GameId::new("manual"),
                 title: "Manual".into(),
+                beta: false,
+                version: None,
                 tagline: None,
                 cover: None,
                 icon: None,
@@ -3196,6 +3204,8 @@ mod player_count_fit_tests {
         GameMeta {
             id: GameId::new(id),
             title: id.into(),
+            beta: false,
+            version: None,
             tagline: None,
             cover: None,
             icon: None,
@@ -3798,6 +3808,8 @@ mod autoplay_tests {
         GameMeta {
             id: GameId::new(id),
             title: id.to_uppercase(),
+            beta: false,
+            version: None,
             tagline: None,
             cover: None,
             icon: None,

@@ -455,6 +455,8 @@ async fn playing_an_uninstalled_game_bumps_the_prewarm_queue() {
     let library = vec![gamenight_protocol::GameMeta {
         id: GameId::new("still-downloading"),
         title: "Still Downloading".into(),
+        beta: false,
+        version: None,
         tagline: None,
         cover: None,
         icon: None,
@@ -670,6 +672,8 @@ async fn a_game_that_quits_is_not_respawned() {
     let library = vec![gamenight_protocol::GameMeta {
         id: GameId::new("crasher"),
         title: "Crasher".into(),
+        beta: false,
+        version: None,
         tagline: None,
         cover: None,
         icon: None,

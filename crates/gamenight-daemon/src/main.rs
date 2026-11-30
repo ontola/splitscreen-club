@@ -93,6 +93,9 @@ async fn run() -> std::io::Result<()> {
                 std::env::var("GAMENIGHT_CATALOG_FEED"),
                 std::env::var_os("GAMENIGHT_PUBLISHED_CATALOG"),
             ) {
+                // This host reads open betas (`beta`); older hosts reject
+                // unknown catalogue fields, so the cloud sends it only when asked.
+                let url = if url.contains("beta=") { url } else if url.contains('?') { format!("{url}&beta=1") } else { format!("{url}?beta=1") };
                 let directory = catalog_dir.clone();
                 let install_root = root.clone();
                 let update_reporter = reporter.clone();

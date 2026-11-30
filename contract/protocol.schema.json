@@ -1733,6 +1733,10 @@
             "null"
           ]
         },
+        "beta": {
+          "description": "An open beta (the developer's choice): the room labels it BETA and,\nonce it was played, asks the table for feedback in the app.",
+          "type": "boolean"
+        },
         "color": {
           "description": "Accent color (`#rrggbb`) for generated covers and highlights.",
           "type": [
@@ -1838,6 +1842,13 @@
         },
         "title": {
           "type": "string"
+        },
+        "version": {
+          "description": "The game's version, for grouping beta feedback.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

@@ -609,6 +609,13 @@ pub struct GameMeta {
     /// show up on its own (dev mode / externally managed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub launch: Option<LaunchSpec>,
+    /// An open beta (the developer's choice): the room labels it BETA and,
+    /// once it was played, asks the table for feedback in the app.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub beta: bool,
+    /// The game's version, for grouping beta feedback.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 /// What a player needs in hand to play a game. A phone counts once its owner

@@ -253,6 +253,8 @@ mod tests {
         before.library.push(GameMeta {
             id: GameId::new("ballkickers"),
             title: "Ballkickers".into(),
+            beta: false,
+            version: None,
             tagline: None,
             cover: None,
             icon: None,
