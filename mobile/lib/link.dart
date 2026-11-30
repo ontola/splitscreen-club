@@ -41,6 +41,11 @@ final RegExp _roomCode = RegExp(r'^[A-HJ-NP-Z2-9]{6}$');
 
 bool isRoomCode(String code) => _roomCode.hasMatch(code);
 
+/// The link that invites someone into a hosted room. It opens the app where
+/// it is installed (an app link on /join), and the website everywhere else.
+Uri roomInviteLink(String code) =>
+    Uri.parse('$hostedOrigin/join?room=${code.toUpperCase()}');
+
 class HostLink {
   /// Origin of the local GameNight web server, e.g. `http://192.168.1.20:7913`.
   final Uri base;

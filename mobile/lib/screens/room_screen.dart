@@ -4,6 +4,8 @@ import '../account.dart' show TableBeta, TableBug;
 import '../app_state.dart';
 import '../report_scope.dart';
 import '../link.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../navigation/browser_host_stub.dart'
@@ -24,7 +26,15 @@ import 'room_log_screen.dart';
 class RoomScreen extends StatefulWidget {
   final AppState state;
   final int initialSection;
-  const RoomScreen({super.key, required this.state, this.initialSection = 0});
+
+  /// The OS share sheet; tests pass a fake.
+  final Future<ShareResult> Function(ShareParams)? share;
+  const RoomScreen({
+    super.key,
+    required this.state,
+    this.initialSection = 0,
+    this.share,
+  });
 
   @override
   State<RoomScreen> createState() => RoomScreenState();
@@ -679,25 +689,37 @@ class RoomScreenState extends State<RoomScreen> {
               ),
             ),
           ],
-          // The way out sits with the room it leaves.
+          // Invite and the way out sit with the room they belong to.
           const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              key: const ValueKey('room-leave'),
-              onPressed: _busy
-                  ? null
-                  : connected
-                  ? _leave
-                  : () => _run(() async {
-                      await state.leaveHostedRoom();
-                      return waiting
-                          ? 'Pickup cancelled.'
-                          : 'You left the room. Your player is kept.';
-                    }),
-              icon: const Icon(Icons.logout, size: 18),
-              label: Text(waiting ? 'Cancel pickup' : 'Leave room'),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (room?.code != null && (connected || waiting))
+                Builder(
+                  builder: (anchor) => OutlinedButton.icon(
+                    key: const ValueKey('room-invite'),
+                    onPressed: () => _invite(anchor, room!.code!),
+                    icon: const Icon(Icons.share, size: 18),
+                    label: const Text('Invite'),
+                  ),
+                ),
+              OutlinedButton.icon(
+                key: const ValueKey('room-leave'),
+                onPressed: _busy
+                    ? null
+                    : connected
+                    ? _leave
+                    : () => _run(() async {
+                        await state.leaveHostedRoom();
+                        return waiting
+                            ? 'Pickup cancelled.'
+                            : 'You left the room. Your player is kept.';
+                      }),
+                icon: const Icon(Icons.logout, size: 18),
+                label: Text(waiting ? 'Cancel pickup' : 'Leave room'),
+              ),
+            ],
           ),
         ],
       ),
@@ -705,6 +727,34 @@ class RoomScreenState extends State<RoomScreen> {
       if (room != null && room.none)
         Section(title: 'Room code', children: [_codeField(), _rememberBox()]),
     ];
+  }
+
+  /// The OS share sheet with the room's full join link. Falls back to
+  /// copying where there is no share target.
+  Future<void> _invite(BuildContext anchor, String code) async {
+    final link = roomInviteLink(code);
+    final box = anchor.findRenderObject() as RenderBox?;
+    try {
+      final result = await (widget.share ?? SharePlus.instance.share)(
+        ShareParams(
+          text: 'Join my Splitscreen Club room $code: $link',
+          subject: 'Join my Splitscreen Club room',
+          title: 'Invite to room $code',
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+      if (result.status != ShareResultStatus.unavailable) return;
+    } catch (_) {
+      // No share sheet here: copy instead.
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: link.toString()));
+      if (mounted) toast(context, 'Link copied');
+    } catch (_) {
+      if (mounted) toast(context, link.toString());
+    }
   }
 
   /// More phones than controllers: a phone can play as a player of its own,

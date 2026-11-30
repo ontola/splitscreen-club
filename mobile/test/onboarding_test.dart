@@ -130,6 +130,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('press-a')), findsNothing);
     expect(find.byKey(const ValueKey('room-leave')), findsOneWidget);
+    expect(find.byKey(const ValueKey('room-invite')), findsOneWidget);
     expect(find.byKey(const ValueKey('meet-player')), findsOneWidget);
     expect(find.text('This is you on the TV'), findsOneWidget);
     await _capture(tester, 'meet-player');

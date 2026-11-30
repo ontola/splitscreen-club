@@ -65,4 +65,12 @@ void main() {
         hostedOrigin);
     expect(apiOriginFor(Uri.parse('http://localhost:5000/')), hostedOrigin);
   });
+
+  test('a room invite link opens the same room again', () {
+    final link = roomInviteLink('mz7frq');
+    expect(link.toString(), 'https://splitscreen.club/join?room=MZ7FRQ');
+    final parsed = parseHostLink(link.toString());
+    expect(parsed.hosted, isTrue);
+    expect(parsed.roomCode, 'MZ7FRQ');
+  });
 }
