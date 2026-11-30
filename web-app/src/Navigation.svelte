@@ -1,6 +1,13 @@
 <script lang="ts">
   import { room, route, busy, assistantUrl, guestRoom, guestToken } from './state';
   import { navigate } from './router';
+  import { loadFace } from './avatar';
+  const local=document.body.dataset.local==='true';
+  // The nav shows the player's face instead of a "You" label.
+  let face: string | null = null;
+  const refreshFace=async()=>{face=await loadFace(local);};
+  void refreshFace();
+  window.addEventListener('gamenight-profile-ready',()=>void refreshFace());
   // The website hosts in the browser (WebGPU) at /play/; without WebGPU, or in
   // the local desktop app, Host leads to the download page instead.
   const browserHost='gpu' in navigator;
@@ -62,7 +69,9 @@
     <a href="/catalog" aria-current={($route.startsWith('/catalog') || $route.startsWith('/games/'))?'page':undefined}>Games</a>
     <a class="site-desktop-link" href="/docs" aria-current={$route==='/docs' || $route.startsWith('/docs/')?'page':undefined}>Docs</a>
     <a class="site-desktop-link" href="https://discord.gg/c8tyuajp4Q" target="_blank" rel="noopener" title="Chat with players and developers on Discord">Discord</a>
-    <a href={document.body.dataset.local==='true'?'/studio':'/app/#/you'} aria-current={$route.startsWith('/studio') && !$route.includes('#session')?'page':undefined}>You</a>
+    <a class="site-you" href={local?'/studio':'/app/#/you'} aria-label="You" title="You" aria-current={$route.startsWith('/studio') && !$route.includes('#session')?'page':undefined}>
+      {#if face}<img src={face} alt="" width="34" height="34">{:else}<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9 15c1.7 1.3 4.3 1.3 6 0"/></svg>{/if}
+    </a>
     <a href="/app/#/room?section=playlist" hidden={$room!==true || $guestRoom} aria-current={$route==='/studio#session'?'page':undefined}>Playlist</a>
     {#if $room===true && $assistantUrl}
       <a href={$assistantUrl} aria-current={$route==='/agent'?'page':undefined}>Assistant</a>

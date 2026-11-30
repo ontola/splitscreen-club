@@ -269,3 +269,6 @@ body:has(.site-menu-dialog[open]){overflow:hidden}
 .site-nav .site-logo,#site-shell .site-logo{font-family:GameNightBrand,Outfit,system-ui;font-weight:400;font-size:20px}
 .site-logo .brand-game{color:#ffb454}.site-logo .brand-night{color:#a78bfa}
 @media(max-width:380px){#site-shell .site-logo{font-size:16px;gap:6px}#site-shell .site-logo img{width:24px;height:24px}}
+/* "You" in the nav is the player's own face, drawn crisp at pixel-art scale. */
+#site-shell .site-links a.site-you{padding-block:4px}
+#site-shell .site-you img{display:block;width:34px;height:34px;image-rendering:pixelated}
