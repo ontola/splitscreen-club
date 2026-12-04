@@ -1,5 +1,5 @@
 //! The desktop host's loading screen, drawn in software so it looks the same
-//! as the browser host's (`warp-game-engine/lobbies/game-room/examples/browser/
+//! as the browser host's (`warp-game-engine/lobbies/game-room/host/web/
 //! index.html`, `#warp-progress`) and follows the club's design guide
 //! (`lobbies/game-room/DESIGN.md`): `bg` with an amber and a lilac glow, the
 //! app icon over the Bungee wordmark, one round amber progress bar with the
@@ -18,12 +18,18 @@ const OUTFIT_800: &[u8] = include_bytes!("../../../mobile/assets/fonts/Outfit-80
 /// The app icon; its 256 px entry is a PNG with rounded, transparent corners.
 const ICON: &[u8] = include_bytes!("../branding/gamenight.ico");
 
-// DESIGN.md colour tokens.
+// DESIGN.md tokens. `design-tokens.json` is a copy of warp's
+// `lobbies/game-room/tokens.json`: the tests below check these against it
+// and CI (`scripts/check-design-tokens.py`) checks it against warp main.
 const BG: [f32; 3] = rgb(0x0d1020);
 const TEXT: [f32; 3] = rgb(0xeef0fc);
 const MUTED: [f32; 3] = rgb(0xa8adc4);
 const AMBER: [f32; 3] = rgb(0xffb454);
 const LILAC: [f32; 3] = rgb(0xa78bfa);
+const WORDMARK: [&str; 2] = ["Splitscreen", ".Club"];
+const PAD_KICKER: &str = "BEST WITH A CONTROLLER";
+const PAD_TITLE: &str = "Grab a controller";
+const PAD_LINE: &str = "Connect one to join.";
 
 const fn rgb(hex: u32) -> [f32; 3] {
     [
@@ -143,7 +149,7 @@ impl Splash {
         ];
 
         // Wordmark: "Splitscreen" amber, ".Club" lilac, letter-spacing .01em.
-        let parts = [("Splitscreen", AMBER), (".Club", LILAC)];
+        let parts = [(WORDMARK[0], AMBER), (WORDMARK[1], LILAC)];
         let spacing = 0.01 * word_px;
         let total: f32 = parts
             .iter()
@@ -192,21 +198,9 @@ impl Splash {
             let title = 30.0 * s;
             let body = 18.0 * s;
             let lines = [
-                (
-                    "BEST WITH A CONTROLLER",
-                    &outfit_bold,
-                    kicker,
-                    AMBER,
-                    0.04 * kicker,
-                ),
-                ("Grab a controller", &outfit_bold, title, TEXT, 0.0),
-                (
-                    "Connect one to join, the best way to play",
-                    &outfit,
-                    body,
-                    MUTED,
-                    0.0,
-                ),
+                (PAD_KICKER, &outfit_bold, kicker, AMBER, 0.04 * kicker),
+                (PAD_TITLE, &outfit_bold, title, TEXT, 0.0),
+                (PAD_LINE, &outfit, body, MUTED, 0.0),
             ];
             let text_w = lines
                 .iter()
@@ -659,6 +653,34 @@ fn controller_sprite(width: i32) -> Sprite {
 
 #[cfg(test)]
 mod tests {
+    /// The colours and copy here are the club's tokens (warp
+    /// `lobbies/game-room/tokens.json`, copied to `design-tokens.json`).
+    #[test]
+    fn matches_design_tokens() {
+        let t: serde_json::Value =
+            serde_json::from_str(include_str!("design-tokens.json")).unwrap();
+        let hex = |k: &str| {
+            let n =
+                u32::from_str_radix(t["colors"][k].as_str().unwrap().trim_start_matches('#'), 16)
+                    .unwrap();
+            super::rgb(n)
+        };
+        assert_eq!(super::BG, hex("bg"));
+        assert_eq!(super::TEXT, hex("text"));
+        assert_eq!(super::MUTED, hex("muted"));
+        assert_eq!(super::AMBER, hex("amber"));
+        assert_eq!(super::LILAC, hex("lilac"));
+        let copy = &t["copy"];
+        assert_eq!(super::WORDMARK[0], copy["wordmark"][0]);
+        assert_eq!(super::WORDMARK[1], copy["wordmark"][1]);
+        assert_eq!(
+            super::PAD_KICKER,
+            copy["pad_card_kicker"].as_str().unwrap().to_uppercase()
+        );
+        assert_eq!(super::PAD_TITLE, copy["pad_card_title"]);
+        assert_eq!(super::PAD_LINE, copy["pad_card_line"]);
+    }
+
     use super::*;
 
     fn at(px: &[u32], w: i32, x: i32, y: i32) -> [u8; 3] {
