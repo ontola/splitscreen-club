@@ -8,6 +8,9 @@ game on the shelf once, the way the couch would:
   2. Start it (Y "Play next") and time the request until it runs.
   3. Back to the lobby (open_overlay), time the pause, then watch for a
      few seconds that the game stays paused (no pause/resume flapping).
+  3b. Resume it from the lobby (close_overlay, Y at the TV) and check that
+     it stays running (a game that does not take the screen back is paused
+     again by the host), then Back again.
   4. Skip next (X on the queue cabinet: remove the first upcoming entry) and
      time until the next game is warm again.
 
@@ -154,6 +157,20 @@ async def check_game(host, game, args):
     row["disturbed"] = any(a is not None and a["game"] != game for a in actives)
     phases = [a and a["game"] == game and a["phase"] for a in actives]
     row["back_flaps"] = sum(1 for a, b in zip(phases, phases[1:]) if a != b and b == "running")
+    # 3b. Resume from the lobby (Y at the TV: close_overlay) and check it
+    # stays running: a game that does not take the screen back is paused
+    # again by the host ("lost the screen"). Joep, 4 December 2026.
+    mark = len(host.changes)
+    await host.send({"type": "close_overlay"})
+    row["resume_s"] = await host.wait(lambda p: is_running(game)(p) and not p.get("overlay_open"), args.start_timeout)
+    await asyncio.sleep(args.settle)
+    after = [p for _, p in host.changes[mark:]]
+    while after and not is_running(game)(after[0]):
+        after.pop(0)
+    dropped = row["resume_s"] is None or any(not is_running(game)(p) for p in after)
+    row["resume_failed"] = dropped and not row["disturbed"]
+    await host.send({"type": "open_overlay"})
+    await host.wait(lambda p: p.get("overlay_open"), args.start_timeout)
     # 4. X: skip next, time until the next game is warm.
     entries = upcoming(host.party)
     if entries and not args.no_skip:
@@ -227,6 +244,9 @@ async def main():
                      f"back {fmt(row.get('back_s'))} s"]
             if row.get("back_flaps"):
                 parts.append(f"BACK FLAPPED x{row['back_flaps']}")
+            parts.append(f"resume {fmt(row.get('resume_s'))} s")
+            if row.get("resume_failed"):
+                parts.append("RESUME FAILED (the game did not stay in front)")
             if row.get("disturbed"):
                 parts.append("DISTURBED (another game started: someone used a controller?)")
             if row.get("skipped"):
@@ -235,13 +255,15 @@ async def main():
         host.reader.cancel()
     cold = [r["game"] for r in rows if r.get("cold")]
     flapped = [r["game"] for r in rows if r.get("back_flaps")]
+    unresumed = [r["game"] for r in rows if r.get("resume_failed")]
     print(f"\n{len(rows)} games, {len(cold)} cold starts{': ' + ', '.join(cold) if cold else ''}, "
-          f"{len(flapped)} with Back flapping{': ' + ', '.join(flapped) if flapped else ''}")
+          f"{len(flapped)} with Back flapping{': ' + ', '.join(flapped) if flapped else ''}, "
+          f"{len(unresumed)} not resumed{': ' + ', '.join(unresumed) if unresumed else ''}")
     if args.log:
         print("\nFirst frames and starts from the log:")
         for line in first_frames(args.log)[-4 * len(rows):]:
             print("  " + line)
-    sys.exit(1 if cold or flapped else 0)
+    sys.exit(1 if cold or flapped or unresumed else 0)
 
 
 if __name__ == "__main__":

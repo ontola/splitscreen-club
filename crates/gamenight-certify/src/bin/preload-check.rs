@@ -6,10 +6,11 @@
 //!
 //! Connects as an overlay (as the phone app does) and plays every shelf game
 //! once: queue it next and wait until it is warm, start it (Y), Back to the
-//! lobby and watch for pause/resume flapping, then skip the next entry (X)
+//! lobby and watch for pause/resume flapping, resume it from the lobby and
+//! check it stays in front, then skip the next entry (X)
 //! and time until the following game is warm. A start of a game that was not
 //! ready, or slower than `--instant`, is a COLD start. Exits 1 on any cold
-//! start or flapping. Plays real games on the TV: run it when nobody plays,
+//! start, flapping or failed resume. Plays real games on the TV: run it when nobody plays,
 //! leave the controllers alone and keep other windows off the TV's desktop.
 
 use std::time::{Duration, Instant};
@@ -237,6 +238,27 @@ async fn check_game(host: &mut Host, game: &str, a: &Args) -> Value {
         .filter(|w| w[0] != w[1] && w[1] == "running")
         .count();
     row["back_flaps"] = json!(flaps);
+    // 3b. Resume from the lobby (Y at the TV: close_overlay), then watch that
+    // it stays running. A game that does not take the screen back is seen
+    // by the host as out of front and paused again ("lost the screen"):
+    // Joep, 4 December 2026, Spellstorm stayed behind the room.
+    let mark = host.changes.lock().unwrap().len();
+    host.send(json!({"type": "close_overlay"})).await;
+    let resume_s = host
+        .wait(
+            |p| has(p, "active_session", game, "running") && p["overlay_open"] == false,
+            a.start_timeout,
+        )
+        .await;
+    row["resume_s"] = json!(resume_s);
+    tokio::time::sleep(Duration::from_secs_f64(a.settle)).await;
+    let after: Vec<Value> = host.changes.lock().unwrap()[mark..].to_vec();
+    let dropped = resume_s.is_none()
+        || after.iter().skip_while(|p| !has(p, "active_session", game, "running")).any(|p| !has(p, "active_session", game, "running"));
+    row["resume_failed"] = json!(dropped && row["disturbed"] != true);
+    // Back to the lobby again, for the skip below (as the couch would).
+    host.send(json!({"type": "open_overlay"})).await;
+    host.wait(|p| p["overlay_open"] == true, a.start_timeout).await;
     // 4. X: skip next, time until the next game is warm.
     let entries = upcoming(&host.party());
     if let (Some((index, entry)), false) = (entries.first(), a.no_skip) {
@@ -353,6 +375,10 @@ async fn main() {
         if row["back_flaps"].as_u64().unwrap_or(0) > 0 {
             parts.push(format!("BACK FLAPPED x{}", row["back_flaps"]));
         }
+        parts.push(format!("resume {} s", fmt(&row["resume_s"])));
+        if row["resume_failed"] == true {
+            parts.push("RESUME FAILED (the game did not stay in front)".into());
+        }
         if row["disturbed"] == true {
             parts.push("DISTURBED (another game started: someone used a controller?)".into());
         }
@@ -376,6 +402,11 @@ async fn main() {
         .filter(|r| r["back_flaps"].as_u64().unwrap_or(0) > 0)
         .filter_map(|r| r["game"].as_str())
         .collect();
+    let unresumed: Vec<&str> = rows
+        .iter()
+        .filter(|r| r["resume_failed"] == true)
+        .filter_map(|r| r["game"].as_str())
+        .collect();
     let list = |v: &[&str]| {
         if v.is_empty() {
             String::new()
@@ -384,12 +415,14 @@ async fn main() {
         }
     };
     println!(
-        "\n{} games, {} cold starts{}, {} with Back flapping{}",
+        "\n{} games, {} cold starts{}, {} with Back flapping{}, {} not resumed{}",
         rows.len(),
         cold.len(),
         list(&cold),
         flapped.len(),
-        list(&flapped)
+        list(&flapped),
+        unresumed.len(),
+        list(&unresumed)
     );
     if let Some(path) = &a.log {
         println!("\nFirst frames and starts from the log:");
@@ -404,7 +437,7 @@ async fn main() {
             println!("  {line}");
         }
     }
-    std::process::exit(if cold.is_empty() && flapped.is_empty() {
+    std::process::exit(if cold.is_empty() && flapped.is_empty() && unresumed.is_empty() {
         0
     } else {
         1
