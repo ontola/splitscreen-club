@@ -7,9 +7,10 @@
 //!   ([`capture_foreground`], Windows only) and the lobby gets it as the
 //!   game's `live_screenshot`. The last capture is also kept on disk, so a
 //!   game without a store screenshot shows it on later nights too.
-//! - Store screenshots are HTTPS URLs in the published catalogue, which a
-//!   lobby cannot fetch: the host downloads them ([`fetch_store`]) and hands
-//!   them over as PNG data URIs.
+//! - Store art (screenshots, and covers and icons too) is HTTPS URLs in the
+//!   published catalogue and in local registrations, which a lobby cannot
+//!   fetch: the host downloads it ([`fetch_store`]), keeps it on disk and
+//!   hands it over as PNG data URIs.
 use std::path::PathBuf;
 
 use gamenight_protocol::GameId;
@@ -124,10 +125,28 @@ pub(crate) fn load(game: &GameId) -> Option<String> {
     gamenight_protocol::artwork::png_data_uri(&bytes)
 }
 
-/// Download a store screenshot (PNG, JPEG or WebP) as a TV-sized data URI.
+/// Downloaded store art, by a hash of its URL (a game-media URL names one
+/// file for good: a new cover is a new URL).
+fn art_file(url: &str) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    let hash = Sha256::digest(url.as_bytes());
+    let name: String = hash[..16].iter().map(|b| format!("{b:02x}")).collect();
+    dir().join("store-art").join(format!("{name}.png"))
+}
+
+/// Download store art (a cover, icon or screenshot: PNG, JPEG or WebP) as a
+/// data URI within the protocol's artwork limit, or read it from the copy
+/// kept on disk the last time.
 pub(crate) async fn fetch_store(url: &str) -> Option<String> {
     if !url.starts_with("https://") {
         return None;
+    }
+    let file = art_file(url);
+    if let Some(uri) = std::fs::read(&file)
+        .ok()
+        .and_then(|png| gamenight_protocol::artwork::png_data_uri(&png))
+    {
+        return Some(uri);
     }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
@@ -141,8 +160,22 @@ pub(crate) async fn fetch_store(url: &str) -> Option<String> {
     if bytes.len() > 16 << 20 {
         return None;
     }
-    let image = image::load_from_memory(&bytes).ok()?.to_rgba8();
-    data_uri(&image)
+    let uri = art_data_uri(&bytes)?;
+    if let Some(png) = gamenight_protocol::artwork::decode_png_data_uri(&uri) {
+        let _ = std::fs::create_dir_all(file.parent()?);
+        let tmp = file.with_extension("png.tmp");
+        if std::fs::write(&tmp, png).is_ok() {
+            let _ = std::fs::rename(&tmp, &file);
+        }
+    }
+    Some(uri)
+}
+
+/// Image bytes as a PNG data URI the lobby takes: a PNG that already fits as
+/// it is, anything else decoded and scaled down to fit.
+pub(crate) fn art_data_uri(bytes: &[u8]) -> Option<String> {
+    gamenight_protocol::artwork::png_data_uri(bytes)
+        .or_else(|| data_uri(&image::load_from_memory(bytes).ok()?.to_rgba8()))
 }
 
 /// The window in front, as the screen shows it now (Windows): the game's

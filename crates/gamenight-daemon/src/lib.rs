@@ -62,11 +62,12 @@ struct Shared {
     /// Each game as the party last left it this night, captured when the
     /// host paused it for the lobby: the lobby's `live_screenshot`.
     live_shots: HashMap<GameId, String>,
-    /// Store screenshots downloaded for the lobby (data URIs), by game.
-    store_shots: HashMap<GameId, String>,
-    /// Store screenshot URLs already tried, so a failing one is not
-    /// fetched over and over.
-    store_shot_tries: std::collections::HashSet<String>,
+    /// Store art (covers, icons, screenshots) downloaded for the lobby, as
+    /// data URIs by the HTTPS URL the shelf names: a lobby only draws data
+    /// URIs and cannot fetch anything itself.
+    remote_art: HashMap<String, String>,
+    /// Art URLs already tried, so a failing one is not fetched over and over.
+    remote_art_tries: std::collections::HashSet<String>,
     /// Captures from earlier nights, for games the store has no
     /// screenshot of (Sideways): shown while the game loads.
     saved_shots: HashMap<GameId, String>,
@@ -408,8 +409,8 @@ impl Shared {
         Self {
             night,
             live_shots: HashMap::new(),
-            store_shots: HashMap::new(),
-            store_shot_tries: Default::default(),
+            remote_art: HashMap::new(),
+            remote_art_tries: Default::default(),
             saved_shots,
             games: HashMap::new(),
             overlays: HashMap::new(),
@@ -1549,23 +1550,29 @@ impl Shared {
         }
     }
 
-    /// The party as the lobby sees it, with the TV's screenshots as data
-    /// URIs: the game as it was left (`live_screenshot`), and as `screenshot`
-    /// the store's, or the last capture of an earlier night.
+    /// The party as the lobby sees it, with all art as data URIs: a cover
+    /// or icon at an HTTPS URL (the store's art in the published catalogue
+    /// and in local registrations) as the host downloaded it, and nothing
+    /// while it has not. For the TV, the game as it was left
+    /// (`live_screenshot`), and as `screenshot` the store's, or the last
+    /// capture of an earlier night.
     fn lobby_party(&self) -> gamenight_protocol::PartySnapshot {
         let mut party = lobby_snapshot(self.snapshot());
+        let inline = |art: &mut Option<String>| {
+            if art.as_deref().is_some_and(|a| !a.starts_with("data:")) {
+                *art = art
+                    .as_ref()
+                    .and_then(|url| self.remote_art.get(url))
+                    .cloned();
+            }
+        };
         for game in &mut party.library {
             game.live_screenshot = self.live_shots.get(&game.id).cloned();
-            if !game
-                .screenshot
-                .as_deref()
-                .is_some_and(|s| s.starts_with("data:"))
-            {
-                game.screenshot = self
-                    .store_shots
-                    .get(&game.id)
-                    .or_else(|| self.saved_shots.get(&game.id))
-                    .cloned();
+            inline(&mut game.cover);
+            inline(&mut game.icon);
+            inline(&mut game.screenshot);
+            if game.screenshot.is_none() {
+                game.screenshot = self.saved_shots.get(&game.id).cloned();
             }
         }
         party
@@ -2004,15 +2011,11 @@ fn spawn_launcher_watch(shared: Arc<Mutex<Shared>>, lobby_game: GameId) {
     });
 }
 
-/// Watch whatever the host has playing in the background and keep the party
-/// state in step with it, so every screen can show the room what's on.
-///
-/// Off by an env var because talking to another app is a thing macOS asks the
-/// host to approve, and a host who doesn't want GameNight anywhere near their
-/// music should be able to say so without giving up the daemon.
-/// Download the store screenshots the lobby's TV shows (HTTPS URLs in the
-/// published catalogue, which a lobby cannot fetch itself), once each, and
-/// again for games that arrive on the shelf later.
+/// Download the store art the lobby draws (covers, icons and screenshots
+/// at HTTPS URLs in the published catalogue and in local registrations,
+/// which a lobby cannot fetch itself), once each, and again for games that
+/// arrive on the shelf later. Kept on disk, so a later night has them at once
+/// and offline.
 fn spawn_store_screenshots(shared: Arc<Mutex<Shared>>) {
     tokio::spawn(async move {
         loop {
@@ -2021,15 +2024,20 @@ fn spawn_store_screenshots(shared: Arc<Mutex<Shared>>) {
                 let library = s.night.snapshot().library;
                 let wanted: Vec<_> = library
                     .into_iter()
-                    .filter_map(|g| Some((g.id, g.screenshot?)))
-                    .filter(|(id, url)| {
+                    .flat_map(|g| {
+                        [g.cover, g.icon, g.screenshot]
+                            .into_iter()
+                            .flatten()
+                            .map(move |url| (g.id.clone(), url))
+                    })
+                    .filter(|(_, url)| {
                         url.starts_with("https://")
-                            && !s.store_shots.contains_key(id)
-                            && !s.store_shot_tries.contains(url)
+                            && !s.remote_art.contains_key(url)
+                            && !s.remote_art_tries.contains(url)
                     })
                     .collect();
                 for (_, url) in &wanted {
-                    s.store_shot_tries.insert(url.clone());
+                    s.remote_art_tries.insert(url.clone());
                 }
                 wanted
             };
@@ -2037,10 +2045,10 @@ fn spawn_store_screenshots(shared: Arc<Mutex<Shared>>) {
                 match screenshots::fetch_store(&url).await {
                     Some(uri) => {
                         let mut s = shared.lock().await;
-                        s.store_shots.insert(game, uri);
+                        s.remote_art.insert(url, uri);
                         s.broadcast_party();
                     }
-                    None => warn!(%game, "could not fetch the store screenshot for the TV"),
+                    None => warn!(%game, %url, "could not fetch store art for the lobby"),
                 }
             }
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
@@ -2048,6 +2056,12 @@ fn spawn_store_screenshots(shared: Arc<Mutex<Shared>>) {
     });
 }
 
+/// Watch whatever the host has playing in the background and keep the party
+/// state in step with it, so every screen can show the room what's on.
+///
+/// Off by an env var because talking to another app is a thing macOS asks the
+/// host to approve, and a host who doesn't want GameNight anywhere near their
+/// music should be able to say so without giving up the daemon.
 fn spawn_now_playing_watch(shared: Arc<Mutex<Shared>>) {
     if std::env::var_os("GAMENIGHT_NO_MUSIC").is_some() {
         info!("not watching the host's music (GAMENIGHT_NO_MUSIC)");
@@ -5212,6 +5226,31 @@ mod desktop_lifetime_tests {
 #[cfg(test)]
 mod local_artwork_tests {
     #[test]
+    fn the_lobby_gets_https_covers_and_icons_as_data() {
+        // A local registration (local-games.json) names the store's art by
+        // its game-media URL; the lobby only draws data URIs (Joep,
+        // 2026-12-05: covers missing in the local lobby).
+        let mut library = super::demo_library();
+        let url = "https://splitscreen.club/v1/game-media/cover.png";
+        library[0].cover = Some(url.into());
+        library[0].icon = Some(url.into());
+        let mut s = super::Shared::new(library, "127.0.0.1:0".into(), None);
+        let game = |s: &super::Shared| s.lobby_party().library[0].clone();
+        assert_eq!(game(&s).cover, None, "never a URL the lobby cannot fetch");
+        let mut png = Vec::new();
+        image::RgbaImage::from_pixel(36, 48, image::Rgba([200, 40, 40, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let uri = super::screenshots::art_data_uri(&png).unwrap();
+        s.remote_art.insert(url.into(), uri.clone());
+        assert_eq!(game(&s).cover.as_deref(), Some(uri.as_str()));
+        assert_eq!(game(&s).icon.as_deref(), Some(uri.as_str()));
+        assert!(gamenight_protocol::artwork::decode_png_data_uri(&uri).is_some());
+        // The phones still get the URL itself.
+        assert_eq!(s.snapshot().library[0].cover.as_deref(), Some(url));
+    }
+
+    #[test]
     fn the_lobby_tv_gets_the_capture_then_the_store_screenshot_as_data() {
         let mut library = super::demo_library();
         library[0].screenshot = Some("https://example.com/s.png".into());
@@ -5230,8 +5269,10 @@ mod local_artwork_tests {
             shot(&s).screenshot.as_deref(),
             Some("data:image/png;base64,old")
         );
-        s.store_shots
-            .insert(game.clone(), "data:image/png;base64,store".into());
+        s.remote_art.insert(
+            "https://example.com/s.png".into(),
+            "data:image/png;base64,store".into(),
+        );
         assert_eq!(
             shot(&s).screenshot.as_deref(),
             Some("data:image/png;base64,store")
