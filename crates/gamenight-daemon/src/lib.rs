@@ -2120,6 +2120,10 @@ fn spawn_install_progress_pump(
                         info!(game = %status.game, "background install kept explicit shelf entry");
                     } else {
                         info!(game = %status.game, "background install joined the shelf");
+                        let mut meta = meta;
+                        if let Some(old) = s.night.library().iter().find(|g| g.id == meta.id) {
+                            keep_inline_art(&mut meta, old);
+                        }
                         if let Some(launch) = &meta.launch {
                             s.launch_specs.insert(meta.id.clone(), launch.clone());
                         }
@@ -2138,6 +2142,22 @@ fn spawn_install_progress_pump(
 
 /// Whether `spec` launches a catalogue install of `game` under `root`, as
 /// opposed to an explicit shelf entry or a playtest build.
+/// A catalogue install that takes over a shelf entry keeps the art that
+/// entry had inline (a local registration's data URIs) where the catalogue
+/// only names a URL: the lobby would have nothing until that downloads.
+fn keep_inline_art(meta: &mut GameMeta, old: &GameMeta) {
+    for (art, was) in [
+        (&mut meta.cover, &old.cover),
+        (&mut meta.icon, &old.icon),
+        (&mut meta.screenshot, &old.screenshot),
+    ] {
+        let inline = |a: &Option<String>| a.as_deref().is_some_and(|a| a.starts_with("data:"));
+        if inline(was) && !inline(art) {
+            art.clone_from(was);
+        }
+    }
+}
+
 fn catalogue_install(spec: &LaunchSpec, root: &std::path::Path, game: &GameId) -> bool {
     spec.cwd
         .as_deref()
@@ -5225,6 +5245,18 @@ mod desktop_lifetime_tests {
 
 #[cfg(test)]
 mod local_artwork_tests {
+    #[test]
+    fn a_catalogue_install_keeps_a_local_entrys_inline_art() {
+        let mut old = super::demo_library().remove(0);
+        old.cover = Some("data:image/png;base64,local".into());
+        let mut new = old.clone();
+        new.cover = Some("https://gamenight.ontola.io/v1/game-media/c.png".into());
+        new.icon = Some("https://example.com/i.png".into());
+        super::keep_inline_art(&mut new, &old);
+        assert_eq!(new.cover.as_deref(), Some("data:image/png;base64,local"));
+        assert_eq!(new.icon.as_deref(), Some("https://example.com/i.png"));
+    }
+
     #[test]
     fn the_lobby_gets_https_covers_and_icons_as_data() {
         // A local registration (local-games.json) names the store's art by

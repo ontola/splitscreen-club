@@ -3454,6 +3454,7 @@ dependencies = [
 name = "gamenight-daemon"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "base64 0.22.1",
  "futures-util",
  "gamenight-catalog",
@@ -3464,10 +3465,12 @@ dependencies = [
  "gamenight-store",
  "gilrs 0.10.10",
  "image",
+ "libc",
  "objc2 0.6.5",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tokio",
  "tokio-tungstenite",
  "tracing",
