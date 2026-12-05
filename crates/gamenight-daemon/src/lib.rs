@@ -68,6 +68,8 @@ struct Shared {
     remote_art: HashMap<String, String>,
     /// Art URLs already tried, so a failing one is not fetched over and over.
     remote_art_tries: std::collections::HashSet<String>,
+    /// Failed store art downloads by URL, for the retries.
+    remote_art_fails: HashMap<String, u32>,
     /// Art the lobby reads from disk, as [`screenshots::art_file_for`] wrote it.
     art_files: screenshots::ArtFiles,
     /// Captures from earlier nights, for games the store has no
@@ -413,6 +415,7 @@ impl Shared {
             live_shots: HashMap::new(),
             remote_art: HashMap::new(),
             remote_art_tries: Default::default(),
+            remote_art_fails: Default::default(),
             art_files: Default::default(),
             saved_shots,
             games: HashMap::new(),
@@ -2065,7 +2068,17 @@ fn spawn_store_screenshots(shared: Arc<Mutex<Shared>>) {
                         s.remote_art.insert(url, uri);
                         s.broadcast_party();
                     }
-                    None => warn!(%game, %url, "could not fetch store art for the lobby"),
+                    None => {
+                        // Tried again on the next rounds, up to five times.
+                        let mut s = shared.lock().await;
+                        let fails = s.remote_art_fails.entry(url.clone()).or_insert(0);
+                        *fails += 1;
+                        let fails = *fails;
+                        if fails < 5 {
+                            s.remote_art_tries.remove(&url);
+                        }
+                        warn!(%game, %url, fails, "could not fetch store art for the lobby");
+                    }
                 }
             }
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;

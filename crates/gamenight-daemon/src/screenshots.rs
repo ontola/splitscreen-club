@@ -15,8 +15,10 @@ use std::path::PathBuf;
 
 use gamenight_protocol::GameId;
 
-/// Width the TV gets: the room's TV is a small part of the screen.
-const WIDTHS: [u32; 3] = [640, 480, 320];
+/// Width the TV gets: the room's TV is a small part of the screen. Smaller
+/// ones for a busy picture whose PNG won't fit the artwork limit otherwise
+/// (Sideways' 360x480 cover took 300 KB at 320 wide, 2026-12-05).
+const WIDTHS: [u32; 6] = [640, 480, 320, 240, 180, 128];
 
 /// Where captures are kept between nights: next to the installed games.
 pub(crate) fn dir() -> PathBuf {
@@ -47,6 +49,12 @@ pub(crate) fn data_uri(image: &image::RgbaImage) -> Option<String> {
         let width = width.min(w);
         let height = ((h as u64 * width as u64) / w as u64).max(1) as u32;
         let small = image::imageops::thumbnail(image, width, height);
+        // An opaque picture as RGB: a quarter smaller than RGBA.
+        let small = if small.pixels().all(|p| p[3] == 255) {
+            image::DynamicImage::ImageRgb8(image::DynamicImage::ImageRgba8(small).to_rgb8())
+        } else {
+            image::DynamicImage::ImageRgba8(small)
+        };
         let mut png = Vec::new();
         if small
             .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
@@ -213,14 +221,17 @@ pub(crate) async fn fetch_store(url: &str) -> Option<String> {
         .timeout(std::time::Duration::from_secs(20))
         .build()
         .ok()?;
-    let response = client.get(url).send().await.ok()?.error_for_status().ok()?;
-    if response.content_length().is_some_and(|n| n > 16 << 20) {
-        return None;
+    // Right after an update restart the network can still be coming up:
+    // a few tries, a little apart.
+    let mut bytes = None;
+    for wait in [0, 2, 5] {
+        tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+        if let Some(b) = download(&client, url).await {
+            bytes = Some(b);
+            break;
+        }
     }
-    let bytes = response.bytes().await.ok()?;
-    if bytes.len() > 16 << 20 {
-        return None;
-    }
+    let bytes = bytes?;
     let uri = art_data_uri(&bytes)?;
     if let Some(png) = gamenight_protocol::artwork::decode_png_data_uri(&uri) {
         let _ = std::fs::create_dir_all(file.parent()?);
@@ -230,6 +241,16 @@ pub(crate) async fn fetch_store(url: &str) -> Option<String> {
         }
     }
     Some(uri)
+}
+
+/// The body at `url`, up to 16 MB.
+async fn download(client: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
+    let response = client.get(url).send().await.ok()?.error_for_status().ok()?;
+    if response.content_length().is_some_and(|n| n > 16 << 20) {
+        return None;
+    }
+    let bytes = response.bytes().await.ok()?;
+    (bytes.len() <= 16 << 20).then(|| bytes.to_vec())
 }
 
 /// Image bytes as a PNG data URI the lobby takes: a PNG that already fits as
@@ -349,6 +370,19 @@ pub(crate) fn capture_foreground() -> Option<image::RgbaImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_busy_cover_still_fits_the_artwork_limit() {
+        // Noise compresses worst: a 360x480 cover like Sideways'.
+        let mut seed = 7u32;
+        let image = image::RgbaImage::from_fn(360, 480, |_, _| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            let b = seed.to_le_bytes();
+            image::Rgba([b[1], b[2], b[3], 255])
+        });
+        let uri = data_uri(&image).expect("scaled down until it fits");
+        assert!(gamenight_protocol::artwork::decode_png_data_uri(&uri).is_some());
+    }
 
     #[test]
     fn bug_screenshots_are_jpeg_and_at_most_1920_wide() {
