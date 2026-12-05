@@ -421,6 +421,14 @@ switch games often. The template does all of this; keep it as you build.
   Splitscreen Club launched the game, never joystick indices.
 - **Prepare quietly.** Load everything in Prepare while hidden, then call
   `notify_ready`. Start shows it; Pause freezes play, timers and audio.
+- **Never freeze the picture.** Not at launch, not between rounds, not on the
+  first explosion. Anything slow (building the next level or race, compiling
+  shaders, uploading meshes, loading sounds) happens in the background while
+  the players still look at something alive: start it as soon as nobody is
+  playing anymore (the results screen), so pressing A for the next round is
+  instant. Only when that is truly impossible, show a loading screen with a
+  moving progress bar. A frame that hangs for a second reads as a crash on the
+  couch; this rule has no exceptions.
 
 More detail: [Game lifecycle](https://splitscreen.club/docs/lifecycle), [Controllers & players](https://splitscreen.club/docs/controllers),
 [Faces & colours](https://splitscreen.club/docs/faces) and [Game settings](https://splitscreen.club/docs/settings).

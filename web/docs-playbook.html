@@ -190,6 +190,14 @@ one person. The same bots run your sim and your store clip.</li>
 Splitscreen Club launched the game, never joystick indices.</li>
 <li><strong>Prepare quietly.</strong> Load everything in Prepare while hidden, then call
 <code>notify_ready</code>. Start shows it; Pause freezes play, timers and audio.</li>
+<li><strong>Never freeze the picture.</strong> Not at launch, not between rounds, not on the
+first explosion. Anything slow (building the next level or race, compiling
+shaders, uploading meshes, loading sounds) happens in the background while
+the players still look at something alive: start it as soon as nobody is
+playing anymore (the results screen), so pressing A for the next round is
+instant. Only when that is truly impossible, show a loading screen with a
+moving progress bar. A frame that hangs for a second reads as a crash on the
+couch; this rule has no exceptions.</li>
 </ul>
 <p>More detail: <a href="/docs/lifecycle">Game lifecycle</a>, <a href="/docs/controllers">Controllers &amp; players</a>,
 <a href="/docs/faces">Faces &amp; colours</a> and <a href="/docs/settings">Game settings</a>.</p>
@@ -254,7 +262,7 @@ such as one with the CI run id.</li>
 first seconds of play don't stutter.</li>
 </ul>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/playbook.md">Edit this page</a><span data-source-fingerprint="08880e7b02ebd4db60090b335477f6e43f6f899ea701a117c5993bcf56e8c6d2">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/playbook.md">Edit this page</a><span data-source-fingerprint="478a076b29fa0cb4a41b76b9b7448937a98a48b2ff4cc148eb69501a8460aebc">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/share"><small>Previous</small>Share your game</a><a href="/docs/engines"><small>Next</small>Engine support</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#start-from-the-template">Start from the template</a><a href="#the-loop">The loop</a><a href="#make-it-deterministic-from-day-one">Make it deterministic from day one</a><a href="#see-the-game-without-a-person">See the game without a person</a><a href="#make-3d-models">Make 3D models</a><a href="#design-for-the-couch">Design for the couch</a><a href="#the-store-clip">The store clip</a><a href="#release-and-store-page">Release and store page</a><a href="#pitfalls-we-hit">Pitfalls we hit</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>
