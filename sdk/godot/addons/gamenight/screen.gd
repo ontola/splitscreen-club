@@ -103,7 +103,13 @@ func go_quiet(why: String = "warm") -> void:
 		# The launcher must also pass --position -30000,-30000: Godot creates
 		# its initial window before any autoload can run.
 		if why == "warm" and OS.get_name() == "Windows":
+			# Parked, not minimised: Windows never lets Godot draw a
+			# minimised window, so a game warmed minimised has compiled no
+			# shader and shows its boot splash when it takes the screen
+			# (Frog Fighter, 2026-12-05). Off the side it draws (capped by
+			# settle()) and is ready to show its first frame at once.
 			_park_warm_window()
+			return
 		_leave_the_screen(_epoch)
 
 
@@ -214,6 +220,10 @@ func _claim_the_screen(epoch: int) -> void:
 	# should *launch* under a daemon (`display/window/size/no_focus=true`), so
 	# that warming never steals the screen from the match in progress.
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, false)
+	# Parked off the side while warming: back onto the main screen, so the
+	# fullscreen below lands on it and not the screen nearest the park.
+	if DisplayServer.window_get_position().x <= -10000:
+		DisplayServer.window_set_position(DisplayServer.screen_get_position(DisplayServer.get_primary_screen()))
 	var asked_at := -WINDOW_RETRY_MS
 	while epoch == _epoch:
 		var mode := DisplayServer.window_get_mode()

@@ -28,8 +28,9 @@ func run() -> void:
 	var managed = ScreenProbe.new()
 	managed._headless = false
 	root.add_child(managed)
-	var expected: Array = ["park", "minimize"] if OS.get_name() == "Windows" else ["minimize"]
-	check(managed.calls == expected, "managed Windows warmup parks before minimizing")
+	# Windows: parked, never minimised, so the warm game keeps drawing.
+	var expected: Array = ["park"] if OS.get_name() == "Windows" else ["minimize"]
+	check(managed.calls == expected, "managed Windows warmup parks instead of minimizing")
 	check(AudioServer.is_bus_mute(master) and Engine.max_fps == 144, "warmup mutes without throttling loading")
 	sdk.ready_sent.emit("test")
 	check(Engine.max_fps == managed.warm_max_fps, "ready throttles the hidden game")
