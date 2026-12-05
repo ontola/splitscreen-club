@@ -68,6 +68,8 @@ struct Shared {
     remote_art: HashMap<String, String>,
     /// Art URLs already tried, so a failing one is not fetched over and over.
     remote_art_tries: std::collections::HashSet<String>,
+    /// Art the lobby reads from disk, as [`screenshots::art_file_for`] wrote it.
+    art_files: screenshots::ArtFiles,
     /// Captures from earlier nights, for games the store has no
     /// screenshot of (Sideways): shown while the game loads.
     saved_shots: HashMap<GameId, String>,
@@ -411,6 +413,7 @@ impl Shared {
             live_shots: HashMap::new(),
             remote_art: HashMap::new(),
             remote_art_tries: Default::default(),
+            art_files: Default::default(),
             saved_shots,
             games: HashMap::new(),
             overlays: HashMap::new(),
@@ -1234,6 +1237,9 @@ impl Shared {
         for tx in self.overlays.values() {
             send(tx, &msg);
         }
+        if self.lobby_connections.is_empty() {
+            return;
+        }
         let lobby_msg = ServerMessage::PartyState {
             party: self.lobby_party(),
         };
@@ -1550,12 +1556,15 @@ impl Shared {
         }
     }
 
-    /// The party as the lobby sees it, with all art as data URIs: a cover
-    /// or icon at an HTTPS URL (the store's art in the published catalogue
-    /// and in local registrations) as the host downloaded it, and nothing
-    /// while it has not. For the TV, the game as it was left
-    /// (`live_screenshot`), and as `screenshot` the store's, or the last
-    /// capture of an earlier night.
+    /// The party as the lobby sees it, with all art as PNG files on this
+    /// computer: a data URI written out once, a cover or icon at an HTTPS URL
+    /// (the store's art in the published catalogue and in local
+    /// registrations) as the host downloaded it, and nothing while it has
+    /// not. The lobby runs here and reads them itself; inline art made every
+    /// party update several megabytes, and the lobby's input waited behind
+    /// them (Joep, 2026-12-05: 15 s of lag while builds installed). For the
+    /// TV, the game as it was left (`live_screenshot`), and as `screenshot`
+    /// the store's, or the last capture of an earlier night.
     fn lobby_party(&self) -> gamenight_protocol::PartySnapshot {
         let mut party = lobby_snapshot(self.snapshot());
         let inline = |art: &mut Option<String>| {
@@ -1573,6 +1582,14 @@ impl Shared {
             inline(&mut game.screenshot);
             if game.screenshot.is_none() {
                 game.screenshot = self.saved_shots.get(&game.id).cloned();
+            }
+            for art in [
+                &mut game.cover,
+                &mut game.icon,
+                &mut game.screenshot,
+                &mut game.live_screenshot,
+            ] {
+                *art = art.as_deref().and_then(|uri| self.art_files.file_for(uri));
             }
         }
         party
@@ -5258,10 +5275,11 @@ mod local_artwork_tests {
     }
 
     #[test]
-    fn the_lobby_gets_https_covers_and_icons_as_data() {
+    fn the_lobby_gets_https_covers_and_icons_as_files() {
         // A local registration (local-games.json) names the store's art by
-        // its game-media URL; the lobby only draws data URIs (Joep,
-        // 2026-12-05: covers missing in the local lobby).
+        // its game-media URL; the lobby cannot fetch it (Joep, 2026-12-05:
+        // covers missing in the local lobby), and inline art in every party
+        // update made its input lag: it gets a PNG file on this computer.
         let mut library = super::demo_library();
         let url = "https://splitscreen.club/v1/game-media/cover.png";
         library[0].cover = Some(url.into());
@@ -5269,53 +5287,49 @@ mod local_artwork_tests {
         let mut s = super::Shared::new(library, "127.0.0.1:0".into(), None);
         let game = |s: &super::Shared| s.lobby_party().library[0].clone();
         assert_eq!(game(&s).cover, None, "never a URL the lobby cannot fetch");
-        let mut png = Vec::new();
-        image::RgbaImage::from_pixel(36, 48, image::Rgba([200, 40, 40, 255]))
-            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-            .unwrap();
+        let png = test_png([200, 40, 40, 255]);
         let uri = super::screenshots::art_data_uri(&png).unwrap();
         s.remote_art.insert(url.into(), uri.clone());
-        assert_eq!(game(&s).cover.as_deref(), Some(uri.as_str()));
-        assert_eq!(game(&s).icon.as_deref(), Some(uri.as_str()));
-        assert!(gamenight_protocol::artwork::decode_png_data_uri(&uri).is_some());
+        let cover = game(&s).cover.expect("a cover file");
+        assert!(!cover.starts_with("data:"), "no image in the party itself");
+        assert_eq!(std::fs::read(&cover).unwrap(), png);
+        assert_eq!(game(&s).icon.as_deref(), Some(cover.as_str()));
         // The phones still get the URL itself.
         assert_eq!(s.snapshot().library[0].cover.as_deref(), Some(url));
     }
 
+    fn test_png(color: [u8; 4]) -> Vec<u8> {
+        let mut png = Vec::new();
+        image::RgbaImage::from_pixel(36, 48, image::Rgba(color))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        png
+    }
+
     #[test]
-    fn the_lobby_tv_gets_the_capture_then_the_store_screenshot_as_data() {
+    fn the_lobby_tv_gets_the_capture_then_the_store_screenshot_as_files() {
         let mut library = super::demo_library();
         library[0].screenshot = Some("https://example.com/s.png".into());
         let game = library[0].id.clone();
         let mut s = super::Shared::new(library, "127.0.0.1:0".into(), None);
         s.saved_shots.clear();
         let shot = |s: &super::Shared| s.lobby_party().library[0].clone();
+        let read = |path: Option<String>| std::fs::read(path.expect("a file")).unwrap();
         assert_eq!(
             shot(&s).screenshot,
             None,
             "never a URL the lobby cannot fetch"
         );
-        s.saved_shots
-            .insert(game.clone(), "data:image/png;base64,old".into());
-        assert_eq!(
-            shot(&s).screenshot.as_deref(),
-            Some("data:image/png;base64,old")
-        );
-        s.remote_art.insert(
-            "https://example.com/s.png".into(),
-            "data:image/png;base64,store".into(),
-        );
-        assert_eq!(
-            shot(&s).screenshot.as_deref(),
-            Some("data:image/png;base64,store")
-        );
+        let [old, store, live] = [[1, 2, 3, 255], [4, 5, 6, 255], [7, 8, 9, 255]].map(test_png);
+        let uri = |png: &[u8]| gamenight_protocol::artwork::png_data_uri(png).unwrap();
+        s.saved_shots.insert(game.clone(), uri(&old));
+        assert_eq!(read(shot(&s).screenshot), old);
+        s.remote_art
+            .insert("https://example.com/s.png".into(), uri(&store));
+        assert_eq!(read(shot(&s).screenshot), store);
         assert_eq!(shot(&s).live_screenshot, None);
-        s.live_shots
-            .insert(game.clone(), "data:image/png;base64,live".into());
-        assert_eq!(
-            shot(&s).live_screenshot.as_deref(),
-            Some("data:image/png;base64,live")
-        );
+        s.live_shots.insert(game.clone(), uri(&live));
+        assert_eq!(read(shot(&s).live_screenshot), live);
         assert!(
             super::game_welcome_snapshot(s.snapshot()).library[0]
                 .live_screenshot

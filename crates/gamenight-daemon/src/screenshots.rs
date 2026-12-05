@@ -125,6 +125,67 @@ pub(crate) fn load(game: &GameId) -> Option<String> {
     gamenight_protocol::artwork::png_data_uri(&bytes)
 }
 
+/// Art handed to the lobby as files: each data URI written once, by a hash
+/// of its image, to `lobby-art/`. Keyed by a cheap sample of the URI, so a
+/// party update does not hash megabytes of base64 again.
+#[derive(Default)]
+pub(crate) struct ArtFiles(std::sync::Mutex<std::collections::HashMap<String, String>>);
+
+impl ArtFiles {
+    /// The file `uri` (a data URI) is in, written now if it is new.
+    pub(crate) fn file_for(&self, uri: &str) -> Option<String> {
+        let key = sample(uri);
+        if let Some(path) = self.0.lock().ok()?.get(&key) {
+            return Some(path.clone());
+        }
+        let path = write_art(&dir().join("lobby-art"), uri)?;
+        let mut files = self.0.lock().ok()?;
+        if files.len() > 512 {
+            files.clear();
+        }
+        files.insert(key, path.clone());
+        Some(path)
+    }
+}
+
+/// The URI's length and a few slices across it: different images differ.
+fn sample(uri: &str) -> String {
+    let bytes = uri.as_bytes();
+    let mut key = format!("{}:", bytes.len());
+    for i in 0..16 {
+        let at = bytes.len() * i / 16;
+        key.push_str(&String::from_utf8_lossy(
+            &bytes[at..(at + 24).min(bytes.len())],
+        ));
+    }
+    key
+}
+
+/// Write the image in data URI `uri` to `dir`, named by its hash; the path.
+pub(crate) fn write_art(dir: &std::path::Path, uri: &str) -> Option<String> {
+    use base64::Engine;
+    use sha2::{Digest, Sha256};
+    let (head, data) = uri.strip_prefix("data:")?.split_once(";base64,")?;
+    let ext = match head {
+        "image/png" => "png",
+        "image/jpeg" | "image/jpg" => "jpg",
+        _ => return None,
+    };
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data.trim())
+        .ok()?;
+    let hash = Sha256::digest(&bytes);
+    let name: String = hash[..16].iter().map(|b| format!("{b:02x}")).collect();
+    let path = dir.join(format!("{name}.{ext}"));
+    if !path.is_file() {
+        std::fs::create_dir_all(dir).ok()?;
+        let tmp = path.with_extension("tmp");
+        std::fs::write(&tmp, &bytes).ok()?;
+        std::fs::rename(&tmp, &path).ok()?;
+    }
+    Some(path.to_string_lossy().into_owned())
+}
+
 /// Downloaded store art, by a hash of its URL (a game-media URL names one
 /// file for good: a new cover is a new URL).
 fn art_file(url: &str) -> PathBuf {
