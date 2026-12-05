@@ -255,6 +255,21 @@ pub(crate) fn capture_foreground() -> Option<image::RgbaImage> {
             SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
         },
     };
+    // Physical pixels: without this the daemon (not DPI aware) gets the
+    // window and screen sizes in scaled units, and on a scaled 4K screen
+    // copied only its top-left part (Joep, 2026-12-05: the TV showed the
+    // corner of Space Racer). Restored afterwards; only this thread.
+    struct Awareness(windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT);
+    impl Drop for Awareness {
+        fn drop(&mut self) {
+            unsafe { windows_sys::Win32::UI::HiDpi::SetThreadDpiAwarenessContext(self.0) };
+        }
+    }
+    let _awareness = Awareness(unsafe {
+        windows_sys::Win32::UI::HiDpi::SetThreadDpiAwarenessContext(
+            windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        )
+    });
     unsafe {
         let window = GetForegroundWindow();
         if window.is_null() {
