@@ -691,7 +691,9 @@ impl Bridge {
                     .send()
                     .await;
                 match sent {
-                    Ok(r) if r.status().is_success() => tracing::info!("asked the table about beta {}", played["game"]),
+                    Ok(r) if r.status().is_success() => {
+                        tracing::info!("asked the table about beta {}", played["game"])
+                    }
                     Ok(r) => tracing::warn!("beta feedback: HTTP {}", r.status()),
                     Err(e) => tracing::warn!("beta feedback: {e}"),
                 }
@@ -1110,7 +1112,9 @@ mod grant_tests {
             let mut v = serde_json::json!({"vote": {"positions": []}, "history": [], "playlist": {"entries": []}, "seats": [], "players": []});
             v["library"] = serde_json::json!([{"id": "dead-miles", "title": "Dead Miles", "beta": true}, {"id": "pong", "title": "Pong"}]);
             v["active_session"] = match phase {
-                Some(p) => serde_json::json!({"id": "00000000-0000-0000-0000-000000000001", "game": "dead-miles", "phase": p}),
+                Some(p) => {
+                    serde_json::json!({"id": "00000000-0000-0000-0000-000000000001", "game": "dead-miles", "phase": p})
+                }
                 None => serde_json::Value::Null,
             };
             serde_json::from_value(v).unwrap()
@@ -1119,13 +1123,26 @@ mod grant_tests {
         let mut watch = BetaWatch::default();
         assert!(watch.step(&party(Some("running")), t0).is_none());
         // Paused after a few seconds: too short to ask.
-        assert!(watch.step(&party(Some("paused")), t0 + Duration::from_secs(5)).is_none());
-        assert!(watch.step(&party(Some("running")), t0 + Duration::from_secs(10)).is_none());
-        let asked = watch.step(&party(None), t0 + Duration::from_secs(90)).unwrap();
-        assert_eq!(asked, serde_json::json!({"game": "dead-miles", "title": "Dead Miles", "version": "unversioned"}));
+        assert!(watch
+            .step(&party(Some("paused")), t0 + Duration::from_secs(5))
+            .is_none());
+        assert!(watch
+            .step(&party(Some("running")), t0 + Duration::from_secs(10))
+            .is_none());
+        let asked = watch
+            .step(&party(None), t0 + Duration::from_secs(90))
+            .unwrap();
+        assert_eq!(
+            asked,
+            serde_json::json!({"game": "dead-miles", "title": "Dead Miles", "version": "unversioned"})
+        );
         // Once per game.
-        assert!(watch.step(&party(Some("running")), t0 + Duration::from_secs(100)).is_none());
-        assert!(watch.step(&party(None), t0 + Duration::from_secs(300)).is_none());
+        assert!(watch
+            .step(&party(Some("running")), t0 + Duration::from_secs(100))
+            .is_none());
+        assert!(watch
+            .step(&party(None), t0 + Duration::from_secs(300))
+            .is_none());
     }
 
     use super::*;

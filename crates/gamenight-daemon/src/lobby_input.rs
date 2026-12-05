@@ -1052,7 +1052,10 @@ mod tests {
         let mut s = Shared::new(Vec::new(), "127.0.0.1:0".into(), None);
         let mut router = InputRouter::default();
         router.route(&mut s, frame(BACK));
-        assert!(!s.night.snapshot().overlay_open, "a tap waits for its release");
+        assert!(
+            !s.night.snapshot().overlay_open,
+            "a tap waits for its release"
+        );
         std::thread::sleep(BACK_HOLD + Duration::from_millis(20));
         router.route(&mut s, frame(BACK));
         assert!(s.night.snapshot().overlay_open, "held: the room comes");

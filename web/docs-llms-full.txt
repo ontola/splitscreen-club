@@ -3656,7 +3656,7 @@ pub struct ControllerState {
 }
 ```
 
-[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1272)
+[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1279)
 
 Treat player IDs and controller tokens as opaque values. See [Controllers & players](https://splitscreen.club/docs/controllers) for the matching rules and [Faces & colours](https://splitscreen.club/docs/faces) for rendering player artwork.
 
@@ -3686,7 +3686,7 @@ pub struct ControllerState {
 }
 ```
 
-[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1272)
+[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1279)
 
 Axes are left X/Y, right X/Y and left/right trigger. Divide signed axis values by 32767. The button bits are A, B, X, Y, LB, RB, Back, Start, LS, RS, Up, Down, Left and Right, beginning at bit zero.
 

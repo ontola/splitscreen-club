@@ -254,11 +254,15 @@ async fn check_game(host: &mut Host, game: &str, a: &Args) -> Value {
     tokio::time::sleep(Duration::from_secs_f64(a.settle)).await;
     let after: Vec<Value> = host.changes.lock().unwrap()[mark..].to_vec();
     let dropped = resume_s.is_none()
-        || after.iter().skip_while(|p| !has(p, "active_session", game, "running")).any(|p| !has(p, "active_session", game, "running"));
+        || after
+            .iter()
+            .skip_while(|p| !has(p, "active_session", game, "running"))
+            .any(|p| !has(p, "active_session", game, "running"));
     row["resume_failed"] = json!(dropped && row["disturbed"] != true);
     // Back to the lobby again, for the skip below (as the couch would).
     host.send(json!({"type": "open_overlay"})).await;
-    host.wait(|p| p["overlay_open"] == true, a.start_timeout).await;
+    host.wait(|p| p["overlay_open"] == true, a.start_timeout)
+        .await;
     // 4. X: skip next, time until the next game is warm.
     let entries = upcoming(&host.party());
     if let (Some((index, entry)), false) = (entries.first(), a.no_skip) {
@@ -437,9 +441,11 @@ async fn main() {
             println!("  {line}");
         }
     }
-    std::process::exit(if cold.is_empty() && flapped.is_empty() && unresumed.is_empty() {
-        0
-    } else {
-        1
-    });
+    std::process::exit(
+        if cold.is_empty() && flapped.is_empty() && unresumed.is_empty() {
+            0
+        } else {
+            1
+        },
+    );
 }
