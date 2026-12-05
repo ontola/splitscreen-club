@@ -376,6 +376,15 @@ fn back_chords(
             if pressed & CHORD_BUTTONS != 0 {
                 hold.chorded = true;
             }
+            // Held in a game past a tap with no chord yet: the room comes
+            // now and shows the chords, so they can be seen (Joep,
+            // 2026-12-05: holding Back in a game showed nothing). A quick
+            // Back+RB still skips without the room.
+            if !hold.room_was_open && !hold.chorded && hold.since.elapsed() >= BACK_HOLD {
+                hold.room_was_open = true;
+                info!("Back held in a game; opening the lobby with the chords");
+                s.dispatch(Command::OverlayOpened, None);
+            }
             if pressed & RB != 0 {
                 hold.acted = true;
                 hold.leave_armed = false;
@@ -1036,6 +1045,23 @@ mod tests {
             "RB alone reaches the game"
         );
         assert_eq!(router.skips, 1);
+    }
+
+    #[tokio::test]
+    async fn holding_back_in_a_game_opens_the_room_with_the_chords() {
+        let mut s = Shared::new(Vec::new(), "127.0.0.1:0".into(), None);
+        let mut router = InputRouter::default();
+        router.route(&mut s, frame(BACK));
+        assert!(!s.night.snapshot().overlay_open, "a tap waits for its release");
+        std::thread::sleep(BACK_HOLD + Duration::from_millis(20));
+        router.route(&mut s, frame(BACK));
+        assert!(s.night.snapshot().overlay_open, "held: the room comes");
+        router.route(&mut s, frame(BACK));
+        assert!(s.back_menu.is_some(), "with the chords");
+        router.route(&mut s, frame(BACK | RB));
+        assert_eq!(router.skips, 1, "RB then skips");
+        router.route(&mut s, frame(0));
+        assert!(s.back_menu.is_none());
     }
 
     #[tokio::test]
