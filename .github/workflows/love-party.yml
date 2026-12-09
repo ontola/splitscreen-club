@@ -1,8 +1,33 @@
 name: LÖVE party pack
+# On its own only when something it tests changes: every release runs it
+# again anyway (windows-preview.yml's contract job), and the LÖVE games come
+# from the revision pinned in game-sources.json.
 on:
   pull_request:
+    paths:
+      - '.github/workflows/love-party.yml'
+      - 'game-sources.json'
+      - 'scripts/**'
+      - 'catalog/games/**'
+      - 'contract/**'
+      - 'crates/gamenight-certify/**'
+      - 'crates/gamenight-protocol/**'
+      - 'crates/gamenight-sdk/**'
+      - 'crates/gamenight-core/**'
+      - 'Cargo.lock'
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/love-party.yml'
+      - 'game-sources.json'
+      - 'scripts/**'
+      - 'catalog/games/**'
+      - 'contract/**'
+      - 'crates/gamenight-certify/**'
+      - 'crates/gamenight-protocol/**'
+      - 'crates/gamenight-sdk/**'
+      - 'crates/gamenight-core/**'
+      - 'Cargo.lock'
   workflow_dispatch:
   workflow_call:
     inputs:

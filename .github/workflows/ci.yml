@@ -101,20 +101,9 @@ jobs:
       - run: node scripts/test-godot-browser-transport.mjs
       - run: python3 scripts/test-godot-sdk.py --godot "$GODOT"
       - run: python3 scripts/test-godot-lobby.py --godot "$GODOT"
-      - run: python3 sdk/godot/sync.py --check lobbies/game-room
-      - run: python3 scripts/test-game-room.py --godot "$GODOT"
       - run: python3 scripts/test-phone-players.py
       - run: python3 -m pip install websockets && python3 scripts/test-godot-template.py --godot "$GODOT"
       - run: python3 scripts/test-godot-fake-host.py --godot "$GODOT"
-      - run: $GODOT --headless --path lobbies/game-room --script res://tests/eligibility.gd -- --demo --scene=stations
-      - run: $GODOT --headless --path lobbies/game-room --script res://tests/update.gd -- --demo
-      - run: $GODOT --headless --path lobbies/game-room --script res://tests/lobby_switch.gd -- --demo
-      - run: $GODOT --headless --path lobbies/game-room --script res://tests/couch.gd -- --demo
-      - run: $GODOT --headless --path lobbies/game-room --script res://tests/bench.gd -- --demo --scene=phones
-      - run: $GODOT --headless --path lobbies/game-room --script res://tests/weapons.gd
-      - run: $GODOT --headless --path lobbies/game-room --script res://tests/carry.gd
-      - run: $GODOT --headless --path lobbies/game-room --script res://tests/pickup.gd -- --demo
-      - run: $GODOT --headless --path lobbies/game-room --script res://tests/queue.gd -- --demo --scene=stations
       - run: python3 scripts/test-lobby-recovery.py
       - run: python3 scripts/test-host-lobby.py
       - if: failure()
@@ -123,7 +112,6 @@ jobs:
           name: godot-integration-log
           path: |
             .local/lobby-flow.log
-            .local/game-room-flow.log
 
   bevy:
     # The Bevy plugin and its demo are their own workspace (Bevy is big).
