@@ -26,7 +26,7 @@ line in the room log, and `players.rumble(id, strength, seconds)` to buzz a
 controller.
 
 Not yet available from Luau: match settings in the app, phone buttons and
-phone screens, and online play.
+phone screens.
 
 ## Get the warp executable
 
@@ -86,7 +86,7 @@ Add `KERN_ADAPTER=software` on a machine without a GPU.
    [Share your game](/docs/share#3-test-it), with the game's command after `--`:
 
    ```sh
-   cargo run --release -p gamenight-certify -- my-game --players 2 -- path/to/warp my-game
+   cargo run --release -p gamenight-certify -- my-game --players 2 -- path/to/warp run my-game
    ```
 
 2. Package on Windows: the package is `warp.exe` next to a `game/` folder
@@ -109,6 +109,21 @@ can embed same-origin HTML games with their own browser runtime. A browser
 release is added to the shelf separately from publishing a desktop build.
 For a Godot game, [embed its Web export](/docs/godot#embed-a-web-export-in-the-browser-lobby)
 to use the lobby's players, controllers and pause/resume flow.
+
+## Play online between couches
+
+For a standalone Warp Luau game, start the host and pass its ticket to the
+other couch:
+
+```sh
+warp run my-game --host
+warp run my-game --join TICKET
+```
+
+In the browser Game Room, the room link lets another couch follow supported
+Luau games. The host runs the game and the other couch sends its controller
+input. See [online couches](https://github.com/ontola/warp-game-engine/blob/main/engine/docs/online.md)
+for the browser flow and the limits of online play.
 
 ## A game in Rust on Warp
 

@@ -33,7 +33,7 @@ who join or leave mid-game do so without a restart.</li>
 line in the room log, and <code>players.rumble(id, strength, seconds)</code> to buzz a
 controller.</p>
 <p>Not yet available from Luau: match settings in the app, phone buttons and
-phone screens, and online play.</p>
+phone screens.</p>
 <h2 id="get-the-warp-executable">Get the warp executable</h2>
 <p>There is no download yet: build it from source with
 <a href="https://rustup.rs">Rust</a>.</p>
@@ -76,7 +76,7 @@ Add <code>KERN_ADAPTER=software</code> on a machine without a GPU.</p>
 <li>
 <p>Play it inside Splitscreen Club, or run the certifier as in
 <a href="/docs/share#3-test-it">Share your game</a>, with the game's command after <code>--</code>:</p>
-<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">cargo run --release -p gamenight-certify -- my-game --players 2 -- path/to/warp my-game
+<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">cargo run --release -p gamenight-certify -- my-game --players 2 -- path/to/warp run my-game
 </code></pre></div>
 </li>
 <li>
@@ -99,13 +99,23 @@ can embed same-origin HTML games with their own browser runtime. A browser
 release is added to the shelf separately from publishing a desktop build.
 For a Godot game, <a href="/docs/godot#embed-a-web-export-in-the-browser-lobby">embed its Web export</a>
 to use the lobby's players, controllers and pause/resume flow.</p>
+<h2 id="play-online-between-couches">Play online between couches</h2>
+<p>For a standalone Warp Luau game, start the host and pass its ticket to the
+other couch:</p>
+<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">warp run my-game --host
+warp run my-game --join TICKET
+</code></pre></div>
+<p>In the browser Game Room, the room link lets another couch follow supported
+Luau games. The host runs the game and the other couch sends its controller
+input. See <a href="https://github.com/ontola/warp-game-engine/blob/main/engine/docs/online.md">online couches</a>
+for the browser flow and the limits of online play.</p>
 <h2 id="a-game-in-rust-on-warp">A game in Rust on Warp</h2>
 <p>For more than Luau allows, write the game as a Rust crate on the engine and
 use its <code>splitscreen-club</code> crate for the connection, as Growing Guns,
 Spellstorm and Sideways do. Start with
 <a href="https://github.com/ontola/warp-game-engine/blob/main/engine/docs/making-a-game.md">Making a game on Warp</a>.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/warp.md">Edit this page</a><span data-source-fingerprint="9412f52ae92b6760bf6194d0348f798f951c8bb24c6c8dd7aee8b29053eef910">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/warp.md">Edit this page</a><span data-source-fingerprint="9a3e0194bb26e9836b0fef9117e47b01422a520ae3aebf84f8b7ec7740525e68">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/lifecycle"><small>Previous</small>Game lifecycle</a><a href="/docs/love"><small>Next</small>LÖVE / Lua</a></nav></article>
-<aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#what-the-runtime-does-for-you">What the runtime does for you</a><a href="#get-the-warp-executable">Get the warp executable</a><a href="#make-a-game">Make a game</a><a href="#work-with-an-ai-agent">Work with an AI agent</a><a href="#test-and-package">Test and package</a><a href="#in-the-browser">In the browser</a><a href="#a-game-in-rust-on-warp">A game in Rust on Warp</a></aside>
+<aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#what-the-runtime-does-for-you">What the runtime does for you</a><a href="#get-the-warp-executable">Get the warp executable</a><a href="#make-a-game">Make a game</a><a href="#work-with-an-ai-agent">Work with an AI agent</a><a href="#test-and-package">Test and package</a><a href="#in-the-browser">In the browser</a><a href="#play-online-between-couches">Play online between couches</a><a href="#a-game-in-rust-on-warp">A game in Rust on Warp</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>
