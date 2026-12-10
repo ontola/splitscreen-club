@@ -322,8 +322,9 @@ class CatalogGame {
   }
 }
 
-/// Host implementation entries the website also hides from players.
-const _hostOnly = {'lobby', 'demo-game'};
+/// Host implementation entries the website also hides from players: the
+/// lobbies and the SDK's demo game.
+const hostOnlyGames = {'lobby', 'game-room', 'warp-game-room', 'demo-game'};
 
 /// The games in a `GET /v1/catalog` answer, skipping entries that are not
 /// games a party can pick (the lobby itself).
@@ -332,7 +333,7 @@ List<CatalogGame> parseCatalog(Object? json) {
   return [
     for (final entry in json)
       if (CatalogGame.fromJson(entry) case final game?
-          when !game.tags.contains('lobby') && !_hostOnly.contains(game.id))
+          when !game.tags.contains('lobby') && !hostOnlyGames.contains(game.id))
         game,
   ];
 }

@@ -12,6 +12,7 @@ import 'dart:math';
 import 'account.dart';
 import 'api.dart';
 import 'app_state.dart';
+import 'catalog.dart';
 
 /// A game the room's host has, and whether the party can play it now.
 class HostGame {
@@ -28,12 +29,34 @@ class HostGame {
   /// "Plays with a controller"), when the host says.
   final String? reason;
 
+  /// What the host's library says about the game, for games the store
+  /// does not list (a local shelf entry, an unreviewed build). Hosts from
+  /// before 0.2.654 only send [title] on the local route.
+  final String? tagline;
+  final int? minPlayers, maxPlayers;
+
   const HostGame(
       {required this.id,
       this.title,
       this.playable = false,
       this.state = '',
-      this.reason});
+      this.reason,
+      this.tagline,
+      this.minPlayers,
+      this.maxPlayers});
+
+  /// A store card for a game only the host knows: its title (or one made
+  /// from the id, "god-game" -> "God Game") and what else the host said.
+  CatalogGame toCatalogGame(String catalogId) => CatalogGame(
+        id: catalogId,
+        title: title != null && title!.trim().isNotEmpty
+            ? title!
+            : titleFromId(catalogId),
+        tagline: tagline ?? '',
+        minPlayers: minPlayers,
+        maxPlayers: maxPlayers,
+        listed: false,
+      );
 
   /// What a phone shows instead of Add to queue.
   String get unavailable =>
@@ -50,9 +73,19 @@ class HostGame {
       reason: j['failure'] is String && (j['failure'] as String).isNotEmpty
           ? j['failure'] as String
           : null,
+      tagline: j['tagline'] is String ? j['tagline'] as String : null,
+      minPlayers: j['min_players'] is int ? j['min_players'] as int : null,
+      maxPlayers: j['max_players'] is int ? j['max_players'] as int : null,
     );
   }
 }
+
+/// "god-game" -> "God Game", for a host game without a title.
+String titleFromId(String id) => id
+    .split(RegExp(r'[-_ ]+'))
+    .where((w) => w.isNotEmpty)
+    .map((w) => w[0].toUpperCase() + w.substring(1))
+    .join(' ');
 
 /// A button the game being played offers phones, like "New round".
 class GameAction {

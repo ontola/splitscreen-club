@@ -133,7 +133,14 @@ class _CatalogSectionState extends State<CatalogSection> {
   @override
   void didUpdateWidget(CatalogSection old) {
     super.didUpdateWidget(old);
-    if ((old.controls == null) != (widget.controls == null)) _loadHost();
+    if ((old.controls == null) != (widget.controls == null)) {
+      _loadHost();
+      // Joined a room: the room's host decides what plays, so the
+      // Android app's "This device" default no longer applies.
+      if (widget.controls != null && _filter.platform == hereFilter) {
+        _filter = _filter.copyWith(platform: () => null);
+      }
+    }
     _loadDeveloping();
     if (_filterAccount != widget.cloud?.token) {
       _filterAccount = widget.cloud?.token;
@@ -161,6 +168,8 @@ class _CatalogSectionState extends State<CatalogSection> {
       final games = await Catalog.instance.games();
       if (mounted) {
         setState(() => _games = games);
+        // The host's list again, now that its ids can be matched.
+        if (_inRoom) _loadHost();
         _openRequestedGame();
       }
     } catch (e) {
@@ -217,7 +226,17 @@ class _CatalogSectionState extends State<CatalogSection> {
           // Keyed by catalog id: the browser host calls some games by its
           // own id (neon-trails-warp); HostGame.id stays the host's.
           final catalogId = {for (final e in _browser.entries) e.value: e.key};
-          _host = {for (final g in games) catalogId[g.id] ?? g.id: g};
+          final store = {for (final g in _games ?? const <CatalogGame>[]) g.id};
+          String key(String id) {
+            if (catalogId[id] case final known?) return known;
+            // A local shelf entry for a Warp build ("sideways-warp").
+            final bare = id.endsWith('-warp')
+                ? id.substring(0, id.length - '-warp'.length)
+                : id;
+            return !store.contains(id) && store.contains(bare) ? bare : id;
+          }
+
+          _host = {for (final g in games) key(g.id): g};
           _hostLoaded = true;
         });
         _openRequestedGame();
@@ -723,29 +742,46 @@ class _CatalogSectionState extends State<CatalogSection> {
     }
   }
 
+  /// In a room whose host has said what it has: exactly the games of the
+  /// room's own catalog (the Game Room's shelf), playable or not, with the
+  /// store's page where the store has one (Joep, 2026-12-10).
+  bool get _roomCatalog => _inRoom && _host.isNotEmpty;
+
   List<CatalogGame> get _visible {
     final store = _games ?? const <CatalogGame>[];
     final listed = {for (final game in store) game.id};
     final mine = {for (final game in _mine) game.id};
-    // Unreviewed games are not in the store yet; the filter shows them only
-    // under My games. Demo listings stay off the store unless this room's
-    // host can play them or they are yours.
-    return _sorted(
-      [
+    final List<CatalogGame> games;
+    if (_roomCatalog) {
+      final known = {
+        for (final game in _mine) game.id: game,
+        for (final game in store) game.id: game,
+      };
+      games = [
+        for (final MapEntry(:key, :value) in _host.entries)
+          if (!hostOnlyGames.contains(key))
+            known[key] ?? value.toCatalogGame(key),
+      ];
+    } else {
+      // Unreviewed games are not in the store yet; the filter shows them
+      // only under My games. Demo listings stay off the store unless they
+      // are yours.
+      games = [
         for (final game in store)
-          if (game.listed ||
-              mine.contains(game.id) ||
-              (_inRoom && (_host[game.id]?.playable ?? false)))
-            game,
+          if (game.listed || mine.contains(game.id)) game,
         for (final game in _mine)
           if (!listed.contains(game.id)) game,
-      ]
+      ];
+    }
+    return _sorted(
+      games
           .where(
             _filter
                 .copyWith(
                   room: _filter.room && _inRoom,
                   playableGames: _playable,
                   browserGames: _browser.keys.toSet(),
+                  roomGames: _roomCatalog ? _host.keys.toSet() : const {},
                 )
                 .matches,
           )
@@ -797,6 +833,11 @@ class _CatalogSectionState extends State<CatalogSection> {
     if (_sort != CatalogSort.store) return games;
     if (!_inRoom) return byRank(games, (g) => _offer(g).rank);
     if (_host.isEmpty) return games;
+    // As on the room's shelf: what fits the party now, then the rest, each
+    // in the host's library order.
+    final order = {for (final (i, id) in _host.keys.indexed) id: i};
+    games.sort((a, b) =>
+        (order[a.id] ?? order.length).compareTo(order[b.id] ?? order.length));
     final playable = [
       for (final g in games)
         if (_host[g.id]?.playable ?? false) g,

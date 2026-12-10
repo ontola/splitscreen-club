@@ -33,6 +33,10 @@ class CatalogFilter {
 
   /// Games the browser host runs, for the Browser platform.
   final Set<String> browserGames;
+
+  /// In a room: the games in the room's own catalog. They show even when
+  /// the store has not reviewed them, as the room's catalog shows them.
+  final Set<String> roomGames;
   const CatalogFilter(
       {this.liked = false,
       this.unplayed = false,
@@ -51,7 +55,8 @@ class CatalogFilter {
       this.platform,
       this.room = false,
       this.playableGames = const {},
-      this.browserGames = const {}});
+      this.browserGames = const {},
+      this.roomGames = const {}});
 
   /// Filters the filter sheet sets, for the count on the Filter button.
   int get sheetCount =>
@@ -79,7 +84,9 @@ class CatalogFilter {
       (!played || playedGames.contains(game.id)) &&
       (!wanted || wantedGames.contains(game.id)) &&
       (developer == null || game.developer == developer) &&
-      (mine ? mineGames.contains(game.id) : !game.unreviewed) &&
+      (mine
+          ? mineGames.contains(game.id)
+          : !game.unreviewed || roomGames.contains(game.id)) &&
       (!room || playableGames.contains(game.id)) &&
       tags.every(game.tags.contains) &&
       (price == null || (game.price ?? 'free') == price) &&
@@ -119,7 +126,8 @@ class CatalogFilter {
           String? Function()? platform,
           bool? room,
           Set<String>? playableGames,
-          Set<String>? browserGames}) =>
+          Set<String>? browserGames,
+          Set<String>? roomGames}) =>
       CatalogFilter(
           liked: liked ?? this.liked,
           unplayed: unplayed ?? this.unplayed,
@@ -138,7 +146,8 @@ class CatalogFilter {
           platform: platform == null ? this.platform : platform(),
           room: room ?? this.room,
           playableGames: playableGames ?? this.playableGames,
-          browserGames: browserGames ?? this.browserGames);
+          browserGames: browserGames ?? this.browserGames,
+          roomGames: roomGames ?? this.roomGames);
 }
 
 /// How the store orders its games, as on the website

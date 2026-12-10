@@ -384,7 +384,7 @@ void main() {
     });
 
     testWidgets(
-      'demo listings stay off the list unless the host can play them',
+      'demo listings stay off the store; in a room the list is the host\'s',
       (tester) async {
         final catalog = [
           for (final g in jsonDecode(
@@ -414,14 +414,15 @@ void main() {
           findsOneWidget,
           reason: 'the host has it, so it can be queued',
         );
-        expect(find.text('Stack Together'), findsNothing);
+        // As in the room's own catalog: a demo the host has shows even
+        // when it can't start now, and the store's Growing Guns, which the
+        // host doesn't have, doesn't (Joep, 2026-12-10).
+        expect(find.text('Stack Together'), findsWidgets);
+        expect(find.text('Not with these players'), findsOneWidget);
+        expect(find.text('Growing Guns'), findsNothing);
         expect(find.text('Queue'), findsOneWidget);
         expect(find.text('Play'), findsOneWidget);
-        expect(
-          find.text('Not on this Splitscreen Club'),
-          findsOneWidget,
-          reason: 'only the listed Growing Guns',
-        );
+        expect(find.text('Not on this Splitscreen Club'), findsNothing);
         await close(tester);
       },
     );
@@ -456,8 +457,8 @@ void main() {
           reason: 'only for games the host has',
         );
         // The host has Stack Together but can't start it now: it says
-        // so instead of claiming the game isn't there.
-        expect(find.text('Not on this Splitscreen Club'), findsOneWidget);
+        // so. Store games the host doesn't have are not in the room's list.
+        expect(find.text('Not on this Splitscreen Club'), findsNothing);
         expect(find.text('Not with these players'), findsOneWidget);
 
         await tester.tap(find.text('Queue'));

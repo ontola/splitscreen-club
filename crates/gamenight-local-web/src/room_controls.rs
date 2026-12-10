@@ -76,7 +76,7 @@ pub(crate) async fn games(
         .into_iter()
         .map(|g| {
             let id = g["id"].as_str().unwrap_or_default();
-            json!({"id": id, "title": title(id), "selectable": g["selectable"], "state": g["state"]})
+            json!({"id": id, "title": title(id), "selectable": g["selectable"], "state": g["state"], "failure": g["failure"]})
         })
         .collect();
     Ok(Json(json!({ "games": games })))
