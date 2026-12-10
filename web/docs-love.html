@@ -48,7 +48,7 @@ function M.update(s, dt, inputs)
 		end
 	end
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamenight-games/blob/59afa33129507a745b1bcef2a42b59dc0016d105/love-party/games/trails.lua#L30">Source: games/love-party/games/trails.lua</a></p>
+<p><a href="https://github.com/ontola/gamenight-games/blob/74e1b697054d6736377c3a8d42865145d409ec7e/love-party/games/trails.lua#L30">Source: games/love-party/games/trails.lua</a></p>
 <p>The input entries belong to the supplied player slots. Do not replace them with <code>love.joystick.getJoysticks()</code> in managed mode. The shared input adapter neutralises disconnected devices and frames older than 250 ms.</p>
 <p>Register a new module in <code>modes</code> in <a href="https://github.com/ontola/gamenight-games/blob/main/love-party/main.lua">main.lua</a>, add its renderer and add its ID to <code>GAMES</code> in <a href="https://github.com/ontola/gamepad-party/blob/main/scripts/package-love-party.py">the packaging script</a>. These are explicit registries, not automatic plugin discovery. Use an existing game as the full worked example.</p>
 <h2 id="draw-a-player-face">Draw a player face</h2>
@@ -68,7 +68,7 @@ python scripts/package-love-party.py --output dist/my-party-build
 <h2 id="game-settings">Game settings</h2>
 <p>Use the <a href="/docs/settings">settings helper and game reference</a> to expose choices, toggles and bounded numbers to the lobby and phone. Validate each change and snapshot round rules when creating a round.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/love.md">Edit this page</a><span data-source-fingerprint="dff8e54f889d0cb16d0496be00198b216a88a343938d4cb9557f591a5b04e03a">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/love.md">Edit this page</a><span data-source-fingerprint="2b02cd6c21afbf43bda49d9d6191bd9d2e6a78929eb4567461bf85e3a62b16b4">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/warp"><small>Previous</small>Warp / Luau</a><a href="/docs/bevy"><small>Next</small>Bevy</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#run-the-reference-game">Run the reference game</a><a href="#add-your-game-module">Add your game module</a><a href="#draw-a-player-face">Draw a player face</a><a href="#keep-the-shared-window-path">Keep the shared window path</a><a href="#package-and-test">Package and test</a><a href="#optional-performance-diagnostics">Optional performance diagnostics</a><a href="#game-settings">Game settings</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

@@ -56,7 +56,7 @@ development connections may reconnect automatically.</p>
 		msg[&quot;label&quot;] = label
 	_send(msg)
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/sdk/godot/addons/gamenight/gamenight.gd#L468">Source: sdk/godot/addons/gamenight/gamenight.gd</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/sdk/godot/addons/gamenight/gamenight.gd#L494">Source: sdk/godot/addons/gamenight/gamenight.gd</a></p>
 <p>Call <code>GameNight.notify_ready(session_id)</code> only after your level and first frame are prepared. <code>notify_finished</code> reports a round; your game still owns the results screen and next round.</p>
 <p><code>GameNight.add_room_log(&quot;New run&quot;)</code> adds a line to the room log players read back in the Splitscreen Club app (never on the TV). Use it for a new run, a level or a winner, not every frame.</p>
 <p><code>GameNight.declare_actions([{&quot;key&quot;: &quot;new_round&quot;, &quot;label&quot;: &quot;New round&quot;, &quot;confirm&quot;: true}])</code> puts buttons on the players' phones, next to your settings. A press arrives as <code>action_triggered(key, player_id)</code> while your session is being played, and the room log says who pressed it.</p>
@@ -106,6 +106,16 @@ and avatar artwork. The current snapshot is available in <code>GameNight.party</
 profile in the lobby mid-match: the same players in the same seats, with a new
 name, colour, face or <code>profile_key</code>. Update labels and faces in place and keep
 the match going; never restart over it. Every game gets it, opted in or not.</p>
+<p>Someone can also leave mid-match (kicked or stepped out in the lobby). Call
+<code>GameNight.notify_participation(session_id, false)</code> in <code>prepared</code>, before
+<code>notify_ready</code>, and connect <code>GameNight.player_left(seat_index, player_id)</code>:
+hand that seat to your AI or take it out of the round, close its view and keep
+the scores. The host then never restarts your round for it, and newcomers wait
+for your next round. Without the call the host has to start a fresh round,
+because it cannot tell that your game would cope. Seat indices follow the
+party, so after a leave or a controller swap the remaining people can sit at
+other indices: key players by player id and read their input with
+<code>GameNight.frame_for_player(player_id)</code>. The template does all of this.</p>
 <p>Split-screen and other left-to-right layouts follow the couch, not the seat:
 <code>GameNight.couch_order(seats, players)</code> returns the seats left to right as the
 players sit (they pick their place in the lobby's Start menu). Call it again on
@@ -195,7 +205,7 @@ func _host_music(party: Dictionary):
 <p>Use a dedicated <code>Music</code> bus. Growing Guns uses <code>MusicA</code> and <code>MusicB</code> for its two
 soundtrack layers. Do not mute <code>Master</code>: that also silences game effects.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/godot.md">Edit this page</a><span data-source-fingerprint="a9c9d3e135e509366d26daedb7947133b77d963f91f9e5bb74f4bf43eb92c472">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/godot.md">Edit this page</a><span data-source-fingerprint="ca50f05f618d6d352d6ec076ac2dd4dab157b5921b87e60ec46e2f0c0890e420">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/rust"><small>Previous</small>Rust</a><a href="/docs/unity"><small>Next</small>Unity</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#install">Install</a><a href="#embed-a-web-export-in-the-browser-lobby">Embed a web export in the browser lobby</a><a href="#lifecycle-signals">Lifecycle signals</a><a href="#report-preparation-progress">Report preparation progress</a><a href="#controllers-and-live-profiles">Controllers and live profiles</a><a href="#screen-ownership">Screen ownership</a><a href="#phone-screens">Phone screens</a><a href="#godot-lobby-example">Godot lobby example</a><a href="#before-release">Before release</a><a href="#optional-performance-diagnostics">Optional performance diagnostics</a><a href="#yield-your-soundtrack-to-host-music">Yield your soundtrack to host music</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

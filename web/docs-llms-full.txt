@@ -1001,7 +1001,7 @@ function M.update(s, dt, inputs)
 	end
 ```
 
-[Source: games/love-party/games/trails.lua](https://github.com/ontola/gamenight-games/blob/59afa33129507a745b1bcef2a42b59dc0016d105/love-party/games/trails.lua#L30)
+[Source: games/love-party/games/trails.lua](https://github.com/ontola/gamenight-games/blob/74e1b697054d6736377c3a8d42865145d409ec7e/love-party/games/trails.lua#L30)
 
 The input entries belong to the supplied player slots. Do not replace them with `love.joystick.getJoysticks()` in managed mode. The shared input adapter neutralises disconnected devices and frames older than 250 ms.
 
@@ -1919,7 +1919,7 @@ func notify_progress(session_id: String, percent: int, label: String = "") -> vo
 	_send(msg)
 ```
 
-[Source: sdk/godot/addons/gamenight/gamenight.gd](https://github.com/ontola/gamepad-party/blob/main/sdk/godot/addons/gamenight/gamenight.gd#L468)
+[Source: sdk/godot/addons/gamenight/gamenight.gd](https://github.com/ontola/gamepad-party/blob/main/sdk/godot/addons/gamenight/gamenight.gd#L494)
 
 Call `GameNight.notify_ready(session_id)` only after your level and first frame are prepared. `notify_finished` reports a round; your game still owns the results screen and next round.
 
@@ -1985,6 +1985,17 @@ Connect `GameNight.players_updated` too. It fires when someone picks up a
 profile in the lobby mid-match: the same players in the same seats, with a new
 name, colour, face or `profile_key`. Update labels and faces in place and keep
 the match going; never restart over it. Every game gets it, opted in or not.
+
+Someone can also leave mid-match (kicked or stepped out in the lobby). Call
+`GameNight.notify_participation(session_id, false)` in `prepared`, before
+`notify_ready`, and connect `GameNight.player_left(seat_index, player_id)`:
+hand that seat to your AI or take it out of the round, close its view and keep
+the scores. The host then never restarts your round for it, and newcomers wait
+for your next round. Without the call the host has to start a fresh round,
+because it cannot tell that your game would cope. Seat indices follow the
+party, so after a leave or a controller swap the remaining people can sit at
+other indices: key players by player id and read their input with
+`GameNight.frame_for_player(player_id)`. The template does all of this.
 
 Split-screen and other left-to-right layouts follow the couch, not the seat:
 `GameNight.couch_order(seats, players)` returns the seats left to right as the
@@ -3751,7 +3762,7 @@ function M.updateHost(controllers)
 end
 ```
 
-[Source: games/love-party/shared/input.lua](https://github.com/ontola/gamenight-games/blob/59afa33129507a745b1bcef2a42b59dc0016d105/love-party/shared/input.lua#L19)
+[Source: games/love-party/shared/input.lua](https://github.com/ontola/gamenight-games/blob/74e1b697054d6736377c3a8d42865145d409ec7e/love-party/shared/input.lua#L19)
 
 AI seats receive bots. Empty seats receive no controllable pawn. Keep standalone device enumeration separate from managed input.
 
