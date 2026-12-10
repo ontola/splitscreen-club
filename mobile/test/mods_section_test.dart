@@ -40,13 +40,12 @@ void main() {
   testWidgets('everyone\'s mods at the table switch on and off while playing',
       (tester) async {
     final controls = FakeControls();
-    final edited = <String>[];
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
             body: ModsSection(
-                controls: controls,
-                game: 'spellstorm',
-                onEdit: (id, _) => edited.add(id)))));
+      controls: controls,
+      game: 'spellstorm',
+    ))));
     await tester.pumpAndSettle();
     expect(find.text('Fast monsters'), findsOneWidget);
     expect(find.text('By Joep'), findsOneWidget);
@@ -63,9 +62,8 @@ void main() {
             .value,
         isTrue);
 
-    // Only your own mod can be changed with the Assistant.
-    await tester.tap(find.byTooltip('Change Fire tome with the Assistant'));
-    expect(edited, ['mine-2']);
+    // Not signed in (no cloud): no menu to change or share.
+    expect(find.byTooltip('More for Fire tome'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

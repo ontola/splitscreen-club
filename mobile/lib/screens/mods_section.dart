@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:share_plus/share_plus.dart';
 
 import '../account.dart';
 import '../api.dart';
@@ -136,6 +138,101 @@ class _ModsSectionState extends State<ModsSection> {
     }
   }
 
+  /// A fixed copy of your mod under a code, in the share sheet (or copied).
+  Future<void> _share(TableMod mod) async {
+    final cloud = widget.cloud;
+    if (cloud == null) return;
+    try {
+      final j = await cloud.request('POST', '/v1/me/mods/${mod.id}/share',
+          errors: {409: 'Ask the Assistant to make something first.'});
+      final url = j is Map ? j['url'] as String? : null;
+      final code = j is Map ? j['code'] as String? : null;
+      if (url == null || code == null) return;
+      final text =
+          'Try my mod "${mod.title}": $url (in the app: game settings > Mods > Add with a code > $code)';
+      try {
+        final r = await SharePlus.instance
+            .share(ShareParams(text: text, subject: 'A Splitscreen Club mod'));
+        if (r.status != ShareResultStatus.unavailable) return;
+      } catch (_) {/* No share sheet here: copy instead. */}
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) toast(context, 'Copied. Code $code');
+    } catch (e) {
+      if (mounted) {
+        setState(() =>
+            _error = e is ApiError ? e.message : 'Could not share that mod.');
+      }
+    }
+  }
+
+  /// Someone's shared mod, by its code or link, becomes one of yours.
+  Future<void> _addCode() async {
+    final cloud = widget.cloud;
+    if (cloud == null) return;
+    final code = await showDialog<String>(
+        context: context,
+        builder: (context) {
+          final text = TextEditingController();
+          return AlertDialog(
+            title: const Text('Add a shared mod'),
+            content: TextField(
+              key: const ValueKey('mod-code'),
+              controller: text,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                  labelText: 'Code or link', hintText: 'K7MX4P'),
+              onSubmitted: (v) => Navigator.pop(context, v),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, text.text),
+                  child: const Text('Add')),
+            ],
+          );
+        });
+    if (code == null || code.trim().isEmpty || !mounted) return;
+    setState(() => _error = null);
+    try {
+      final j = await cloud.request('POST', '/v1/me/mods/add',
+          body: {'code': code.trim()}, errors: {404: 'No mod has that code.'});
+      if (j is Map && j['game'] != widget.game) {
+        if (mounted) {
+          toast(context, 'Added. It is a mod for another game: find it there.');
+        }
+        return;
+      }
+      if (mounted) {
+        toast(context, 'Added to your mods. Switch it on to play it.');
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        setState(
+            () => _error = e is ApiError ? e.message : 'Could not add that.');
+      }
+    }
+  }
+
+  Widget? _ownMenu(TableMod m) {
+    if (!m.mine || widget.cloud == null) return null;
+    return PopupMenuButton<String>(
+      key: ValueKey('mod-menu-${m.id}'),
+      tooltip: 'More for ${m.title}',
+      onSelected: (v) =>
+          v == 'share' ? _share(m) : widget.onEdit?.call(m.id, m.title),
+      itemBuilder: (_) => [
+        if (widget.onEdit != null)
+          const PopupMenuItem(
+              value: 'edit', child: Text('Change with the Assistant')),
+        const PopupMenuItem(value: 'share', child: Text('Share')),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final mods = _mods;
@@ -156,12 +253,7 @@ class _ModsSectionState extends State<ModsSection> {
                         ? 'Its maker left'
                         : 'By ${m.player}',
                 style: const TextStyle(color: GnColors.muted, fontSize: 13)),
-            secondary: m.mine && widget.onEdit != null
-                ? IconButton(
-                    tooltip: 'Change ${m.title} with the Assistant',
-                    icon: const Icon(Icons.auto_awesome_outlined),
-                    onPressed: () => widget.onEdit!(m.id, m.title))
-                : null,
+            secondary: _ownMenu(m),
             value: _switching[_key(m)] ?? m.on,
             onChanged:
                 _switching.containsKey(_key(m)) ? null : (on) => _switch(m, on),
@@ -174,12 +266,19 @@ class _ModsSectionState extends State<ModsSection> {
               style: TextStyle(color: Theme.of(context).colorScheme.error)),
         const SizedBox(height: 8),
         if (widget.signedIn && widget.cloud != null)
-          OutlinedButton.icon(
-            key: const ValueKey('new-mod'),
-            onPressed: _making ? null : _new,
-            icon: const Icon(Icons.add),
-            label: const Text('New mod'),
-          ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(
+              key: const ValueKey('new-mod'),
+              onPressed: _making ? null : _new,
+              icon: const Icon(Icons.add),
+              label: const Text('New mod'),
+            ),
+            TextButton(
+              key: const ValueKey('add-mod-code'),
+              onPressed: _addCode,
+              child: const Text('Add with a code'),
+            ),
+          ]),
         const SizedBox(height: 4),
         const Hint('A mod changes the game while you play. Switch it off and '
             'the game is as before. New monsters or levels start with the next run.'),
