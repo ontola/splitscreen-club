@@ -145,6 +145,9 @@ struct Updates {
     pending: Vec<serde_json::Value>,
     #[serde(default)]
     room_code: String,
+    /// Players' mods switched on at this table (mods_on.rs).
+    #[serde(default)]
+    mods: Option<crate::mods_on::Reply>,
     /// Download grants (game id to token) for paid games someone seated
     /// owns: the complete current set. Secrets: never log them.
     #[serde(default)]
@@ -637,6 +640,9 @@ impl Bridge {
         // is the largest part of a poll: sent when it changed, and now and
         // then in case the cloud restarted.
         let mut sent_activity: Option<(Option<u64>, std::time::Instant)> = None;
+        // The mods revision this host has on disk; None: not synced yet, so
+        // the first poll also clears mods left over from an earlier room.
+        let mut mods_rev: Option<u64> = None;
         // Since when each player has been quiet (asleep, or in a paused
         // match): the poll's `idle`, after which the cloud lets a profile go.
         let mut quiet: HashMap<PlayerId, std::time::Instant> = HashMap::new();
@@ -745,6 +751,13 @@ impl Bridge {
             };
             *self.waiting.lock().unwrap() =
                 serde_json::json!({"room_code":updates.room_code,"pending":updates.pending});
+            let mods = updates.mods.clone().unwrap_or_default();
+            if mods_rev != Some(mods.rev) {
+                for line in crate::mods_on::apply(&self.http, &self.origin, &mods).await {
+                    tracing::info!("{line}");
+                }
+                mods_rev = Some(mods.rev);
+            }
             // Apply confirmed profiles before lower-priority ticket requests.
             // Players a profile left this poll; they must not keep its name.
             let mut vacated = retire_unreported(&mut state.lock().unwrap(), &updates.updates);

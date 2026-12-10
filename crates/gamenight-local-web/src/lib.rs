@@ -13,6 +13,7 @@ mod dev_web;
 pub mod host_lobby;
 mod local_room;
 mod memory;
+pub mod mods_on;
 mod onboarding;
 mod phones;
 mod playlist;

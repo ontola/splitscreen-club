@@ -1786,6 +1786,12 @@ impl Shared {
             .env(ENV_ADDR, &self.addr)
             .env(ENV_GAME_ID, &game.0)
             .env(ENV_TOKEN, &token)
+            // Players' mods switched on at this table (Warp games load them
+            // while they run; others ignore it).
+            .env(
+                gamenight_local_web::mods_on::ENV,
+                gamenight_local_web::mods_on::dir(&game.0),
+            )
             .kill_on_drop(true);
         if let Some(cwd) = &spec.cwd {
             cmd.current_dir(cwd);
