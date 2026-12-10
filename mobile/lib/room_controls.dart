@@ -348,6 +348,45 @@ abstract class RoomControls {
   /// Presses one of [game]'s buttons as this player. The room log says so.
   Future<void> triggerAction(String game, String key) async =>
       throw const ApiError('This room cannot do that yet.', 409);
+
+  /// The mods of everyone seated for [game], each switched on or off at
+  /// this table, or null when this room cannot do mods.
+  Future<List<TableMod>?> mods(String game) async => null;
+
+  /// Switches [mod] of [game] on or off at this table, while it plays.
+  Future<void> switchMod(String game, TableMod mod, bool on) async =>
+      throw const ApiError('This room cannot do that yet.', 409);
+}
+
+/// A player's mod (a small change to a game, made with the Assistant), as
+/// a table lists it: whose it is and whether it is on here.
+class TableMod {
+  final String id;
+  final String title;
+
+  /// The seat of its maker, or null when they left the table.
+  final int? seat;
+  final String player;
+  final bool mine;
+  final bool on;
+  const TableMod(
+      {required this.id,
+      required this.title,
+      this.seat,
+      this.player = '',
+      this.mine = false,
+      this.on = false});
+
+  static TableMod? fromJson(Object? j) {
+    if (j is! Map || j['id'] is! String) return null;
+    return TableMod(
+        id: j['id'] as String,
+        title: j['title'] is String ? j['title'] as String : j['id'] as String,
+        seat: j['seat'] is int ? j['seat'] as int : null,
+        player: j['player'] is String ? j['player'] as String : '',
+        mine: j['mine'] == true,
+        on: j['on'] == true);
+  }
 }
 
 /// The room on a GameNight computer on this Wi-Fi. The host knows this phone
@@ -356,6 +395,14 @@ class LocalRoomControls implements RoomControls {
   final GameNightApi api;
   final String profile;
   LocalRoomControls(this.api, this.profile);
+
+  // Mods are switched on through the cloud; a room on this Wi-Fi only
+  // (no cloud) has none yet.
+  @override
+  Future<List<TableMod>?> mods(String game) async => null;
+  @override
+  Future<void> switchMod(String game, TableMod mod, bool on) async =>
+      throw const ApiError('This room cannot do that yet.', 409);
 
   @override
   Object get target => (api, profile);
@@ -677,6 +724,37 @@ class CloudRoomControls implements RoomControls {
   @override
   Future<void> triggerAction(String game, String key) async =>
       throw const ApiError('Online rooms cannot do that yet.', 409);
+
+  @override
+  Future<List<TableMod>?> mods(String game) async {
+    if (cloud.guestToken != null) return null;
+    try {
+      final j = await cloud.request(
+          'GET', '/v1/rooms/mods?game=${Uri.encodeQueryComponent(game)}');
+      final list = j is Map && j['mods'] is List ? j['mods'] as List : const [];
+      return [
+        for (final m in list)
+          if (TableMod.fromJson(m) case final mod?) mod
+      ];
+    } on ApiError catch (e) {
+      // Clouds from before mods.
+      if (e.status == 404 || e.status == 405) return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> switchMod(String game, TableMod mod, bool on) =>
+      cloud.request('POST', '/v1/rooms/mods', body: {
+        'game': game,
+        'id': mod.id,
+        if (mod.seat != null) 'seat': mod.seat,
+        'on': on,
+      }, errors: {
+        403: 'Join the room first.',
+        404: 'That mod is gone.',
+        409: 'Its maker is no longer at the table, or too many mods are on.',
+      });
 
   // Online rooms do not relay players' own settings yet.
   @override

@@ -33,6 +33,10 @@ const FILE_REMOVED: &str = "https://gamenight.ontola.io/ns/removed";
 /// On a mod: the game it was made from. A host where that game is installed
 /// fills a new mod with a copy of the game's own files.
 const PROJECT_BASE: &str = "https://gamenight.ontola.io/ns/projectBase";
+/// On a player's mod that is switched on and off in a running game (warp
+/// engine/docs/mods.md; the cloud keeps which are on per table): the game it
+/// changes. Such a mod is not a game: it never goes on a shelf.
+const MOD_OF: &str = "https://gamenight.ontola.io/ns/modOf";
 /// On a project: what was asked of it and what came of that, as JSON
 /// (`[Change]`), newest last.
 const PROJECT_CHANGES: &str = "https://gamenight.ontola.io/ns/projectChanges";
@@ -220,6 +224,7 @@ impl Store {
             .await?
             .iter()
             .filter(|r| !removed(r))
+            .filter(|r| text_of(r, MOD_OF).is_none_or(|g| g.is_empty()))
             .map(|r| project_of(owner, r))
             .collect();
         projects.sort_by(|a, b| a.title.cmp(&b.title).then(a.id.cmp(&b.id)));

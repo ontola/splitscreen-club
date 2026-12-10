@@ -316,14 +316,23 @@ class ModScreen extends StatefulWidget {
   /// For a game just made: what the player wants it to become, sent as the
   /// first message right away.
   final String? idea;
+
+  /// A player's mod that is switched on and off in a running game (Mods in
+  /// a game's settings), not a game of its own: no Play button.
+  final bool overlay;
   const ModScreen(
-      {super.key, required this.state, required this.mod, this.idea});
+      {super.key,
+      required this.state,
+      required this.mod,
+      this.idea,
+      this.overlay = false});
 
   static Future<void> open(BuildContext context, AppState state, GameMod mod,
-          {String? idea}) =>
+          {String? idea, bool overlay = false}) =>
       Navigator.of(context).push(MaterialPageRoute<void>(
           settings: const RouteSettings(name: 'mod'),
-          builder: (_) => ModScreen(state: state, mod: mod, idea: idea)));
+          builder: (_) =>
+              ModScreen(state: state, mod: mod, idea: idea, overlay: overlay)));
 
   @override
   State<ModScreen> createState() => _ModScreenState();
@@ -418,12 +427,15 @@ class _ModScreenState extends State<ModScreen> {
     setState(() {
       _error = null;
       _steps = const [];
-      _working =
-          _playing ? 'Changing it live in your room…' : 'Working on your game…';
+      _working = widget.overlay
+          ? 'Working on your mod…'
+          : _playing
+              ? 'Changing it live in your room…'
+              : 'Working on your game…';
     });
     _toEnd();
     try {
-      if (_playing) {
+      if (_playing && !widget.overlay) {
         await _sendLive(text);
       } else {
         await _sendBuild(text);
@@ -669,6 +681,10 @@ class _ModScreenState extends State<ModScreen> {
       !isOwnGame(_mod) || _playing || _chat.any((e) => !e.mine && e.ok == true);
 
   Widget _playBar() {
+    if (widget.overlay) {
+      return const Hint('Switch it on under Mods in the game\'s settings. '
+          'Changes reach the TV within seconds.');
+    }
     if (!_playable) {
       return _working == null
           ? const SizedBox.shrink()
@@ -741,9 +757,10 @@ class _ModScreenState extends State<ModScreen> {
       appBar: AppBar(title: Text(_mod.title), actions: [
         PopupMenuButton<String>(
             onSelected: (v) => v == 'rename' ? _rename() : _delete(),
-            itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'rename', child: Text('Rename')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete')),
+            itemBuilder: (_) => [
+                  if (!widget.overlay)
+                    const PopupMenuItem(value: 'rename', child: Text('Rename')),
+                  const PopupMenuItem(value: 'delete', child: Text('Delete')),
                 ]),
       ]),
       body: SafeArea(
@@ -761,15 +778,19 @@ class _ModScreenState extends State<ModScreen> {
                     if (empty) ...[
                       const SizedBox(height: 24),
                       Text(
-                          isOwnGame(_mod)
-                              ? 'What should your game be?'
-                              : 'What should change?',
+                          widget.overlay
+                              ? 'What should your mod change?'
+                              : isOwnGame(_mod)
+                                  ? 'What should your game be?'
+                                  : 'What should change?',
                           style: const TextStyle(
                               fontSize: 24, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
-                      Hint(_inRoom
-                          ? 'The Assistant builds it while you play it on the TV.'
-                          : 'The Assistant builds it in your account. Play it in any room.'),
+                      Hint(widget.overlay
+                          ? 'For example: monsters twice as fast, or a new tome. The Assistant makes it while you play.'
+                          : _inRoom
+                              ? 'The Assistant builds it while you play it on the TV.'
+                              : 'The Assistant builds it in your account. Play it in any room.'),
                     ],
                     for (final (i, entry) in _chat.indexed)
                       _ChatBubble(

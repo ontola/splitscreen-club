@@ -10,6 +10,9 @@ import '../theme.dart';
 import '../layout.dart';
 import 'game_detail_screen.dart';
 import 'settings_panel.dart';
+import 'mods_section.dart';
+import 'mods_screen.dart';
+import '../storage/phone_store.dart';
 
 /// Tonight's queue: drag to reorder, remove, or replay an earlier game. A tap
 /// on a game opens it: start it now, change its settings or see it in the
@@ -324,6 +327,16 @@ Future<void> showGameSettings(BuildContext context, AppState state,
                 game: game,
                 store: PhoneSettingsStore(state.prefs),
                 signedIn: state.signedIn),
+          if (controls != null && game != null && modGames.contains(game))
+            ModsSection(
+                key: ValueKey('mods-$game'),
+                controls: controls,
+                game: game,
+                cloud: state.signedIn ? state.cloud : null,
+                signedIn: state.signedIn,
+                onEdit: (id, modTitle) => ModScreen.open(context, state,
+                    GameMod(id: id, title: modTitle, base: '', game: game),
+                    overlay: true)),
           SettingsSection(
               key: ValueKey('settings-${game ?? ''}'),
               controls: controls,
@@ -390,9 +403,10 @@ class _GameSettingsButtonState extends State<GameSettingsButton> {
     final controls = roomControlsFor(widget.state);
     if (controls == null || widget.state.isGuest) return;
     final game = widget.game;
-    var has = false;
+    var has = game != null && modGames.contains(game);
     try {
-      has = await controls.settings(game: game) != null ||
+      has = has ||
+          await controls.settings(game: game) != null ||
           await controls.playerSettings(game: game) != null;
       if (!has && widget.playing) {
         final actions = await controls.actions();
