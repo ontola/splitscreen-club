@@ -429,6 +429,98 @@ mod night_tests {
         ));
     }
 
+    /// Two players in a round of "race", opted in with `instant_join`.
+    fn two_in_a_round(instant_join: Option<bool>) -> (GameNight, SessionId, gamenight_protocol::PlayerId, gamenight_protocol::PlayerId) {
+        let mut night = GameNight::default();
+        night.handle(join_cmd("A", None, None));
+        night.handle(join_cmd("B", None, None));
+        night.handle(Command::GameConnected {
+            game: GameId::new("race"),
+        });
+        night.handle(Command::SetPlaylist {
+            entries: vec![entry("race")],
+        });
+        let session = night.snapshot().warm_session.unwrap().id;
+        if let Some(instant_join) = instant_join {
+            night.handle(Command::Participation {
+                game: GameId::new("race"),
+                session,
+                instant_join,
+            });
+        }
+        night.handle(Command::SessionReady { session });
+        assert_eq!(night.snapshot().active_session.unwrap().id, session);
+        let players = night.snapshot().players;
+        (night, session, players[0].id, players[1].id)
+    }
+
+    fn party_update_people(fx: &[Effect], session: SessionId) -> Option<Vec<gamenight_protocol::PlayerId>> {
+        fx.iter().rev().find_map(|e| match e {
+            Effect::ToGame {
+                session: s,
+                command: GameCommand::PartyUpdated { seats, .. },
+                ..
+            } if *s == session => Some(seats.iter().filter_map(|s| s.occupant.player_id()).collect()),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn kicking_a_player_mid_round_keeps_the_round_going() {
+        // Joep, 10 December 2026: back to the lobby mid-race, kicked a
+        // player, back to Space Racer: it loaded from scratch.
+        for instant_join in [false, true] {
+            let (mut night, session, a, b) = two_in_a_round(Some(instant_join));
+            night.handle(Command::OverlayOpened);
+            let fx = night.handle(Command::LeaveParty { player_id: b });
+            assert_eq!(party_update_people(&fx, session), Some(vec![a]), "the game hears who is left");
+            let fx = night.handle(Command::OverlayClosed);
+            assert!(disposed_sessions(&fx).is_empty(), "no new round: {fx:?}");
+            assert!(resume_effect(&fx));
+            assert_eq!(night.snapshot().active_session.unwrap().id, session);
+        }
+    }
+
+    #[test]
+    fn a_newcomer_waits_for_the_next_round_without_a_restart() {
+        let (mut night, session, a, b) = two_in_a_round(Some(false));
+        night.handle(Command::OverlayOpened);
+        let fx = night.handle(join_cmd("C", None, None));
+        assert_eq!(party_update_people(&fx, session), Some(vec![a, b]));
+        let fx = night.handle(Command::OverlayClosed);
+        assert!(disposed_sessions(&fx).is_empty(), "{fx:?}");
+        assert_eq!(night.snapshot().active_session.unwrap().id, session);
+    }
+
+    #[test]
+    fn traded_controllers_follow_their_people_in_a_fixed_round() {
+        let (mut night, session, a, b) = two_in_a_round(Some(false));
+        night.handle(Command::OverlayOpened);
+        let fx = night.handle(Command::SwapSeats { a: 0, b: 1 });
+        assert_eq!(party_update_people(&fx, session), Some(vec![b, a]));
+        let fx = night.handle(Command::OverlayClosed);
+        assert!(disposed_sessions(&fx).is_empty());
+    }
+
+    #[test]
+    fn a_round_nobody_is_left_in_ends() {
+        let (mut night, session, a, b) = two_in_a_round(Some(false));
+        night.handle(Command::OverlayOpened);
+        night.handle(Command::LeaveParty { player_id: a });
+        night.handle(Command::LeaveParty { player_id: b });
+        let fx = night.handle(Command::OverlayClosed);
+        assert_eq!(disposed_sessions(&fx), vec![session]);
+    }
+
+    #[test]
+    fn a_game_without_participation_still_gets_a_fresh_round() {
+        let (mut night, session, _, b) = two_in_a_round(None);
+        night.handle(Command::OverlayOpened);
+        night.handle(Command::LeaveParty { player_id: b });
+        let fx = night.handle(Command::OverlayClosed);
+        assert_eq!(disposed_sessions(&fx), vec![session]);
+    }
+
     #[test]
     fn playlist_move_preserves_play_and_rewarms_only_when_next_changes() {
         let mut night = GameNight::default();

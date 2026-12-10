@@ -1067,6 +1067,7 @@ impl GameNight {
         }
         self.refresh_autoplay(&mut fx);
         if fx.iter().any(|e| matches!(e, Effect::StateChanged)) {
+            self.refit_active_roster();
             self.sync_active_players(&mut fx);
             self.presence
                 .retain(|id, _| self.players.iter().any(|p| p.id == *id));
@@ -1136,6 +1137,55 @@ impl GameNight {
             .iter()
             .filter_map(|p| self.profiles.get(&p.id).map(|v| (p.id, v.clone())))
             .collect()
+    }
+
+    /// Keep an opted-in round's roster in step with the party without
+    /// taking anyone new in: people who left lose their seat, people who
+    /// traded controllers keep playing on their new one. Newcomers wait for
+    /// the next round unless the game takes instant joins (then
+    /// `send_participation` hands it the whole party).
+    fn refit_active_roster(&mut self) {
+        let Some(active) = &self.active else {
+            return;
+        };
+        if self.participation.get(&active.id) != Some(&false) {
+            return;
+        }
+        let playing: HashSet<PlayerId> = self.active_players.iter().map(|p| p.id).collect();
+        let was_ai: HashSet<u8> = self
+            .active_seats
+            .iter()
+            .filter(|s| s.occupant == SeatOccupant::Ai)
+            .map(|s| s.index)
+            .collect();
+        let mut seats = self.seats_for(&active.game);
+        for seat in &mut seats {
+            let keep = match seat.occupant.player_id() {
+                Some(id) => playing.contains(&id),
+                None => seat.occupant != SeatOccupant::Ai || was_ai.contains(&seat.index),
+            };
+            if !keep {
+                seat.occupant = SeatOccupant::Empty;
+            }
+        }
+        self.active_seats = seats;
+        self.active_players
+            .retain(|p| self.players.iter().any(|q| q.id == p.id));
+    }
+
+    /// Whether the people still seated in the active round can play it.
+    fn active_roster_fits(&self, game: &GameId) -> bool {
+        let phones = self.party_phones();
+        let seated = self
+            .active_seats
+            .iter()
+            .any(|s| s.occupant.player_id().is_some());
+        seated
+            && self
+                .library
+                .iter()
+                .find(|m| &m.id == game)
+                .is_none_or(|m| m.fits_party(&self.active_seats, &phones))
     }
 
     fn send_participation(&mut self, fx: &mut Vec<Effect>) {
@@ -1705,11 +1755,18 @@ impl GameNight {
         // A new name, colour, face or profile is not a roster change: the
         // game gets `players_updated` and the round goes on.
         if let Some(active) = &self.active {
-            if self.overlay_open
-                && self.overlay_paused
-                && (self.active_seats != self.seats_for(&active.game)
-                    || !same_people(&self.active_players, &self.players))
-            {
+            // A game that declared `participation` hears joins and leaves
+            // as `party_updated` and keeps playing (Joep 2026-12-10: kicking
+            // someone mid-race made Space Racer load from scratch). Only a
+            // round that nobody can play any more ends. A legacy game cannot
+            // see roster changes, so it still gets a fresh round.
+            let stale = if self.participation.contains_key(&active.id) {
+                !self.active_roster_fits(&active.game)
+            } else {
+                self.active_seats != self.seats_for(&active.game)
+                    || !same_people(&self.active_players, &self.players)
+            };
+            if self.overlay_open && self.overlay_paused && stale {
                 let game = active.game.clone();
                 let fits = self.game_fits_party(&active.game);
                 self.dispose_warm(fx);
