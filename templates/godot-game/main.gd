@@ -108,7 +108,8 @@ func _on_prepared(session_id: String, seats: Array, profiles: Array) -> void:
 		var kind := str(occupant.get("kind", "empty"))
 		if kind != "local" and kind != "ai":
 			continue
-		var entry := {"bot": kind == "ai", "seat": int(seat.get("index", 0)), "pad": -1}
+		var entry := {"bot": kind == "ai", "seat": int(seat.get("index", 0)), "pad": -1,
+			"id": str(occupant.get("player_id", ""))}
 		for p in profiles:
 			if str(p.get("id", "")) != "" and str(p.get("id")) == str(occupant.get("player_id", "")):
 				entry.name = str(p.get("name", ""))
@@ -130,9 +131,9 @@ func _on_prepared(session_id: String, seats: Array, profiles: Array) -> void:
 
 
 ## A player left the party mid-round: a bot takes over their dot, score kept.
-func _on_player_left(seat_index: int, _player_id: String) -> void:
+func _on_player_left(_seat_index: int, player_id: String) -> void:
 	for p in players:
-		if not p.bot and p.seat == seat_index:
+		if not p.bot and p.id == player_id:
 			p.bot = true
 			p.held = {}
 			p.pressed = {}
@@ -166,7 +167,7 @@ func _seat(roster: Array) -> void:
 			"name": r.get("name", NAMES[i % NAMES.size()]), "color": r.get("color", COLORS[i % COLORS.size()]),
 			"bot": r.bot, "seat": r.seat, "pad": r.pad, "pos": Vector2.ZERO, "vel": Vector2.ZERO,
 			"dash": 0.0, "cooldown": 0.0, "score": 0, "profile": r.get("profile", {}),
-			"held": {}, "pressed": {},
+			"held": {}, "pressed": {}, "id": r.get("id", ""),
 		})
 
 
@@ -199,7 +200,8 @@ func _read(p: Dictionary) -> Vector2:
 		move = (target - p.pos).limit_length(1.0)
 		held.a = p.pos.distance_to(target) < 260.0 and randf() < 0.03
 	elif p.seat >= 0:
-		var f := GameNight.frame_for_seat(p.seat)
+		# By person, not seat: seats move when someone leaves or trades places.
+		var f := GameNight.frame_for_player(p.id) if p.id != "" else GameNight.frame_for_seat(p.seat)
 		move = Vector2(GameNight.axis(f, 0), GameNight.axis(f, 1))
 		held = {"a": GameNight.button(f, BUTTON_A), "b": GameNight.button(f, BUTTON_B),
 			"start": GameNight.button(f, BUTTON_START)}

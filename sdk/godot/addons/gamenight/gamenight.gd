@@ -578,6 +578,22 @@ func frame_for_seat(index: int, any_phase: bool = false) -> Dictionary:
 	var token := _controller_for_seat(index)
 	return _frames.get(token,{}).duplicate(true) if not token.is_empty() else {}
 
+## The controller frame of a person, wherever they sit now. Seats follow the
+## party: when someone leaves or two people trade places mid-round, the seat
+## indices move but the people keep their own controller. Key your players by
+## player id and read their input with this. Empty when they are not seated.
+func frame_for_player(player_id: String, any_phase: bool = false) -> Dictionary:
+	var index := seat_of_player(player_id)
+	return frame_for_seat(index, any_phase) if index >= 0 else {}
+
+## The seat index this person sits in now, or -1.
+func seat_of_player(player_id: String) -> int:
+	if player_id.is_empty(): return -1
+	for seat in party.get("seats",[]):
+		if str(seat.get("occupant",{}).get("player_id","")) == player_id:
+			return int(seat.get("index",-1))
+	return -1
+
 func _controller_for_seat(index: int) -> String:
 	for seat in party.get("seats",[]):
 		if int(seat.get("index",-1)) == index:

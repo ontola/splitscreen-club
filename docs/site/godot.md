@@ -125,7 +125,10 @@ Someone can also leave mid-match (kicked or stepped out in the lobby). Call
 hand that seat to your AI or take it out of the round, close its view and keep
 the scores. The host then never restarts your round for it, and newcomers wait
 for your next round. Without the call the host has to start a fresh round,
-because it cannot tell that your game would cope. The template does this.
+because it cannot tell that your game would cope. Seat indices follow the
+party, so after a leave or a controller swap the remaining people can sit at
+other indices: key players by player id and read their input with
+`GameNight.frame_for_player(player_id)`. The template does all of this.
 
 Split-screen and other left-to-right layouts follow the couch, not the seat:
 `GameNight.couch_order(seats, players)` returns the seats left to right as the
