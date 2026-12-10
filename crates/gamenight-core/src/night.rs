@@ -1408,6 +1408,7 @@ impl GameNight {
                 .as_ref()
                 .map(|w| w.playlist_index)
                 .or_else(|| self.warm_target()),
+            start_pending: self.pending_transition,
             // What we're heading for, so screens can say "starting" rather
             // than either lying about readiness or claiming an empty shelf.
             warming: self.warm.as_ref().map_or_else(

@@ -1020,6 +1020,11 @@ pub struct PartySnapshot {
     /// Older hosts omit this; game IDs alone cannot distinguish duplicate entries.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_game_index: Option<usize>,
+    /// The next game starts by itself once it has loaded (Play pressed while
+    /// it loads, or autoplay moving on). False: it only loads, and waits for
+    /// Play. The room's TV says which, and Y switches between them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub start_pending: bool,
     /// Games already played tonight, oldest first.
     pub history: Vec<GameId>,
     pub vote: VoteSnapshot,

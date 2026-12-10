@@ -2250,6 +2250,10 @@
           },
           "type": "array"
         },
+        "start_pending": {
+          "description": "The next game starts by itself once it has loaded (Play pressed while\nit loads, or autoplay moving on). False: it only loads, and waits for\nPlay. The room's TV says which, and Y switches between them.",
+          "type": "boolean"
+        },
         "update_ready": {
           "description": "A newer version of the host app is downloaded and can be applied\nwith `apply_update` between games. The value is its version.",
           "type": [
