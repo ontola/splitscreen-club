@@ -1047,6 +1047,16 @@ these records in <code>party_state.party.presence</code>. Preserve match state a
 applying updates. Visually distinguish sleeping players without requiring warning text.
 Games choose how sleeping characters behave (neutral input, safe removal, or AI).
 Sleep is not a <code>leave_party</code>: never reassign the sleeping player's controller.</p>
+<p>Someone leaving (or being taken out of the party in the lobby) never restarts
+an opted-in round, whatever its <code>instant_join</code>: the next <code>party_updated</code> no
+longer seats them, and the game carries on without them. Hand their character
+to AI or take it out of the match, and close their split-screen view; keep
+scores and the race or wave as they are. With <code>instant_join:false</code> the seats
+in <code>party_updated</code> stay the round's own people (minus whoever left, on the
+controller they hold now), and newcomers play from the next preparation. A
+round ends only when nobody in it is left, or fewer people than the game's
+minimum. Games that never send <code>participation</code> still get a fresh round when
+the roster changed, because they cannot see it.</p>
 <p>Rust games use <code>GameNight::participation</code>, <code>GameNight::controller_input</code>, and
 <code>GameEvent::PartyUpdated</code>. The LOVE party pack implements these messages in its
 shared lifecycle module; sleeping players use AI until they wake. Neon Siege is the
@@ -1174,7 +1184,7 @@ fallback colours. When a colour becomes available, a player waiting for that
 preference receives it. Games can still use team colours when required by their
 rules. Older profiles without this field retain automatic colour selection.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="0cdc0f1091c106477c0fc4762937d35f1bf087f6d93e6c849474427ece2f0a40">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="b27b1d9f7db4c335f6cb1561a43f36be3cade99f92431a0882c2e56925548d15">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/settings"><small>Previous</small>Game settings</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#transport">Transport</a><a href="#roles">Roles</a><a href="#session-lifecycle">Session lifecycle</a><a href="#party-commands-overlay-daemon">Party commands (overlay → daemon)</a><a href="#party-state-daemon-overlays">Party state (daemon → overlays)</a><a href="#room-log">Room log</a><a href="#phone-buttons">Phone buttons</a><a href="#the-hosts-music">The host&#x27;s music</a><a href="#match-settings">Match settings</a><a href="#phone-screens">Phone screens</a><a href="#plain-text-requests">Plain-text requests</a><a href="#the-night-end-to-end">The night, end to end</a><a href="#rules-the-daemon-enforces">Rules the daemon enforces</a><a href="#errors">Errors</a><a href="#future-kept-off-v1-on-purpose">Future (kept off v1 on purpose)</a><a href="#player-activity-sleep-and-joining-during-play">Player activity, sleep and joining during play</a><a href="#circular-player-faces">Circular player faces</a><a href="#session-diagnostics">Session diagnostics</a><a href="#preferred-player-colours">Preferred player colours</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

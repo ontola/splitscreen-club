@@ -6006,6 +6006,17 @@ applying updates. Visually distinguish sleeping players without requiring warnin
 Games choose how sleeping characters behave (neutral input, safe removal, or AI).
 Sleep is not a `leave_party`: never reassign the sleeping player's controller.
 
+Someone leaving (or being taken out of the party in the lobby) never restarts
+an opted-in round, whatever its `instant_join`: the next `party_updated` no
+longer seats them, and the game carries on without them. Hand their character
+to AI or take it out of the match, and close their split-screen view; keep
+scores and the race or wave as they are. With `instant_join:false` the seats
+in `party_updated` stay the round's own people (minus whoever left, on the
+controller they hold now), and newcomers play from the next preparation. A
+round ends only when nobody in it is left, or fewer people than the game's
+minimum. Games that never send `participation` still get a fresh round when
+the roster changed, because they cannot see it.
+
 Rust games use `GameNight::participation`, `GameNight::controller_input`, and
 `GameEvent::PartyUpdated`. The LOVE party pack implements these messages in its
 shared lifecycle module; sleeping players use AI until they wake. Neon Siege is the
