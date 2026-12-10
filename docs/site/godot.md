@@ -119,6 +119,14 @@ profile in the lobby mid-match: the same players in the same seats, with a new
 name, colour, face or `profile_key`. Update labels and faces in place and keep
 the match going; never restart over it. Every game gets it, opted in or not.
 
+Someone can also leave mid-match (kicked or stepped out in the lobby). Call
+`GameNight.notify_participation(session_id, false)` in `prepared`, before
+`notify_ready`, and connect `GameNight.player_left(seat_index, player_id)`:
+hand that seat to your AI or take it out of the round, close its view and keep
+the scores. The host then never restarts your round for it, and newcomers wait
+for your next round. Without the call the host has to start a fresh round,
+because it cannot tell that your game would cope. The template does this.
+
 Split-screen and other left-to-right layouts follow the couch, not the seat:
 `GameNight.couch_order(seats, players)` returns the seats left to right as the
 players sit (they pick their place in the lobby's Start menu). Call it again on

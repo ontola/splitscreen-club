@@ -43,6 +43,10 @@ def main() -> int:
             host.hold(frame(BUTTON_A, controller="pad0"), 0.1)
             host.saw("dash Ada")
             print("ok: prepare, start, a held stick and a press")
+            assert any(m.get("type") == "participation" and m.get("instant_join") is False for m in host.messages), host.messages
+            host.send({"type": "party_updated", "session": "s1", "seats": [host.ai_seat(1)], "players": [], "presence": []})
+            host.saw("left Ada")
+            print("ok: a player who leaves mid-round hands their dot to a bot")
             host.pause()
             host.saw("paused")
             host.resume()

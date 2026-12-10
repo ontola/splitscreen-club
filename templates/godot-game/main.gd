@@ -87,6 +87,7 @@ func _ready() -> void:
 		GameNight.resumed.connect(func(_s): _set_paused(false))
 		GameNight.paused.connect(func(_s): _set_paused(true))
 		GameNight.disposed.connect(_on_disposed)
+		GameNight.player_left.connect(_on_player_left)
 		host_paused = true
 		return
 	# Standalone, screenshot and sim: local pads first, bots fill the rest.
@@ -121,8 +122,21 @@ func _on_prepared(session_id: String, seats: Array, profiles: Array) -> void:
 	_new_round()
 	_set_paused(true)
 	_trace("seated " + ", ".join(players.map(func(p): return "bot" if p.bot else "%s (seat %d)" % [p.name, p.seat])))
+	# Someone leaving mid-round is handled live (_on_player_left), so the host
+	# never restarts this round for it; newcomers wait for the next round.
+	GameNight.notify_participation(session_id, false)
 	# Ready only once the first frame can be drawn: the level is built above.
 	GameNight.notify_ready(session_id)
+
+
+## A player left the party mid-round: a bot takes over their dot, score kept.
+func _on_player_left(seat_index: int, _player_id: String) -> void:
+	for p in players:
+		if not p.bot and p.seat == seat_index:
+			p.bot = true
+			p.held = {}
+			p.pressed = {}
+			_trace("left " + p.name)
 
 
 ## Values from the party apply from the next round.
