@@ -767,6 +767,16 @@ class CloudRoomControls implements RoomControls {
 }
 
 /// The controls for the room this phone is playing in, if it is in one.
+/// Where a phone switches mods: the cloud knows the table, also when this
+/// phone talks to the room's computer over the Wi-Fi (as long as it is signed
+/// in, so the cloud knows its seat). Null: no table to switch at.
+RoomControls? modControlsFor(AppState state) {
+  final room = roomControlsFor(state);
+  if (room is CloudRoomControls) return room;
+  if (room != null && state.signedIn) return CloudRoomControls(state.cloud);
+  return null;
+}
+
 RoomControls? roomControlsFor(AppState state) {
   if (state.inHostedRoom && (state.hostedRoom?.connected ?? false)) {
     return CloudRoomControls(state.cloud, roomCode: state.hostedRoom?.code);

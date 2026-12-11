@@ -308,11 +308,13 @@ String noSettingsHint(String title, {required bool playing}) => playing
 Future<void> showGameSettings(BuildContext context, AppState state,
     {String? game, required String title, bool playing = false}) {
   final controls = roomControlsFor(state);
+  final modControls = modControlsFor(state);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (context) => SafeArea(
+        child: FlatSections(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child:
@@ -327,10 +329,10 @@ Future<void> showGameSettings(BuildContext context, AppState state,
                 game: game,
                 store: PhoneSettingsStore(state.prefs),
                 signedIn: state.signedIn),
-          if (controls != null && game != null && modGames.contains(game))
+          if (modControls != null && game != null && modGames.contains(game))
             ModsSection(
                 key: ValueKey('mods-$game'),
-                controls: controls,
+                controls: modControls,
                 game: game,
                 cloud: state.signedIn ? state.cloud : null,
                 signedIn: state.signedIn,
@@ -346,7 +348,7 @@ Future<void> showGameSettings(BuildContext context, AppState state,
               emptyHint: noSettingsHint(title, playing: playing)),
         ]),
       ),
-    ),
+    )),
   );
 }
 

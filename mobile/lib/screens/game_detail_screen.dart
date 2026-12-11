@@ -369,23 +369,24 @@ class _GameDetailPageState extends State<_GameDetailPage> {
                             if (modGames.contains(game.id) &&
                                 widget.state != null) ...[
                               const SizedBox(height: 16),
-                              ModsSection(
-                                  key: ValueKey('mods-${game.id}'),
-                                  controls: roomControlsFor(widget.state!),
-                                  game: game.id,
-                                  cloud: widget.state!.signedIn
-                                      ? widget.state!.cloud
-                                      : null,
-                                  signedIn: widget.state!.signedIn,
-                                  onEdit: (id, modTitle) => ModScreen.open(
-                                      context,
-                                      widget.state!,
-                                      GameMod(
-                                          id: id,
-                                          title: modTitle,
-                                          base: '',
-                                          game: game.id),
-                                      overlay: true)),
+                              FlatSections(
+                                  child: ModsSection(
+                                      key: ValueKey('mods-${game.id}'),
+                                      controls: modControlsFor(widget.state!),
+                                      game: game.id,
+                                      cloud: widget.state!.signedIn
+                                          ? widget.state!.cloud
+                                          : null,
+                                      signedIn: widget.state!.signedIn,
+                                      onEdit: (id, modTitle) => ModScreen.open(
+                                          context,
+                                          widget.state!,
+                                          GameMod(
+                                              id: id,
+                                              title: modTitle,
+                                              base: '',
+                                              game: game.id),
+                                          overlay: true))),
                             ],
                             _about(),
                             if (similar.isNotEmpty) ...[

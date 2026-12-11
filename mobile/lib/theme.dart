@@ -195,9 +195,11 @@ class Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    final flat = FlatSections.of(context);
+    final body = Padding(
+        padding: flat
+            ? const EdgeInsets.symmetric(vertical: 12)
+            : const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -210,10 +212,20 @@ class Section extends StatelessWidget {
               ),
             ...children,
           ],
-        ),
-      ),
-    );
+        ));
+    return flat ? body : Card(child: body);
   }
+}
+
+/// Sections below this draw without a card: in a sheet the sheet is the card.
+class FlatSections extends InheritedWidget {
+  const FlatSections({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FlatSections>() != null;
+
+  @override
+  bool updateShouldNotify(FlatSections oldWidget) => false;
 }
 
 class Hint extends StatelessWidget {
