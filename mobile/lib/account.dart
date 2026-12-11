@@ -263,7 +263,12 @@ class CloudApi {
       }
       _browserCsrf = data['csrf'] as String;
     }
-    final request = http.Request(method, base.replace(path: path));
+    // A path may carry a query (`/v1/rooms/mods?game=x`): keep it a query.
+    final target = Uri.parse(path);
+    final request = http.Request(
+        method,
+        base.replace(
+            path: target.path, query: target.hasQuery ? target.query : null));
     request.headers.addAll({
       'Content-Type': 'application/json',
       'Accept': 'application/json',

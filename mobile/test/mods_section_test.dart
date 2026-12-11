@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gamenight/account.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:gamenight/room_controls.dart';
 import 'package:gamenight/screens/mods_section.dart';
 
@@ -74,6 +77,37 @@ void main() {
             body: ModsSection(controls: controls, game: 'spellstorm'))));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('mods-section')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('outside a room your own mods are listed, switched off',
+      (tester) async {
+    final cloud = CloudApi(
+        base: Uri.parse('https://cloud.test'),
+        token: 't',
+        browserCookies: false,
+        client: MockClient((r) async {
+          expect(r.url.path, '/v1/me/mods');
+          expect(r.url.queryParameters['game'], 'spellstorm');
+          return http.Response(
+              '{"mods":[{"id":"fire-1","title":"Fire tome"}]}', 200,
+              headers: {'content-type': 'application/json'});
+        }));
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: ModsSection(
+                    game: 'spellstorm', cloud: cloud, signedIn: true)))));
+    await tester.pumpAndSettle();
+    expect(find.text('Fire tome'), findsOneWidget);
+    expect(
+        tester
+            .widget<SwitchListTile>(find.byKey(const ValueKey('mod-fire-1')))
+            .onChanged,
+        isNull);
+    expect(find.text('Join a room to switch a mod on while you play.'),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('new-mod')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

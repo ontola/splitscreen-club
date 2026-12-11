@@ -17,7 +17,9 @@ const modGames = {'spellstorm'};
 /// with a switch that takes effect while the game runs, and a button to
 /// make a new one with the Assistant.
 class ModsSection extends StatefulWidget {
-  final RoomControls controls;
+  /// The room's controls; without them (or outside a room) the player's own
+  /// mods are listed, switched off.
+  final RoomControls? controls;
   final String game;
   final CloudApi? cloud;
   final bool signedIn;
@@ -27,7 +29,7 @@ class ModsSection extends StatefulWidget {
 
   const ModsSection(
       {super.key,
-      required this.controls,
+      this.controls,
       required this.game,
       this.cloud,
       this.signedIn = false,
@@ -43,6 +45,9 @@ class _ModsSectionState extends State<ModsSection> {
   String? _error;
   Timer? _poll;
   bool _making = false;
+
+  /// False when there is no table to switch mods on at.
+  bool _atTable = false;
 
   @override
   void initState() {
@@ -60,12 +65,45 @@ class _ModsSectionState extends State<ModsSection> {
   Future<void> _load() async {
     if (_switching.isNotEmpty) return;
     List<TableMod>? mods;
+    var atTable = false;
     try {
-      mods = await widget.controls.mods(widget.game);
+      // A room without mods (a LAN room) shows nothing; outside a room the
+      // player's own mods are listed.
+      final controls = widget.controls;
+      if (controls != null) {
+        mods = await controls.mods(widget.game);
+        atTable = mods != null;
+      } else {
+        mods = await _own();
+      }
     } catch (_) {
       return; // The next poll tries again.
     }
-    if (mounted && _switching.isEmpty) setState(() => _mods = mods);
+    if (mounted && _switching.isEmpty) {
+      setState(() {
+        _mods = mods;
+        _atTable = atTable;
+      });
+    }
+  }
+
+  /// The player's own mods for this game, when there is no table.
+  Future<List<TableMod>> _own() async {
+    final cloud = widget.cloud;
+    if (cloud == null) return const [];
+    final j = await cloud.request(
+        'GET', '/v1/me/mods?game=${Uri.encodeQueryComponent(widget.game)}');
+    final list = j is Map && j['mods'] is List ? j['mods'] as List : const [];
+    return [
+      for (final m in list)
+        if (m is Map && m['id'] is String)
+          TableMod(
+              id: m['id'] as String,
+              title: m['title'] is String
+                  ? m['title'] as String
+                  : m['id'] as String,
+              mine: true)
+    ];
   }
 
   String _key(TableMod m) => '${m.seat}/${m.id}';
@@ -76,7 +114,7 @@ class _ModsSectionState extends State<ModsSection> {
       _error = null;
     });
     try {
-      await widget.controls.switchMod(widget.game, mod, on);
+      await widget.controls!.switchMod(widget.game, mod, on);
     } catch (e) {
       if (mounted) {
         setState(() =>
@@ -255,11 +293,18 @@ class _ModsSectionState extends State<ModsSection> {
                 style: const TextStyle(color: GnColors.muted, fontSize: 13)),
             secondary: _ownMenu(m),
             value: _switching[_key(m)] ?? m.on,
-            onChanged:
-                _switching.containsKey(_key(m)) ? null : (on) => _switch(m, on),
+            onChanged: !_atTable || _switching.containsKey(_key(m))
+                ? null
+                : (on) => _switch(m, on),
           ),
         if (mods.isEmpty)
-          const Hint('Nobody at this table has a mod for this game yet.'),
+          Hint(!_atTable
+              ? widget.cloud == null
+                  ? 'Sign in to make mods for this game with the Assistant.'
+                  : 'You have no mods for this game yet.'
+              : 'Nobody at this table has a mod for this game yet.'),
+        if (!_atTable && mods.isNotEmpty)
+          const Hint('Join a room to switch a mod on while you play.'),
         if (_error case final error?)
           Text(error,
               key: const ValueKey('mods-error'),

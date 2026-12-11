@@ -20,6 +20,9 @@ import '../navigation/host_room.dart' show browserHost;
 import '../navigation/browser_host_stub.dart'
     if (dart.library.js_interop) '../navigation/browser_host_web.dart';
 import 'catalog_view.dart' show GameCover;
+import 'mods_section.dart';
+import 'mods_screen.dart';
+import '../storage/phone_store.dart' show GameMod;
 
 /// A game's page, with the same videos, screenshots and facts as the website.
 class GameDetailScreen extends StatefulWidget {
@@ -362,6 +365,27 @@ class _GameDetailPageState extends State<_GameDetailPage> {
                                         MaterialTapTargetSize.shrinkWrap,
                                   ),
                               ]),
+                            ],
+                            if (modGames.contains(game.id) &&
+                                widget.state != null) ...[
+                              const SizedBox(height: 16),
+                              ModsSection(
+                                  key: ValueKey('mods-${game.id}'),
+                                  controls: roomControlsFor(widget.state!),
+                                  game: game.id,
+                                  cloud: widget.state!.signedIn
+                                      ? widget.state!.cloud
+                                      : null,
+                                  signedIn: widget.state!.signedIn,
+                                  onEdit: (id, modTitle) => ModScreen.open(
+                                      context,
+                                      widget.state!,
+                                      GameMod(
+                                          id: id,
+                                          title: modTitle,
+                                          base: '',
+                                          game: game.id),
+                                      overlay: true)),
                             ],
                             _about(),
                             if (similar.isNotEmpty) ...[
