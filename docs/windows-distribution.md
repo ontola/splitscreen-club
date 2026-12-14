@@ -27,9 +27,11 @@ package includes their version and redistribution notice.
 
 The application IDs are `Ontola.GameNight.Preview` and `Ontola.GameNight`, and
 the channels are `win-preview` and `win-stable`. The installation directories
-are separate from `%LOCALAPPDATA%\GameNight` user data. Application updates
+are separate from user data in `%LOCALAPPDATA%\Splitscreen Club`. An existing
+`%LOCALAPPDATA%\GameNight` directory remains in use so that registrations,
+settings and saved games keep their paths. Application updates
 replace the complete application folder, while games and shared runtimes download independently
-into hash-specific directories under the user data folder. Old content versions are retained.
+into hash-specific directories under the user data folder.
 Both channels share Splitscreen Club user data and cannot run simultaneously against
 that directory. LÖVE games manage their saves independently.
 
@@ -152,10 +154,19 @@ SHA-256, entrypoint and argument mode. `game_directory` passes the directory
 containing the game's entrypoint to LÖVE; `entry_point` passes the file itself.
 Runtimes are shared by ID and hash. Game and runtime entrypoints must both exist
 before an install becomes playable. Downloads extract into staging directories
-and publish only complete versions. Old versions and game saves are retained.
+and publish only complete versions. Previous catalogue versions and saves are retained.
 Failures do not prevent the lobby from opening; restart to retry failed downloads.
 `GAMENIGHT_INSTALL_DIR` overrides the standalone install cache; the desktop
-launcher sets it to `%LOCALAPPDATA%\GameNight\games` (or its test data override).
+launcher sets it to `games` in the user data directory. An absolute
+`GAMENIGHT_DATA_DIR` overrides that location for testing.
+
+Private previews arrive when a developer or tester joins a table. They go
+under `games\.playtests`. After a successful desktop session, once the host
+and games have exited and before releasing the launcher lock, the launcher
+keeps the most recently selected complete preview of each game. It removes
+superseded, unmodified preview packages. It skips linked directories, local
+registrations, incomplete packages and packages with evidence of user changes.
+The launcher leaves shared runtimes, local builds and renamed backups alone.
 
 
 ## Release acceptance

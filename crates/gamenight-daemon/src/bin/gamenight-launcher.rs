@@ -204,6 +204,8 @@ fn run(restart: bool) -> Result<Next, Box<dyn std::error::Error>> {
         flag
     });
     let mut command = Command::new(daemon);
+    #[cfg(windows)]
+    command.env("GAMENIGHT_DATA_DIR", &local);
     command
         .current_dir(&root)
         .env("GAMENIGHT_ADDR", format!("127.0.0.1:{port}"))
@@ -314,6 +316,11 @@ fn run(restart: bool) -> Result<Next, Box<dyn std::error::Error>> {
             local.join("daemon-errors.log").display()
         )
         .into());
+    }
+    // Still holding launcher.lock. Games can keep using a superseded build
+    // for the whole evening, so wait for the host and its children to exit.
+    if let Err(error) = gamenight_installer::playtests::prune(&local) {
+        eprintln!("Could not tidy the playtest cache: {error}");
     }
     #[cfg(windows)]
     if updates.files().resume.exists() {

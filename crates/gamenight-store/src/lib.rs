@@ -603,24 +603,15 @@ fn subject_drive_is(resource: &Resource, drive: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Where the evening's daemon keeps its store: `GAMENIGHT_STORE`, else
-/// `gamenight/store` in the user data directory.
+/// The store lives in the host data directory unless GAMENIGHT_STORE overrides it.
 pub fn default_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("GAMENIGHT_STORE") {
         return dir.into();
     }
-    data_root().join("gamenight/store")
+    gamenight_protocol::host_paths::host_dir().join("store")
 }
 
-/// The user data directory the host keeps its files in.
-pub fn data_root() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
-        })
-}
+pub use gamenight_protocol::host_paths::user_data_root as data_root;
 
 enum Request {
     Settings {

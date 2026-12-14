@@ -28,7 +28,7 @@ off leaves the current player connected; leaving the room does not change the
 memory preference. Main player is a startup preference, not an administrator
 role, account login or permission to access another person's account.
 
-Local hosts save the selected profiles, including avatar data and colors, in `gamenight/players.json` under the OS user data directory (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` or `~/.local/share` elsewhere). `GAMENIGHT_PLAYER_MEMORY` overrides that file for isolated tests. Profile edits update remembered copies. Files are replaced atomically, and a failed write is reported to the phone.
+Local hosts save selected profiles, including avatar data and colors, in `players.json`. New Windows installations use `%LOCALAPPDATA%\Splitscreen Club` and existing installations keep `%LOCALAPPDATA%\GameNight`. Other hosts use `gamenight` under `XDG_DATA_HOME` or `~/.local/share`. `GAMENIGHT_PLAYER_MEMORY` overrides that file for isolated tests. Profile edits update remembered copies. Files are replaced atomically, and a failed write is reported to the phone.
 
 The same file contains an installation secret used for cloud registration. Cloud rooms keep opt-ins in SQLite, keyed by the hash of that secret and the account ID. The host never receives an account login token. Restoring a cloud pickup reads the current account profile. Deleting the account also deletes its remembered-device entries.
 

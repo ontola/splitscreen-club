@@ -21,8 +21,14 @@ pub fn user_dir() -> io::Result<PathBuf> {
         std::env::var_os("HOME")
             .map(|home| PathBuf::from(home).join(".local/share").into_os_string())
     });
-    base.map(|base| PathBuf::from(base).join("GameNight"))
-        .ok_or_else(|| io::Error::other("Cannot locate the user data directory"))
+    let base = base
+        .map(PathBuf::from)
+        .ok_or_else(|| io::Error::other("Cannot locate the user data directory"))?;
+    #[cfg(windows)]
+    let directory = gamenight_protocol::host_paths::windows_dir(&base);
+    #[cfg(not(windows))]
+    let directory = base.join("GameNight");
+    Ok(directory)
 }
 
 /// User-owned registrations survive regeneration of the launcher's shelf.

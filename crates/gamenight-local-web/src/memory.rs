@@ -91,13 +91,7 @@ pub fn path() -> PathBuf {
     if let Some(path) = std::env::var_os("GAMENIGHT_PLAYER_MEMORY") {
         return path.into();
     }
-    let root = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
-        });
-    root.join("gamenight/players.json")
+    gamenight_protocol::host_paths::host_dir().join("players.json")
 }
 
 #[cfg(test)]

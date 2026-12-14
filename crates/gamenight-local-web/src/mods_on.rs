@@ -2,7 +2,7 @@
 //!
 //! The cloud says which mods are on (`mods` in the lobby poll reply: a
 //! revision and, per mod, its game and a files link). This host keeps them
-//! in `<data>/gamenight/mods-on/<game>/<mod-id>/`, and the daemon starts
+//! in `<host data>/mods-on/<game>/<mod-id>/`, and the daemon starts
 //! every game with `WARP_MODS` pointing at that game's folder, so a Warp
 //! game loads a mod that appears and drops one that goes, while it runs.
 //!
@@ -20,13 +20,7 @@ pub fn root() -> PathBuf {
     if let Some(dir) = std::env::var_os("GAMENIGHT_MODS_ON") {
         return dir.into();
     }
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
-        })
-        .join("gamenight/mods-on")
+    gamenight_protocol::host_paths::host_dir().join("mods-on")
 }
 
 /// The folder a game gets as `WARP_MODS`. Made if missing.

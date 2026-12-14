@@ -307,6 +307,54 @@ async fn paid_game_downloads_only_with_a_grant_which_never_leaks() {
 }
 
 #[tokio::test]
+async fn desktop_exit_prunes_only_unchanged_superseded_previews() {
+    let data = std::env::temp_dir().join(format!("club-exit-{}", uuid::Uuid::new_v4()));
+    let root = data.join("games/.playtests");
+    let runtime = archive("runtime/engine.exe", b"interpreter");
+    let mut builds = Vec::new();
+    for version in 1..=3u8 {
+        let game = archive("game/main.lua", &[version]);
+        let server = Server::new(game.clone(), runtime.clone());
+        let entry = entry(&server, &game, &runtime);
+        let build = ensure_playtest_installed(&entry, &root, "test", None)
+            .await
+            .unwrap();
+        let marker: Marker = serde_json::from_slice(
+            &std::fs::read(build.dir.join(".gamenight-install.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            marker.preview_inventory,
+            playtests::inventory(&build.dir, None)
+        );
+        let time = std::time::UNIX_EPOCH
+            + std::time::Duration::from_secs(1_700_000_000 + u64::from(version) * 5);
+        std::fs::File::options()
+            .write(true)
+            .open(build.dir.join(".gamenight-entry.json"))
+            .unwrap()
+            .set_modified(time)
+            .unwrap();
+        builds.push(build);
+    }
+    // Keep an extra file even if a copy tool preserved an old timestamp.
+    let extra = builds[0].dir.join("saved-world.dat");
+    let file = std::fs::File::create(&extra).unwrap();
+    file.set_modified(std::time::UNIX_EPOCH).unwrap();
+    drop(file);
+    let engine = &builds[2].runtime.as_ref().unwrap().0;
+    let parked = engine.with_extension("tmp");
+    std::fs::rename(engine, &parked).unwrap();
+    assert_eq!(playtests::prune(&data).unwrap(), 0);
+    std::fs::rename(&parked, engine).unwrap();
+    assert_eq!(playtests::prune(&data).unwrap(), 1);
+    assert!(extra.exists() && !builds[1].dir.exists());
+    assert!(builds[2].executable.exists() && builds[2].runtime.as_ref().unwrap().0.exists());
+    assert_eq!(playtests::prune(&data).unwrap(), 0);
+    tokio::fs::remove_dir_all(data).await.unwrap();
+}
+
+#[tokio::test]
 async fn a_playtest_sends_its_grant_even_for_a_free_game() {
     let game = archive("game/main.lua", b"preview");
     let server = Server::new(game.clone(), Vec::new());

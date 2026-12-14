@@ -4,8 +4,9 @@ The host keeps players' own settings and progress in an embedded
 [Atomic Data](https://docs.atomicdata.dev) store (the `atomic_lib` crate,
 redb on disk), in `crates/gamenight-store`.
 
-- Location: `gamenight/store` in the user data directory (`%LOCALAPPDATA%` on
-  Windows, `$XDG_DATA_HOME` or `~/.local/share` elsewhere). Override with
+- Windows stores player data in `%LOCALAPPDATA%\Splitscreen Club\store`.
+  Existing installations keep `%LOCALAPPDATA%\GameNight\store`.
+  Other hosts use `gamenight/store` under `$XDG_DATA_HOME` or `~/.local/share`. Override with
   `GAMENIGHT_STORE`. Test daemons keep everything in memory.
 - Each host has its own Atomic agent, a key pair in `agent.secret` next to the
   database, and a private drive. Keep that file private: it signs every change.

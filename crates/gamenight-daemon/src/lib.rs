@@ -2384,6 +2384,8 @@ fn start_playtest(
                 }
                 let fx = s.night.add_to_library(meta);
                 s.apply_effects(fx, None);
+                drop(s);
+                gamenight_installer::playtests::selected(&installed.dir).await;
             }
             Err(error) => {
                 warn!(%game, %error, "playtest install failed");
@@ -2665,8 +2667,8 @@ impl KnownSettings {
     }
 }
 
-/// Open the host's Atomic store (`GAMENIGHT_STORE`, else `gamenight/store`
-/// in the user data directory), bring in settings from the JSON file older
+/// Open the host's Atomic store (`GAMENIGHT_STORE`, else `store` in the
+/// host data directory), bring in settings from the JSON file older
 /// hosts kept, and read everything saved. Without a store the night still
 /// runs, keeping settings and progress in memory.
 async fn open_store() -> Option<(
@@ -2683,7 +2685,7 @@ async fn open_store() -> Option<(
             return None;
         }
     };
-    let old = gamenight_store::data_root().join("gamenight/player-settings.json");
+    let old = gamenight_protocol::host_paths::host_dir().join("player-settings.json");
     if let Err(error) = gamenight_store::migrate_settings_file(&mut store, &old).await {
         warn!(%error, path = %old.display(), "could not move old player settings into the store");
     }
@@ -2807,8 +2809,8 @@ fn warp_templates(warp: &str) -> std::collections::BTreeMap<String, std::path::P
         built.hash(&mut h);
         format!("{:016x}", h.finish())
     };
-    let root = gamenight_store::data_root()
-        .join("gamenight/warp-templates")
+    let root = gamenight_protocol::host_paths::host_dir()
+        .join("warp-templates")
         .join(stamp);
     let made = write_warp_templates(warp, &root);
     if made.is_empty() {
@@ -3020,8 +3022,9 @@ async fn run_inner(
     info!(%addr, "gamenight daemon listening");
     let shared = Arc::new(Mutex::new(Shared::new(library, addr.to_string(), prewarm)));
     if music {
-        let known =
-            KnownSettings::open(gamenight_store::data_root().join("gamenight/game-settings.json"));
+        let known = KnownSettings::open(
+            gamenight_protocol::host_paths::host_dir().join("game-settings.json"),
+        );
         let mut s = shared.lock().await;
         s.night
             .load_known_settings(known.games.clone().into_iter().collect());
@@ -3034,8 +3037,8 @@ async fn run_inner(
             s.night.load_player_settings(saved.settings);
             s.night.load_player_data(saved.data);
             let projects = store.follow_projects(
-                gamenight_store::data_root().join("gamenight/projects.json"),
-                gamenight_store::data_root().join("gamenight/project-cache"),
+                gamenight_protocol::host_paths::host_dir().join("projects.json"),
+                gamenight_protocol::host_paths::host_dir().join("project-cache"),
             );
             spawn_project_shelf(shared.clone(), projects);
             s.store = Some(store);

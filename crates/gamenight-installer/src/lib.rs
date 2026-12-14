@@ -19,6 +19,7 @@
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 pub mod catalog_refresh;
+pub mod playtests;
 use std::path::{Path, PathBuf};
 
 use futures_util::StreamExt;
@@ -84,6 +85,8 @@ pub enum InstallError {
 struct Marker {
     sha256: String,
     url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    preview_inventory: Option<String>,
 }
 
 /// A verified, extracted install: where it lives, and what to run.
@@ -157,29 +160,41 @@ pub struct PrewarmResult {
     pub outcome: Result<InstalledGame, InstallError>,
 }
 
-/// Root data directory for installed games: `<OS data dir>/gamenight/games`.
+/// Root directory for installed games. The desktop launcher supplies it.
 /// Hand-rolled rather than pulling in a directories crate for three `cfg`
 /// branches.
 ///
 /// - Linux: `$XDG_DATA_HOME` or `~/.local/share`
 /// - macOS: `~/Library/Application Support`
-/// - Windows: `%APPDATA%`
+/// - Windows: the launcher's local data directory, retaining existing
+///   standalone installs in `%APPDATA%/gamenight/games`.
 pub fn install_dir() -> PathBuf {
     if let Some(root) = std::env::var_os("GAMENIGHT_INSTALL_DIR") {
         return PathBuf::from(root);
     }
-    let base = if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(PathBuf::from)
-    } else if cfg!(target_os = "macos") {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
-    } else {
-        std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-    };
-    base.unwrap_or_else(|| PathBuf::from("."))
-        .join("gamenight")
-        .join("games")
+    #[cfg(windows)]
+    {
+        if let Some(legacy) = std::env::var_os("APPDATA")
+            .map(|p| PathBuf::from(p).join("gamenight/games"))
+            .filter(|p| p.is_dir())
+        {
+            return legacy;
+        }
+        gamenight_protocol::host_paths::host_dir().join("games")
+    }
+    #[cfg(not(windows))]
+    {
+        let base = if cfg!(target_os = "macos") {
+            std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
+        } else {
+            std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        };
+        base.unwrap_or_else(|| PathBuf::from("."))
+            .join("gamenight")
+            .join("games")
+    }
 }
 
 /// The path an [`InstalledGame`] resolves to: the declared `entrypoint` for
@@ -372,6 +387,7 @@ async fn install_inner(
             &runtime_dir(root, runtime),
             None,
             progress,
+            false,
         )
         .await?;
         Some((executable, runtime.argument))
@@ -379,7 +395,7 @@ async fn install_inner(
         None
     };
     let game_dir = root.join(&entry.id).join(dl.sha256.to_ascii_lowercase());
-    let executable = ensure_artifact(dl, &game_dir, grant, progress).await?;
+    let executable = ensure_artifact(dl, &game_dir, grant, progress, private).await?;
     remember_entry(entry, &game_dir).await;
     Ok(InstalledGame {
         dir: game_dir,
@@ -425,6 +441,7 @@ async fn ensure_artifact(
     destination: &Path,
     grant: Option<&str>,
     progress: &Progress<'_>,
+    preview: bool,
 ) -> Result<PathBuf, InstallError> {
     // Two passes can want the same version at once (startup prewarm and a
     // catalogue refresh, or two LÖVE games sharing a runtime). The second
@@ -445,9 +462,15 @@ async fn ensure_artifact(
         progress.report(InstallState::Extracting, None, None);
         tokio::fs::create_dir_all(&staging).await?;
         let (spec, source, target) = (dl.clone(), download.clone(), staging.clone());
-        tokio::task::spawn_blocking(move || extract(&spec, &source, &target))
-            .await
-            .map_err(|e| InstallError::Extract(e.to_string()))??;
+        let preview_inventory = tokio::task::spawn_blocking(move || {
+            extract(&spec, &source, &target)?;
+            // An unsupported tree can still be played. It cannot be pruned.
+            Ok::<_, InstallError>(
+                preview.then(|| playtests::inventory(&target, None).unwrap_or_default()),
+            )
+        })
+        .await
+        .map_err(|e| InstallError::Extract(e.to_string()))??;
         if !resolve_executable(dl, &staging).is_file() {
             return Err(InstallError::Extract(
                 "Declared entrypoint is missing".into(),
@@ -456,6 +479,7 @@ async fn ensure_artifact(
         let marker = serde_json::to_vec(&Marker {
             sha256: dl.sha256.clone(),
             url: dl.url.clone(),
+            preview_inventory,
         })
         .expect("serializable marker");
         tokio::fs::write(staging.join(".gamenight-install.json"), marker).await?;

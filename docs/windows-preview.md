@@ -30,8 +30,11 @@ closed. Slow, offline or failed downloads do not hold up startup or shutdown.
 Preview builds stay on the preview channel; stable builds stay on stable.
 Portable builds are updated by downloading a new ZIP.
 
-Logs and versioned game content live under `%LOCALAPPDATA%\GameNight`, outside
-the replaceable application directory. Game saves remain in the game's own user
+Logs and versioned game content live under `%LOCALAPPDATA%\Splitscreen Club`
+on new installations. Existing installations keep `%LOCALAPPDATA%\GameNight`.
+The launcher cleans up superseded private previews on a successful exit
+as described in [Windows distribution](windows-distribution.md#starter-downloads).
+Game saves remain in the game's own user
 save directory. `shelf.json` in this folder is generated, not a settings file.
 `GAMENIGHT_DATA_DIR` can override the Splitscreen Club data directory with an absolute
 path for testing. It does not relocate a game's own saves. Uninstalling Splitscreen Club
