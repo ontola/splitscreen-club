@@ -1,14 +1,13 @@
 //! Optional cloud discovery adapter. The local daemon remains the authority for
 //! availability, installation and process control; cloud requests contain IDs only.
 use super::Seat;
-use crate::{daemon, SharedState};
-use futures_util::{SinkExt, StreamExt};
+use crate::{daemon, playlist, SharedState};
 use gamenight_protocol::{
-    ClientMessage, GameId, InstallState, PartySnapshot, Role, ServerMessage, SessionPhase,
+    ClientMessage, GameId, GameMeta, InstallState, InstallStatus, PartySnapshot, SessionPhase,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tokio_tungstenite::tungstenite::Message;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Deserialize)]
 pub(crate) struct Selection {
@@ -29,20 +28,63 @@ pub(crate) struct Selection {
 }
 
 pub(crate) fn snapshot(party: &PartySnapshot, acknowledged: &Option<String>) -> Value {
-    let mut games = Vec::new();
+    let mut snapshot = json!({
+        "controls": super::settings::controls(party),
+        "commands": super::settings::commands(party),
+        "session": party.active_session,
+        "playlist": party.playlist,
+        "current": party.active_session.as_ref().or(party.warm_session.as_ref()).map(|s| &s.game),
+        "next": party.warming.as_ref().map(|s| &s.game).or_else(|| party.warm_session.as_ref().map(|s| &s.game)),
+        "acknowledged": acknowledged
+    });
+    snapshot["games"] = games(party, GameView::Cloud);
+    snapshot
+}
+
+/// The cloud resolves titles from its catalog. LAN phones need the local
+/// title, but never receive launch instructions, host paths or raw errors.
+#[derive(Clone, Copy)]
+pub(crate) enum GameView {
+    Cloud,
+    Phone,
+}
+
+/// One pick needs only its own library and install records, even in a room
+/// with a large catalog or many declared settings.
+pub(crate) fn is_selectable(party: &PartySnapshot, id: &str) -> bool {
+    let install = party
+        .installs
+        .iter()
+        .find(|i| i.game.0 == id)
+        .filter(|i| !not_on_this_host(i));
+    match party.library.iter().find(|game| game.id.0 == id) {
+        Some(game) => can_play(party, game, install),
+        None => install.is_some(),
+    }
+}
+
+fn can_play(party: &PartySnapshot, game: &GameMeta, install: Option<&InstallStatus>) -> bool {
+    game.fits_party(&party.seats, &party.phones)
+        && (game.launch.is_some() || party.connected_games.contains(&game.id) || install.is_some())
+}
+
+/// Keep library order, followed by downloads that have no library entry yet.
+/// The first install record wins, just as in an individual lookup.
+pub(crate) fn games(party: &PartySnapshot, view: GameView) -> Value {
+    let mut installs = HashMap::new();
+    for install in &party.installs {
+        installs.entry(&install.game).or_insert(install);
+    }
+    let mut games = Vec::with_capacity(party.library.len());
+    let mut listed = HashSet::new();
     for game in &party.library {
-        let install = party
-            .installs
-            .iter()
-            .find(|i| i.game == game.id)
+        listed.insert(&game.id);
+        let install = installs
+            .get(&game.id)
+            .copied()
             .filter(|i| !not_on_this_host(i));
-        // Mirror the daemon's human range, counted by what each player holds
-        // (controller or phone); a minimum does not imply AI support.
-        // Keep every title in discovery, but don't offer an unsupported selection.
-        let selectable = game.fits_party(&party.seats, &party.phones)
-            && (game.launch.is_some()
-                || party.connected_games.contains(&game.id)
-                || install.is_some());
+        let selectable = can_play(party, game, install);
+        let issue = party.game_issues.iter().find(|issue| issue.game == game.id);
         let mut state = if selectable {
             "available"
         } else {
@@ -51,27 +93,20 @@ pub(crate) fn snapshot(party: &PartySnapshot, acknowledged: &Option<String>) -> 
         let mut percent = None;
         if game.launch.is_none() && !party.connected_games.contains(&game.id) {
             if let Some(install) = install {
-                state = match install.state {
-                    InstallState::Queued => "queued",
-                    InstallState::Downloading => "downloading",
-                    InstallState::Verifying => "verifying",
-                    InstallState::Extracting => "extracting",
-                    InstallState::Installed => "installed",
-                    InstallState::Failed => "failed",
-                };
+                state = install_state(install.state);
                 percent = install.percent;
             }
         }
         if party.warming.as_ref().is_some_and(|s| s.game == game.id) && install.is_none() {
             state = "loading";
         }
-        if let Some(s) = party.warm_session.as_ref().filter(|s| s.game == game.id) {
-            state = if s.phase == SessionPhase::Ready {
+        if let Some(session) = party.warm_session.as_ref().filter(|s| s.game == game.id) {
+            state = if session.phase == SessionPhase::Ready {
                 "ready"
             } else {
                 "loading"
             };
-            percent = s.progress;
+            percent = session.progress;
         }
         if party
             .active_session
@@ -80,29 +115,53 @@ pub(crate) fn snapshot(party: &PartySnapshot, acknowledged: &Option<String>) -> 
         {
             state = "playing";
         }
-        let issue = party.game_issues.iter().find(|issue| issue.game == game.id);
         if issue.is_some() {
             state = "stopped";
             percent = None;
         }
-        games.push(json!({"id":game.id,"selectable":selectable,"state":state,"percent":percent,"issue":issue,"failure":install.filter(|i|i.state==InstallState::Failed).map(|i|failure_hint(i.label.as_deref()))}));
+        let failure = install.and_then(install_failure);
+        games.push(match view {
+            GameView::Cloud => json!({"id":game.id, "selectable":selectable, "state":state, "percent":percent, "issue":issue, "failure":failure}),
+            GameView::Phone => json!({"id":game.id, "title":game.title, "selectable":selectable, "state":state, "failure":failure}),
+        });
     }
     for install in &party.installs {
-        if games.iter().any(|g| g["id"] == install.game.0) {
+        if !listed.insert(&install.game) {
             continue;
         }
-        if not_on_this_host(install) {
-            games.push(json!({"id":install.game,"selectable":false,"state":"unavailable","percent":null,"failure":failure_hint(install.label.as_deref())}));
-            continue;
-        }
-        games.push(json!({"id":install.game,"selectable":true,"state":install.state,"percent":install.percent,"failure":(install.state==InstallState::Failed).then(||failure_hint(install.label.as_deref()))}));
+        let selectable = !not_on_this_host(install);
+        let (state, percent) = if selectable {
+            (install_state(install.state), install.percent)
+        } else {
+            ("unavailable", None)
+        };
+        let failure = install_failure(install);
+        games.push(match view {
+            GameView::Cloud => json!({"id":install.game, "selectable":selectable, "state":state, "percent":percent, "failure":failure}),
+            GameView::Phone => json!({"id":install.game, "title":install.title, "selectable":selectable, "state":state, "failure":failure}),
+        });
     }
-    json!({"controls":super::settings::controls(party),"commands":super::settings::commands(party),"session":party.active_session,"playlist":party.playlist,"games":games,"current":party.active_session.as_ref().or(party.warm_session.as_ref()).map(|s| &s.game),"next":party.warming.as_ref().map(|s| &s.game).or_else(|| party.warm_session.as_ref().map(|s| &s.game)),"acknowledged":acknowledged})
+    Value::Array(games)
+}
+
+fn install_state(state: InstallState) -> &'static str {
+    match state {
+        InstallState::Queued => "queued",
+        InstallState::Downloading => "downloading",
+        InstallState::Verifying => "verifying",
+        InstallState::Extracting => "extracting",
+        InstallState::Installed => "installed",
+        InstallState::Failed => "failed",
+    }
+}
+
+fn install_failure(install: &InstallStatus) -> Option<&'static str> {
+    (install.state == InstallState::Failed).then(|| failure_hint(install.label.as_deref()))
 }
 
 /// A paid game nobody seated owns (no download grant): not this host's to
 /// install, which is neither a failure to retry nor a network problem.
-fn not_on_this_host(install: &gamenight_protocol::InstallStatus) -> bool {
+fn not_on_this_host(install: &InstallStatus) -> bool {
     install.state == InstallState::Failed
         && install
             .label
@@ -130,146 +189,183 @@ fn failure_hint(label: Option<&str>) -> &'static str {
     }
 }
 
+impl Selection {
+    pub(super) fn remaining_seconds(&self) -> Result<u64, &'static str> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        if self.expires <= now {
+            return Err("Request expired");
+        }
+        Ok(self.expires - now)
+    }
+}
+
 pub(crate) async fn apply(state: &SharedState, selection: &Selection) -> bool {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-    if selection.expires <= now {
+    if selection.remaining_seconds().is_err() {
         return false;
     }
-    let addr = {
-        let local = state.lock().unwrap();
-        let Ok(id) = uuid::Uuid::parse_str(&selection.seat.player) else {
-            return false;
-        };
-        if *local
-            .link_revisions
-            .get(&gamenight_protocol::PlayerId(id))
-            .unwrap_or(&0)
-            != selection.seat.revision
-        {
-            return false;
-        }
-        local.daemon_addr.clone()
-    };
     tokio::time::timeout(daemon::REPLY_TIMEOUT * 3, async {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .ok()?;
-        ws.send(Message::Text(
-            ClientMessage::Hello {
-                role: Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .ok()?;
-        let party = daemon::read_welcome(&mut ws).await.ok()?;
-        if !party.seats.iter().any(|s| {
-            s.index == selection.seat.index
-                && s.occupant
-                    .player_id()
-                    .is_some_and(|p| p.0.to_string() == selection.seat.player)
-        }) {
-            return None;
-        }
+        let Ok((mut ws, party, _)) = selection.seat.connect(state).await else {
+            return false;
+        };
         if let Some(edit) = &selection.edit {
-            let request =
-                serde_json::from_value::<crate::playlist::MoveRequest>(edit.clone()).ok()?;
-            let _ = ws.close(None).await;
-            return crate::playlist::move_entry(
-                axum::extract::State(state.clone()),
-                axum::Json(request),
-            )
-            .await
-            .ok()
-            .map(|_| ());
-        }
-        if !snapshot(&party, &None)["games"]
-            .as_array()?
-            .iter()
-            .any(|g| g["id"] == selection.game && g["selectable"] == true)
-        {
-            return None;
-        }
-        let playing = |party: &PartySnapshot| {
-            party
-                .active_session
-                .as_ref()
-                .is_some_and(|s| s.game.0 == selection.game)
-        };
-        let up_next = |party: &PartySnapshot| {
-            party
-                .warming
-                .as_ref()
-                .is_some_and(|s| s.game.0 == selection.game)
-                || party
-                    .warm_session
-                    .as_ref()
-                    .is_some_and(|s| s.game.0 == selection.game)
-        };
-        // Starting the game that is already on screen changes nothing.
-        if selection.start && playing(&party) {
-            return Some(());
-        }
-        // Retried deliveries after a lost HTTP response do not reorder the queue.
-        let failed = party
-            .installs
-            .iter()
-            .any(|i| i.game.0 == selection.game && i.state == InstallState::Failed);
-        if failed || !up_next(&party) {
-            ws.send(Message::Text(
-                ClientMessage::QueueNext {
-                    game: GameId(selection.game.clone()),
-                }
-                .to_json(),
-            ))
-            .await
-            .ok()?;
-            loop {
-                let Message::Text(text) = ws.next().await?.ok()? else {
-                    continue;
-                };
-                match serde_json::from_str(&text) {
-                    Ok(ServerMessage::PartyState { party }) if up_next(&party) => break,
-                    // The roster can change after the snapshot was checked.
-                    Ok(ServerMessage::Error { .. }) => return None,
-                    _ => {}
-                }
-            }
-        }
-        if selection.start {
-            // Like the party pressing Next: the current game ends as soon as
-            // this one has loaded.
-            ws.send(Message::Text(ClientMessage::Next.to_json()))
+            let Ok(request) = serde_json::from_value(edit.clone()) else {
+                return false;
+            };
+            return playlist::edit(&mut ws, party.playlist, request)
                 .await
-                .ok()?;
-            loop {
-                let Message::Text(text) = ws.next().await?.ok()? else {
-                    continue;
-                };
-                match serde_json::from_str(&text) {
-                    Ok(ServerMessage::PartyState { .. }) => break,
-                    Ok(ServerMessage::Error { .. }) => return None,
-                    _ => {}
-                }
-            }
+                .is_ok();
         }
-        let _ = ws.close(None).await;
-        Some(())
+        select_next(ws, party, &selection.game, selection.start)
+            .await
+            .is_ok()
     })
     .await
-    .ok()
-    .flatten()
-    .is_some()
+    .unwrap_or(false)
+}
+
+/// The caller has verified the player on this connection and bounds the
+/// exchange. Return the confirmed party so the phone can show the new queue.
+pub(crate) async fn select_next(
+    mut ws: daemon::DaemonWs,
+    mut party: PartySnapshot,
+    game: &str,
+    start: bool,
+) -> Result<PartySnapshot, axum::http::StatusCode> {
+    if !is_selectable(&party, game) {
+        return Err(axum::http::StatusCode::CONFLICT);
+    }
+    let id = GameId::new(game);
+    let playing =
+        |party: &PartySnapshot| party.active_session.as_ref().is_some_and(|s| s.game == id);
+    if start && playing(&party) {
+        return Ok(party);
+    }
+    // Retried deliveries after a lost response must not reorder the queue.
+    let failed = party
+        .installs
+        .iter()
+        .any(|i| i.game == id && i.state == InstallState::Failed);
+    if failed || !playlist::is_up_next(&party, &id) {
+        party = playlist::queue_next(&mut ws, &id).await?;
+    }
+    if start {
+        // A progress broadcast buffered before Next is not a start receipt.
+        party = daemon::update_playlist(&mut ws, ClientMessage::Next, |updated| {
+            playing(updated) || (updated.start_pending && playlist::is_up_next(updated, &id))
+        })
+        .await?;
+    }
+    let _ = ws.close(None).await;
+    Ok(party)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use futures_util::{SinkExt, StreamExt};
+    use gamenight_protocol::{PlaylistEntry, Role, ServerMessage};
+    use tokio_tungstenite::tungstenite::Message;
+
+    #[test]
+    fn phone_and_cloud_agree_with_selection_and_list_each_download_once() {
+        let mut party = gamenight_core::GameNight::default().snapshot();
+        party
+            .library
+            .push(serde_json::from_value(json!({"id":"local","title":"Local"})).unwrap());
+        for (id, title) in [
+            ("incoming", "First"),
+            ("local", "Other title"),
+            ("incoming", "Duplicate"),
+        ] {
+            party.installs.push(
+                serde_json::from_value(json!({
+                    "game":id, "title":title, "state":"downloading", "percent":37
+                }))
+                .unwrap(),
+            );
+        }
+        let phone = games(&party, GameView::Phone);
+        let cloud = games(&party, GameView::Cloud);
+        assert_eq!(
+            phone,
+            json!([
+                {"id":"local","title":"Local","state":"downloading","failure":null,"selectable":true},
+                {"id":"incoming","title":"First","state":"downloading","failure":null,"selectable":true}
+            ])
+        );
+        assert_eq!(
+            cloud,
+            json!([
+                {"id":"local","state":"downloading","failure":null,"selectable":true,"percent":37,"issue":null},
+                {"id":"incoming","state":"downloading","failure":null,"selectable":true,"percent":37}
+            ])
+        );
+        for entry in phone.as_array().unwrap() {
+            assert_eq!(
+                entry["selectable"],
+                is_selectable(&party, entry["id"].as_str().unwrap())
+            );
+        }
+        assert!(!is_selectable(&party, "unknown"));
+    }
+
+    #[tokio::test]
+    async fn starting_waits_for_confirmation_on_the_selection_connection() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            let mut party = gamenight_core::GameNight::default().snapshot();
+            let game = GameId::new("local");
+            party
+                .library
+                .push(serde_json::from_value(json!({"id":game, "title":"Local"})).unwrap());
+            party.connected_games.push(game.clone());
+            let hello = ws.next().await.unwrap().unwrap().into_text().unwrap();
+            assert!(matches!(
+                serde_json::from_str::<ClientMessage>(&hello).unwrap(),
+                ClientMessage::Hello {
+                    role: Role::Overlay,
+                    ..
+                }
+            ));
+            ws.send(Message::Text(json!({"type":"welcome","protocol_version":gamenight_protocol::PROTOCOL_VERSION,"party":party}).to_string())).await.unwrap();
+            let queue = ws.next().await.unwrap().unwrap().into_text().unwrap();
+            assert_eq!(
+                queue,
+                ClientMessage::QueueNext { game: game.clone() }.to_json()
+            );
+            party.warming = Some(PlaylistEntry {
+                game,
+                title: "Local".into(),
+            });
+            let update = ServerMessage::PartyState {
+                party: party.clone(),
+            }
+            .to_json();
+            ws.send(Message::Text(update.clone())).await.unwrap();
+            let next = ws.next().await.unwrap().unwrap().into_text().unwrap();
+            assert_eq!(next, ClientMessage::Next.to_json());
+            ws.send(Message::Text(update)).await.unwrap();
+            party.start_pending = true;
+            ws.send(Message::Text(ServerMessage::PartyState { party }.to_json()))
+                .await
+                .unwrap();
+        });
+        tokio::time::timeout(daemon::REPLY_TIMEOUT * 2, async {
+            let (ws, party) = daemon::connect_at(&addr).await.unwrap();
+            let updated = select_next(ws, party, "local", true).await.unwrap();
+            assert!(updated.start_pending);
+            server.await.unwrap();
+        })
+        .await
+        .unwrap();
+    }
+
     #[test]
     fn discovery_keeps_catalog_visible_but_requires_the_current_human_range() {
         let mut night = gamenight_core::GameNight::default();
@@ -292,6 +388,7 @@ mod tests {
                 "browsing never hides titles"
             );
             assert_eq!(view["games"][0]["selectable"], count == 2);
+            assert_eq!(is_selectable(&night.snapshot(), "duo"), count == 2);
             assert_eq!(view["games"][1]["selectable"], true);
         }
         for player in night.snapshot().players.iter().skip(1) {
@@ -330,6 +427,8 @@ mod tests {
         party.installs.push(serde_json::from_value(json!({"game":"refused","title":"Refused","state":"failed","label":"download failed: HTTP 402 Payment Required fetching https://cdn.example/refused.zip"})).unwrap());
         let view = snapshot(&party, &None);
         assert_eq!(view["games"][0]["state"], "unavailable");
+        assert!(!is_selectable(&party, "paid"));
+        assert!(is_selectable(&party, "refused"));
         assert_eq!(view["games"][0]["selectable"], false);
         assert!(!view["games"][0]["failure"]
             .as_str()
@@ -394,21 +493,7 @@ mod tests {
         .await
         .unwrap();
         daemon::read_welcome(&mut game).await.unwrap();
-        let (mut overlay, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .unwrap();
-        overlay
-            .send(Message::Text(
-                ClientMessage::Hello {
-                    role: Role::Overlay,
-                    game: None,
-                    token: None,
-                }
-                .to_json(),
-            ))
-            .await
-            .unwrap();
-        daemon::read_welcome(&mut overlay).await.unwrap();
+        let (mut overlay, _) = daemon::connect(&state).await.unwrap();
         overlay
             .send(Message::Text(
                 ClientMessage::JoinParty {

@@ -6,8 +6,8 @@ use axum::{
     response::Html,
     Json,
 };
-use futures_util::{SinkExt, StreamExt};
-use gamenight_protocol::{ClientMessage, GameMeta, LobbyChoice, Role, ServerMessage};
+use futures_util::StreamExt;
+use gamenight_protocol::{ClientMessage, GameMeta, LobbyChoice, ServerMessage};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{net::SocketAddr, path::Path};
@@ -234,25 +234,8 @@ pub async fn recover(
     };
     let addr = state.lock().unwrap().daemon_addr.clone();
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        ws.send(Message::Text(
-            ClientMessage::Hello {
-                role: Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        daemon::read_welcome(&mut ws)
-            .await
-            .map_err(StatusCode::from)?;
-        ws.send(Message::Text(command.to_json()))
-            .await
-            .map_err(|_| StatusCode::BAD_GATEWAY)?;
+        let (mut ws, _) = daemon::connect_at(&addr).await?;
+        daemon::send(&mut ws, command).await?;
         while let Some(message) = ws.next().await {
             let message = message.map_err(|_| StatusCode::BAD_GATEWAY)?;
             if let Message::Text(text) = message {

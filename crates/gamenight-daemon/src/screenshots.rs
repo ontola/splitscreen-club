@@ -262,7 +262,7 @@ pub(crate) fn art_data_uri(bytes: &[u8]) -> Option<String> {
 
 /// The window in front, as the screen shows it now (Windows): the game's
 /// last frame before the lobby comes up.
-#[cfg(windows)]
+#[cfg(all(windows, not(test)))]
 pub(crate) fn capture_foreground() -> Option<image::RgbaImage> {
     use windows_sys::Win32::{
         Foundation::RECT,
@@ -362,7 +362,9 @@ pub(crate) fn capture_foreground() -> Option<image::RgbaImage> {
     }
 }
 
-#[cfg(not(windows))]
+// Unit tests must not capture the developer's desktop or spend the report
+// cooldown encoding it. The image tests below use synthetic frames.
+#[cfg(any(not(windows), test))]
 pub(crate) fn capture_foreground() -> Option<image::RgbaImage> {
     None
 }

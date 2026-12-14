@@ -134,6 +134,19 @@ fn profile_json(id: &str, username: &str, color: &str, avatar: &str) -> String {
     .unwrap()
 }
 
+fn assert_claimed(body: &str, player: &str, target: PlayerId, seat: Option<u8>) {
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(body).unwrap(),
+        serde_json::json!({
+            "status": "claimed",
+            "player": player,
+            "player_id": target,
+            "claimed": target,
+            "seat": seat,
+        })
+    );
+}
+
 /// The plain path: no `claim`, so a new party member appears.
 #[tokio::test]
 async fn join_without_claim_adds_a_player() {
@@ -157,12 +170,17 @@ async fn join_without_claim_adds_a_player() {
     )
     .await;
     assert_eq!(status, 200, "join failed: {body}");
-    assert!(body.contains("\"joined\""), "expected joined, got {body}");
+    let joined: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(joined["status"], "joined");
 
     let party = watcher
         .wait_for(|p| p.players.iter().any(|p| p.skin_color.is_some()))
         .await;
     assert_eq!(party.players.len(), 1);
+    assert_eq!(joined["player"], "Ada");
+    assert_eq!(joined["player_id"], serde_json::json!(party.players[0].id));
+    assert_eq!(joined.get("claimed"), Some(&serde_json::Value::Null));
+    assert_eq!(joined.get("seat"), Some(&serde_json::Value::Null));
     assert_eq!(party.players[0].name, "Ada");
     assert_eq!(party.players[0].skin_color.as_deref(), Some("#ff0000"));
     assert_eq!(party.players[0].avatar.as_deref(), Some("avatar-a"));
@@ -220,7 +238,7 @@ async fn claim_rewrites_the_existing_player_instead_of_adding_one() {
     )
     .await;
     assert_eq!(status, 200, "claim failed: {body}");
-    assert!(body.contains("\"claimed\""), "expected claimed, got {body}");
+    assert_claimed(&body, "Grace", target, None);
 
     // Rename/color/avatar are three separate messages, so the daemon
     // broadcasts three times. Wait for the last of them to land, not the
@@ -545,11 +563,12 @@ async fn claiming_by_seat_resolves_to_the_current_occupant() {
     let (status, body) = post(
         &server,
         "/api/profiles/bySeat/join",
-        &format!(r#"{{"daemon_addr":"{daemon}","seat":{seat}}}"#),
+        // The current seat occupant takes precedence over a stale player id.
+        &serde_json::json!({"seat": seat, "claim": PlayerId::new()}).to_string(),
     )
     .await;
     assert_eq!(status, 200, "seat claim failed: {body}");
-    assert!(body.contains("\"claimed\""), "expected claimed, got {body}");
+    assert_claimed(&body, "Grace", target, Some(seat));
 
     let party = watcher
         .wait_for(|p| {
@@ -652,10 +671,12 @@ async fn one_profile_cannot_hold_two_seats() {
     )
     .await;
     assert_eq!(status, 200);
-    assert!(
-        body.contains("\"claimed\""),
-        "first claim should work: {body}"
-    );
+    let first = party
+        .seats
+        .iter()
+        .find_map(|s| s.occupant.player_id())
+        .unwrap();
+    assert_claimed(&body, "Joep", first, Some(seats[0]));
 
     let party = watcher
         .wait_for(|p| p.players.iter().any(|pl| pl.name == "Joep"))
@@ -739,10 +760,7 @@ async fn re_claiming_your_own_seat_still_works() {
         )
         .await;
         assert_eq!(status, 200);
-        assert!(
-            body.contains("\"claimed\""),
-            "re-claiming your own seat must succeed, got {body}"
-        );
+        assert_claimed(&body, expected, party.players[0].id, Some(seat));
     }
 
     let party = watcher

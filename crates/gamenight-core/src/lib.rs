@@ -23,7 +23,8 @@ pub use vote::VoteBoard;
 mod night_tests {
     use super::*;
     use gamenight_protocol::{
-        GameId, GameMeta, PlaylistEntry, SeatOccupant, SessionId, SessionPhase, VoteOption,
+        GameId, GameMeta, PlayerId, PlaylistEntry, SeatOccupant, SessionId, SessionPhase,
+        VoteOption,
     };
 
     fn join_cmd(name: &str, seat: Option<u8>, color: Option<&str>) -> Command {
@@ -429,8 +430,10 @@ mod night_tests {
         ));
     }
 
-    /// Two players in a round of "race", opted in with `instant_join`.
-    fn two_in_a_round(instant_join: Option<bool>) -> (GameNight, SessionId, gamenight_protocol::PlayerId, gamenight_protocol::PlayerId) {
+    /// Return to the overlay during a two-player race. None skips participation.
+    fn open_overlay_during_race(
+        instant_join: Option<bool>,
+    ) -> (GameNight, SessionId, PlayerId, PlayerId) {
         let mut night = GameNight::default();
         night.handle(join_cmd("A", None, None));
         night.handle(join_cmd("B", None, None));
@@ -449,18 +452,25 @@ mod night_tests {
             });
         }
         night.handle(Command::SessionReady { session });
-        assert_eq!(night.snapshot().active_session.unwrap().id, session);
-        let players = night.snapshot().players;
+        let party = night.snapshot();
+        assert_eq!(party.active_session.unwrap().id, session);
+        let players = party.players;
+        night.handle(Command::OverlayOpened);
         (night, session, players[0].id, players[1].id)
     }
 
-    fn party_update_people(fx: &[Effect], session: SessionId) -> Option<Vec<gamenight_protocol::PlayerId>> {
-        fx.iter().rev().find_map(|e| match e {
+    fn last_roster_player_ids(effects: &[Effect], session: SessionId) -> Option<Vec<PlayerId>> {
+        effects.iter().rev().find_map(|effect| match effect {
             Effect::ToGame {
-                session: s,
+                session: updated_session,
                 command: GameCommand::PartyUpdated { seats, .. },
                 ..
-            } if *s == session => Some(seats.iter().filter_map(|s| s.occupant.player_id()).collect()),
+            } if *updated_session == session => Some(
+                seats
+                    .iter()
+                    .filter_map(|seat| seat.occupant.player_id())
+                    .collect(),
+            ),
             _ => None,
         })
     }
@@ -470,10 +480,13 @@ mod night_tests {
         // Joep, 10 December 2026: back to the lobby mid-race, kicked a
         // player, back to Space Racer: it loaded from scratch.
         for instant_join in [false, true] {
-            let (mut night, session, a, b) = two_in_a_round(Some(instant_join));
-            night.handle(Command::OverlayOpened);
+            let (mut night, session, a, b) = open_overlay_during_race(Some(instant_join));
             let fx = night.handle(Command::LeaveParty { player_id: b });
-            assert_eq!(party_update_people(&fx, session), Some(vec![a]), "the game hears who is left");
+            assert_eq!(
+                last_roster_player_ids(&fx, session),
+                Some(vec![a]),
+                "the game hears who is left"
+            );
             let fx = night.handle(Command::OverlayClosed);
             assert!(disposed_sessions(&fx).is_empty(), "no new round: {fx:?}");
             assert!(resume_effect(&fx));
@@ -483,10 +496,9 @@ mod night_tests {
 
     #[test]
     fn a_newcomer_waits_for_the_next_round_without_a_restart() {
-        let (mut night, session, a, b) = two_in_a_round(Some(false));
-        night.handle(Command::OverlayOpened);
+        let (mut night, session, a, b) = open_overlay_during_race(Some(false));
         let fx = night.handle(join_cmd("C", None, None));
-        assert_eq!(party_update_people(&fx, session), Some(vec![a, b]));
+        assert_eq!(last_roster_player_ids(&fx, session), Some(vec![a, b]));
         let fx = night.handle(Command::OverlayClosed);
         assert!(disposed_sessions(&fx).is_empty(), "{fx:?}");
         assert_eq!(night.snapshot().active_session.unwrap().id, session);
@@ -494,18 +506,16 @@ mod night_tests {
 
     #[test]
     fn traded_controllers_follow_their_people_in_a_fixed_round() {
-        let (mut night, session, a, b) = two_in_a_round(Some(false));
-        night.handle(Command::OverlayOpened);
+        let (mut night, session, a, b) = open_overlay_during_race(Some(false));
         let fx = night.handle(Command::SwapSeats { a: 0, b: 1 });
-        assert_eq!(party_update_people(&fx, session), Some(vec![b, a]));
+        assert_eq!(last_roster_player_ids(&fx, session), Some(vec![b, a]));
         let fx = night.handle(Command::OverlayClosed);
         assert!(disposed_sessions(&fx).is_empty());
     }
 
     #[test]
     fn a_round_nobody_is_left_in_ends() {
-        let (mut night, session, a, b) = two_in_a_round(Some(false));
-        night.handle(Command::OverlayOpened);
+        let (mut night, session, a, b) = open_overlay_during_race(Some(false));
         night.handle(Command::LeaveParty { player_id: a });
         night.handle(Command::LeaveParty { player_id: b });
         let fx = night.handle(Command::OverlayClosed);
@@ -514,8 +524,7 @@ mod night_tests {
 
     #[test]
     fn a_game_without_participation_still_gets_a_fresh_round() {
-        let (mut night, session, _, b) = two_in_a_round(None);
-        night.handle(Command::OverlayOpened);
+        let (mut night, session, _, b) = open_overlay_during_race(None);
         night.handle(Command::LeaveParty { player_id: b });
         let fx = night.handle(Command::OverlayClosed);
         assert_eq!(disposed_sessions(&fx), vec![session]);

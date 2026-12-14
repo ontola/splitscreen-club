@@ -2,7 +2,7 @@
 //! or account login token is exposed to game code.
 use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
-use futures_util::StreamExt;
+use futures_util::{SinkExt, StreamExt};
 use gamenight_protocol::CompanionScreen;
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, path::Path};

@@ -1,13 +1,27 @@
 //! Local party controls; only public playlist metadata crosses HTTP.
-use crate::{
-    daemon::{read_welcome, REPLY_TIMEOUT},
-    SharedState,
-};
+use crate::{daemon, SharedState};
 use axum::{extract::State, http::StatusCode, Json};
-use futures_util::{SinkExt, StreamExt};
-use gamenight_protocol::{ClientMessage, PartySnapshot, PlaylistSnapshot, Role, ServerMessage};
+use gamenight_protocol::{ClientMessage, GameId, PartySnapshot, PlaylistSnapshot};
 use serde::{Deserialize, Serialize};
-use tokio_tungstenite::tungstenite::Message;
+
+pub(crate) fn is_up_next(party: &PartySnapshot, game: &GameId) -> bool {
+    party
+        .warming
+        .as_ref()
+        .is_some_and(|entry| &entry.game == game)
+        || party
+            .warm_session
+            .as_ref()
+            .is_some_and(|session| &session.game == game)
+}
+
+pub(crate) async fn queue_next(
+    ws: &mut daemon::DaemonWs,
+    game: &GameId,
+) -> Result<PartySnapshot, StatusCode> {
+    let command = ClientMessage::QueueNext { game: game.clone() };
+    daemon::update_playlist(ws, command, |party| is_up_next(party, game)).await
+}
 
 #[derive(Deserialize)]
 pub(crate) struct MoveRequest {
@@ -21,8 +35,8 @@ pub(crate) struct MoveRequest {
 #[derive(Debug, Serialize)]
 pub(crate) struct View {
     playlist: PlaylistSnapshot,
-    playing: Option<gamenight_protocol::GameId>,
-    next: Option<gamenight_protocol::GameId>,
+    playing: Option<GameId>,
+    next: Option<GameId>,
 }
 impl From<PartySnapshot> for View {
     fn from(party: PartySnapshot) -> Self {
@@ -37,86 +51,60 @@ impl From<PartySnapshot> for View {
     }
 }
 pub(crate) async fn get(State(state): State<SharedState>) -> Result<Json<View>, StatusCode> {
-    exchange(state, None).await
+    Ok(Json(daemon::party(&state).await?.into()))
 }
+
 pub(crate) async fn move_entry(
     State(state): State<SharedState>,
     Json(request): Json<MoveRequest>,
 ) -> Result<Json<View>, StatusCode> {
-    exchange(state, Some(request)).await
-}
-async fn exchange(
-    state: SharedState,
-    request: Option<MoveRequest>,
-) -> Result<Json<View>, StatusCode> {
     let addr = state.lock().unwrap().daemon_addr.clone();
-    tokio::time::timeout(REPLY_TIMEOUT * 3, async {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        ws.send(Message::Text(
-            ClientMessage::Hello {
-                role: Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        let party = read_welcome(&mut ws).await.map_err(StatusCode::from)?;
-        let Some(request) = request else {
-            return Ok(Json(party.into()));
-        };
-        if party.playlist != request.expected {
-            return Err(StatusCode::CONFLICT);
-        }
-        if request.remove == request.to.is_some()
-            || request.from >= request.expected.entries.len()
-            || request
-                .to
-                .is_some_and(|to| to >= request.expected.entries.len())
-        {
-            return Err(StatusCode::BAD_REQUEST);
-        }
-        let mut target = request.expected.entries.clone();
-        let moved = target.remove(request.from);
-        let command = if let Some(to) = request.to {
-            target.insert(to, moved);
-            ClientMessage::MovePlaylistEntry {
-                expected: request.expected,
-                from: request.from,
-                to,
-            }
-        } else {
-            ClientMessage::RemovePlaylistEntry {
-                expected: request.expected,
-                index: request.from,
-            }
-        };
-        ws.send(Message::Text(command.to_json()))
-            .await
-            .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        while let Some(message) = ws.next().await {
-            if let Message::Text(text) = message.map_err(|_| StatusCode::BAD_GATEWAY)? {
-                match serde_json::from_str::<ServerMessage>(&text)
-                    .map_err(|_| StatusCode::BAD_GATEWAY)?
-                {
-                    // Autoplay may top the queue up after the edit.
-                    ServerMessage::PartyState { party }
-                        if party.playlist.entries.starts_with(&target) =>
-                    {
-                        return Ok(Json(party.into()))
-                    }
-                    ServerMessage::Error { .. } => return Err(StatusCode::CONFLICT),
-                    _ => {}
-                }
-            }
-        }
-        Err(StatusCode::BAD_GATEWAY)
+    tokio::time::timeout(daemon::REPLY_TIMEOUT * 3, async {
+        let (mut ws, party) = daemon::connect_at(&addr).await?;
+        edit(&mut ws, party.playlist, request).await.map(Json)
     })
     .await
     .map_err(|_| StatusCode::GATEWAY_TIMEOUT)?
+}
+
+/// Local and cloud edits use the playlist on the same connection that
+/// received the welcome. The daemon checks the expected version again.
+pub(crate) async fn edit(
+    ws: &mut daemon::DaemonWs,
+    current: PlaylistSnapshot,
+    request: MoveRequest,
+) -> Result<View, StatusCode> {
+    let MoveRequest {
+        expected,
+        from,
+        to,
+        remove,
+    } = request;
+    if current != expected {
+        return Err(StatusCode::CONFLICT);
+    }
+    let mut target = current.entries;
+    if from >= target.len() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let moved = target.remove(from);
+    let command = match (remove, to) {
+        (false, Some(to)) if to <= target.len() => {
+            target.insert(to, moved);
+            ClientMessage::MovePlaylistEntry { expected, from, to }
+        }
+        (true, None) => ClientMessage::RemovePlaylistEntry {
+            expected,
+            index: from,
+        },
+        _ => return Err(StatusCode::BAD_REQUEST),
+    };
+    // Autoplay may top the queue up after the edit.
+    daemon::update_playlist(ws, command, |party| {
+        party.playlist.entries.starts_with(&target)
+    })
+    .await
+    .map(View::from)
 }
 
 #[cfg(test)]

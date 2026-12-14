@@ -37,6 +37,11 @@ signal roster_changed(seats: Array, players: Array, presence: Array)
 ## match keeps going, so never restart over it. `players` holds every player
 ## the session was prepared with; `party.players` is already updated.
 signal players_updated(players: Array)
+## A player who was in this round left the party (kicked, or stepped out in
+## the lobby) while it ran. Only arrives after [method notify_participation].
+## Hand their seat to your AI or take them out of the round, close their view,
+## keep everyone's score; never restart over it. Fires once per player.
+signal player_left(seat_index: int, player_id: String)
 ## The party changed one of the settings you declared with
 ## declare_settings(). Apply it live when safe, or at the next round boundary.
 ## State that timing in the label. `value` is a bool, int or String.
@@ -247,6 +252,27 @@ func notify_participation(session_id: String, instant_join: bool) -> void:
 	_send({"type": PROTOCOL.MSG_PARTICIPATION, "session": session_id, "instant_join": instant_join})
 
 var _activity_at: Dictionary = {}
+## Seat index -> player id of the people seated when this session was prepared.
+var _round_seats: Dictionary = {}
+
+func _seated_players(seats: Array) -> Dictionary:
+	var out := {}
+	for seat in seats:
+		var o: Dictionary = seat.get("occupant", {}) if typeof(seat) == TYPE_DICTIONARY else {}
+		var id := str(o.get("player_id", ""))
+		if id != "":
+			out[int(seat.get("index", out.size()))] = id
+	return out
+
+## Emit player_left for round seats whose person is in none of `seats` now.
+## A controller swap keeps the person seated, so it is not a leave.
+func _note_leavers(seats: Array) -> void:
+	var present := _seated_players(seats).values()
+	for index in _round_seats.keys():
+		var id: String = _round_seats[index]
+		if not present.has(id):
+			_round_seats.erase(index)
+			player_left.emit(index, id)
 
 var _rumble_sent: Dictionary = {}
 
@@ -552,6 +578,22 @@ func frame_for_seat(index: int, any_phase: bool = false) -> Dictionary:
 	var token := _controller_for_seat(index)
 	return _frames.get(token,{}).duplicate(true) if not token.is_empty() else {}
 
+## The controller frame of a person, wherever they sit now. Seats follow the
+## party: when someone leaves or two people trade places mid-round, the seat
+## indices move but the people keep their own controller. Key your players by
+## player id and read their input with this. Empty when they are not seated.
+func frame_for_player(player_id: String, any_phase: bool = false) -> Dictionary:
+	var index := seat_of_player(player_id)
+	return frame_for_seat(index, any_phase) if index >= 0 else {}
+
+## The seat index this person sits in now, or -1.
+func seat_of_player(player_id: String) -> int:
+	if player_id.is_empty(): return -1
+	for seat in party.get("seats",[]):
+		if str(seat.get("occupant",{}).get("player_id","")) == player_id:
+			return int(seat.get("index",-1))
+	return -1
+
 func _controller_for_seat(index: int) -> String:
 	for seat in party.get("seats",[]):
 		if int(seat.get("index",-1)) == index:
@@ -710,6 +752,7 @@ func _handle(msg: Variant) -> void:
 			controllers_changed.emit(msg.get("controllers",[]))
 		PROTOCOL.MSG_PARTY_UPDATED:
 			for key in ["seats","players","presence"]: party[key] = msg.get(key,[])
+			_note_leavers(party.seats)
 			roster_changed.emit(party.seats,party.players,party.presence)
 			party_updated.emit(party)
 		PROTOCOL.MSG_PLAYERS_UPDATED:
@@ -732,6 +775,7 @@ func _handle(msg: Variant) -> void:
 			_frames.clear()
 			party["seats"] = msg.get("seats",[])
 			party["players"] = msg.get("players",[])
+			_round_seats = _seated_players(party.seats)
 			_reset_performance(msg.get("session", ""))
 			prepared.emit(msg.get("session", ""), msg.get("seats", []), msg.get("players", []))
 		PROTOCOL.MSG_START:
@@ -757,6 +801,7 @@ func _handle(msg: Variant) -> void:
 			disposed.emit(session)
 			session = ""
 			phase = "idle"
+			_round_seats.clear()
 			_frames.clear()
 		PROTOCOL.MSG_SETTING_CHANGED:
 			var value: Variant = msg.get("value")

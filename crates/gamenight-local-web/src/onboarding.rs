@@ -1,14 +1,13 @@
 //! Optional first-run catalog handoff. The browser carries a game ID, never a
 //! URL or launch command. A short-lived capability binds it to this local app.
-use crate::{daemon, SharedState};
+use crate::{daemon, playlist, SharedState};
 use axum::{
     extract::{ConnectInfo, State},
     http::{HeaderMap, StatusCode},
     response::Html,
     Json,
 };
-use futures_util::{SinkExt, StreamExt};
-use gamenight_protocol::{ClientMessage, GameId, PartySnapshot, Role, ServerMessage};
+use gamenight_protocol::GameId;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -16,7 +15,6 @@ use std::{
     path::PathBuf,
     time::{Duration, Instant},
 };
-use tokio_tungstenite::tungstenite::Message;
 
 pub(crate) struct Handoff {
     ticket: String,
@@ -354,17 +352,6 @@ async fn complete(state: &SharedState, ticket: &str, game: Option<&str>) -> Resu
     result
 }
 
-fn selected(party: &PartySnapshot, game: &GameId) -> bool {
-    party
-        .warming
-        .as_ref()
-        .is_some_and(|next| &next.game == game)
-        || party
-            .warm_session
-            .as_ref()
-            .is_some_and(|next| &next.game == game)
-}
-
 async fn queue(addr: &str, game: &str) -> Result<bool, StatusCode> {
     queue_checked(addr, game, false).await
 }
@@ -387,22 +374,7 @@ fn valid_game_id(game: &str) -> bool {
 
 async fn queue_checked(addr: &str, game: &str, require_local: bool) -> Result<bool, StatusCode> {
     tokio::time::timeout(Duration::from_secs(10), async {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        ws.send(Message::Text(
-            ClientMessage::Hello {
-                role: Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        let party = daemon::read_welcome(&mut ws)
-            .await
-            .map_err(StatusCode::from)?;
+        let (mut ws, party) = daemon::connect_at(addr).await?;
         if require_local
             && !party
                 .library
@@ -412,28 +384,11 @@ async fn queue_checked(addr: &str, game: &str, require_local: bool) -> Result<bo
             return Err(StatusCode::UNPROCESSABLE_ENTITY);
         }
         let id = GameId::new(game);
-        ws.send(Message::Text(
-            ClientMessage::QueueNext { game: id.clone() }.to_json(),
-        ))
-        .await
-        .map_err(|_| StatusCode::BAD_GATEWAY)?;
-        while let Some(message) = ws.next().await {
-            if let Message::Text(text) = message.map_err(|_| StatusCode::BAD_GATEWAY)? {
-                match serde_json::from_str::<ServerMessage>(&text)
-                    .map_err(|_| StatusCode::BAD_GATEWAY)?
-                {
-                    ServerMessage::PartyState { party } if selected(&party, &id) => {
-                        return Ok(party
-                            .library
-                            .iter()
-                            .any(|entry| entry.id == id && entry.launch.is_some()))
-                    }
-                    ServerMessage::Error { .. } => return Err(StatusCode::CONFLICT),
-                    _ => {}
-                }
-            }
-        }
-        Err(StatusCode::BAD_GATEWAY)
+        let updated = playlist::queue_next(&mut ws, &id).await?;
+        Ok(updated
+            .library
+            .iter()
+            .any(|entry| entry.id == id && entry.launch.is_some()))
     })
     .await
     .map_err(|_| StatusCode::GATEWAY_TIMEOUT)?
@@ -453,7 +408,10 @@ fn save(file: &std::path::Path, value: serde_json::Value) -> std::io::Result<()>
 mod tests {
     use super::*;
     use crate::ServerState;
+    use futures_util::{SinkExt, StreamExt};
+    use gamenight_protocol::{ClientMessage, ServerMessage};
     use std::sync::{Arc, Mutex};
+    use tokio_tungstenite::tungstenite::Message;
 
     #[test]
     fn browser_handoff_is_offered_only_once() {
@@ -660,7 +618,7 @@ mod tests {
             night.handle(gamenight_core::Command::QueueNext { game: id.clone() });
             let party = night.snapshot();
             assert!(party.active_session.is_none());
-            assert!(selected(&party, &id));
+            assert!(playlist::is_up_next(&party, &id));
             ws.send(Message::Text(ServerMessage::PartyState { party }.to_json()))
                 .await
                 .unwrap();

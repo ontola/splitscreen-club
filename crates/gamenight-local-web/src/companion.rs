@@ -20,7 +20,7 @@ use axum::{
 };
 use futures_util::{SinkExt, StreamExt};
 use gamenight_protocol::{
-    ClientMessage, CompanionScreen, GameId, PartySnapshot, PlayerId, Role, ServerMessage,
+    ClientMessage, CompanionScreen, GameId, PartySnapshot, PlayerId, ServerMessage,
 };
 use serde::Deserialize;
 use std::{
@@ -107,17 +107,10 @@ impl Hub {
     }
 
     async fn session(&self, addr: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let (ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}")).await?;
+        let ws = crate::daemon::open_overlay(addr)
+            .await
+            .map_err(|_| "Could not open companion overlay")?;
         let (mut sink, mut stream) = ws.split();
-        sink.send(Message::Text(
-            ClientMessage::Hello {
-                role: Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await?;
         let (tx, mut rx) = mpsc::unbounded_channel::<String>();
         let writer = tokio::spawn(async move {
             while let Some(text) = rx.recv().await {

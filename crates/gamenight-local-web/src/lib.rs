@@ -8,6 +8,7 @@ use axum::{
 mod cloud;
 pub use cloud::{queued_bug_reports, report_bug};
 mod companion;
+mod daemon;
 mod dev_catalog;
 mod dev_web;
 pub mod host_lobby;
@@ -17,11 +18,13 @@ pub mod mods_on;
 mod onboarding;
 mod phones;
 mod playlist;
+mod profiles;
+pub use profiles::{JoinSessionRequest, Profile};
 mod room_controls;
 mod docs_pages {
     include!("../../../web/docs-routes.rs");
 }
-use gamenight_protocol::{ClientMessage, PlayerId};
+use gamenight_protocol::PlayerId;
 use qrcode::render::svg;
 use qrcode::QrCode;
 use serde::{Deserialize, Serialize};
@@ -40,59 +43,6 @@ pub fn install_tls_provider() {
         // Err means another one is installed already, which is just as good.
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Profile {
-    pub id: String,
-    pub username: String,
-    #[serde(default = "default_skin_color")]
-    pub skin_color: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub preferred_color: Option<String>,
-    pub avatar: String, // 16x16 pixel matrix serialized or data URI
-}
-
-/// The stable identity behind a studio profile id, from which games get a
-/// per-game `profile_key`: the account for a cloud profile, so it is the same
-/// on every host, otherwise the local profile. Room guests have none.
-fn profile_identity(id: &str) -> Option<String> {
-    if id.starts_with("cloud_guest") || id.is_empty() {
-        None
-    } else if let Some(account) = id.strip_prefix("cloud_") {
-        Some(format!("account:{account}"))
-    } else {
-        Some(format!("local:{id}"))
-    }
-}
-
-fn default_skin_color() -> String {
-    "#f5e9be".into()
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct JoinSessionRequest {
-    #[serde(default)]
-    pub link_revision: u64,
-    /// The player to apply this profile to, instead of adding a new one.
-    ///
-    /// Comes from the `?claim=<player_id>` on the QR floating above a
-    /// character's head in the lobby: that body already exists and is
-    /// already driven by someone's controller, so joining again would strand
-    /// a second, bodiless party member (a controller-less player never
-    /// spawns — see the lobby's `match_plugin_for_seats`). Claiming renames and
-    /// recolors the character you walked up to instead.
-    #[serde(default)]
-    pub claim: Option<PlayerId>,
-    /// The seat to apply this profile to, resolved to its occupant at the
-    /// moment of the claim.
-    ///
-    /// Preferred over `claim`: seat indices are stable, whereas player ids
-    /// are cleared whenever the lobby process restarts. A QR printed minutes
-    /// ago still points at the right chair, where an id-bearing one would
-    /// have quietly aimed at a deleted player.
-    #[serde(default)]
-    pub seat: Option<u8>,
 }
 
 /// Which phone drives which player, and the room they joined, kept across a
@@ -291,11 +241,11 @@ pub fn create_router(state: SharedState) -> Router {
         .route("/api/local-room/cancel/:id", post(local_room::cancel))
         .route("/api/local-room/phone-seat", post(local_room::phone_seat))
         .route("/api/room-pickup/:pending/:player", post(room_pickup))
-        .route("/api/player-links/:id/unlink", post(unlink_player))
-        .route("/api/profiles", post(save_profile))
-        .route("/api/profiles/:id", get(get_profile))
-        .route("/api/profiles/:id/join", post(join_session))
-        .route("/api/profiles/:id/session", get(profile_session))
+        .route("/api/player-links/:id/unlink", post(profiles::unlink))
+        .route("/api/profiles", post(profiles::save))
+        .route("/api/profiles/:id", get(profiles::get))
+        .route("/api/profiles/:id/join", post(profiles::join))
+        .route("/api/profiles/:id/session", get(profiles::session))
         .route("/qr", get(serve_qr))
         .route("/qr/:session_id", get(serve_session_qr))
         .route("/", get(serve_studio))
@@ -370,28 +320,6 @@ pub async fn run_server(
     )
     .await?;
     Ok(())
-}
-
-async fn profile_session(
-    Path(id): Path<String>,
-    State(state): State<SharedState>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
-    use futures_util::SinkExt;
-    use gamenight_protocol::Role;
-    let addr = state.lock().unwrap().daemon_addr.clone();
-    tokio::time::timeout(daemon::REPLY_TIMEOUT * 2, async {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}")).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
-        ws.send(tokio_tungstenite::tungstenite::Message::Text(ClientMessage::Hello { role: Role::Overlay, game: None, token: None }.to_json())).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
-        let party = daemon::read_welcome(&mut ws).await.map_err(StatusCode::from)?;
-        let bound = state.lock().unwrap().bindings.get(&id).copied();
-        let player = bound.and_then(|id| party.players.iter().find(|player| player.id == id));
-        let seat = player.and_then(|player| party.seats.iter().find(|seat| seat.occupant.player_id() == Some(player.id))).map(|seat| seat.index);
-        let title = |game: &gamenight_protocol::GameId| party.library.iter().find(|meta| &meta.id == game).map(|meta| meta.title.clone()).unwrap_or_else(|| game.0.clone());
-        let current = party.active_session.as_ref().map(|session| serde_json::json!({"game": session.game, "title": title(&session.game), "phase": session.phase}));
-        let next = party.warm_session.as_ref().map(|session| title(&session.game)).or_else(|| party.warming.as_ref().map(|entry| entry.title.clone()));
-        let local = state.lock().unwrap();
-        Ok(Json(serde_json::json!({"linked": player.is_some(), "player_id":player.map(|p|p.id), "link_revision":player.and_then(|p|local.link_revisions.get(&p.id)).copied().unwrap_or(0), "waiting":local.local_room.waiting(&id), "remembered":local.memory.profiles.contains_key(&id), "main_player":local.memory.main_profile.as_ref()==Some(&id), "player_name": player.map(|player| &player.name), "seat": seat, "players": party.players.len(), "current": current, "next": next})))
-    }).await.map_err(|_| StatusCode::GATEWAY_TIMEOUT)?
 }
 
 async fn player_links(State(state): State<SharedState>) -> Json<serde_json::Value> {
@@ -495,374 +423,6 @@ async fn room_pickup(
     match bridge {
         Some(b) => b.pickup(&state, &pending, player).await,
         None => local_room::pickup(&state, &pending, player).await,
-    }
-}
-
-async fn unlink_player(Path(id): Path<PlayerId>, State(state): State<SharedState>) -> StatusCode {
-    let addr = {
-        let mut local = state.lock().unwrap();
-        local.bindings.retain(|_, player| *player != id);
-        *local.link_revisions.entry(id).or_default() += 1;
-        local.daemon_addr.clone()
-    };
-    if anonymize_player(&addr, id).await {
-        StatusCode::NO_CONTENT
-    } else {
-        StatusCode::BAD_GATEWAY
-    }
-}
-
-/// Give a player whose profile left it a fun name and a blank face again, so
-/// the profile never shows on two characters at once.
-pub(crate) async fn anonymize_player(addr: &str, id: PlayerId) -> bool {
-    use futures_util::{SinkExt, StreamExt};
-    let result = tokio::time::timeout(daemon::REPLY_TIMEOUT * 2, async {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .ok()?;
-        let names = [
-            "Rocket", "Panda", "Pickle", "Tiger", "Comet", "Disco", "Pixel", "Mango",
-        ];
-        let random = uuid::Uuid::new_v4();
-        let mut index = random.as_bytes()[0] as usize % names.len();
-        ws.send(tokio_tungstenite::tungstenite::Message::Text(
-            ClientMessage::Hello {
-                role: gamenight_protocol::Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .ok()?;
-        let party = read_welcome(&mut ws).await.ok()?;
-        let player = party.players.iter().find(|p| p.id == id)?;
-        if player.name == names[index] {
-            index = (index + 1) % names.len();
-        }
-        let name = names[index].to_string();
-        for message in [
-            ClientMessage::SetPlayerProfile {
-                player_id: id,
-                profile: None,
-            },
-            ClientMessage::RenamePlayer {
-                player_id: id,
-                name: name.clone(),
-            },
-            ClientMessage::SetPlayerAvatar {
-                player_id: id,
-                avatar: String::new(),
-            },
-            ClientMessage::SetPlayerSkinColor {
-                player_id: id,
-                skin_color: default_skin_color(),
-            },
-        ] {
-            ws.send(tokio_tungstenite::tungstenite::Message::Text(
-                message.to_json(),
-            ))
-            .await
-            .ok()?;
-        }
-        while let Some(Ok(tokio_tungstenite::tungstenite::Message::Text(text))) = ws.next().await {
-            if let Ok(gamenight_protocol::ServerMessage::PartyState { party }) =
-                serde_json::from_str(&text)
-            {
-                if party.players.iter().any(|p| {
-                    p.id == id
-                        && p.name == name
-                        && p.avatar.as_deref().unwrap_or("").is_empty()
-                        && p.skin_color.as_deref() == Some(default_skin_color().as_str())
-                }) {
-                    let _ = ws.close(None).await;
-                    return Some(());
-                }
-            }
-        }
-        None
-    })
-    .await;
-    matches!(result, Ok(Some(())))
-}
-
-async fn get_profile(
-    Path(id): Path<String>,
-    State(state): State<SharedState>,
-) -> Result<Json<Profile>, StatusCode> {
-    let state = state.lock().unwrap();
-    state
-        .profiles
-        .get(&id)
-        .cloned()
-        .map(Json)
-        .ok_or(StatusCode::NOT_FOUND)
-}
-
-async fn save_profile(
-    State(state): State<SharedState>,
-    Json(profile): Json<Profile>,
-) -> Result<Json<Profile>, StatusCode> {
-    let mut state = state.lock().unwrap();
-    if state.memory.profiles.contains_key(&profile.id) {
-        state
-            .memory
-            .set(&profile, true)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    }
-    state.profiles.insert(profile.id.clone(), profile.clone());
-    Ok(Json(profile))
-}
-
-mod daemon;
-use daemon::{read_welcome, wait_for_new_player};
-
-/// No join request may wait indefinitely on a daemon connection.
-async fn join_session(
-    id: Path<String>,
-    state: State<SharedState>,
-    request: Json<JoinSessionRequest>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
-    tokio::time::timeout(
-        daemon::REPLY_TIMEOUT * 3,
-        join_session_inner(id, state, request),
-    )
-    .await
-    .map_err(|_| StatusCode::GATEWAY_TIMEOUT)?
-}
-
-async fn join_session_inner(
-    Path(id): Path<String>,
-    State(state): State<SharedState>,
-    Json(req): Json<JoinSessionRequest>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
-    let profile = {
-        let state = state.lock().unwrap();
-        state
-            .profiles
-            .get(&id)
-            .cloned()
-            .ok_or(StatusCode::NOT_FOUND)?
-    };
-
-    let daemon_addr = state.lock().unwrap().daemon_addr.clone();
-
-    let ws_url = format!("ws://{daemon_addr}");
-    match tokio::time::timeout(
-        daemon::REPLY_TIMEOUT,
-        tokio_tungstenite::connect_async(&ws_url),
-    )
-    .await
-    .map_err(|_| StatusCode::GATEWAY_TIMEOUT)?
-    {
-        Ok((mut ws_stream, _)) => {
-            use futures_util::SinkExt;
-
-            let hello = ClientMessage::Hello {
-                role: gamenight_protocol::Role::Overlay,
-                game: None,
-                token: None,
-            };
-            ws_stream
-                .send(tokio_tungstenite::tungstenite::Message::Text(
-                    hello.to_json(),
-                ))
-                .await
-                .map_err(|_| StatusCode::BAD_GATEWAY)?;
-
-            // Who was in the party before we touched it, so a fresh join can
-            // be identified by difference. The studio needs that id back:
-            // with it, every later edit is an update to *this* player, which
-            // is what makes saving-on-every-keystroke safe. Without it, each
-            // save would be another `JoinParty` and the party would fill up
-            // with duplicates of the same person.
-            let party = read_welcome(&mut ws_stream)
-                .await
-                .map_err(StatusCode::from)?;
-            let existing: std::collections::HashSet<PlayerId> =
-                party.players.iter().map(|player| player.id).collect();
-
-            // A seat wins over an explicit id, and is resolved now rather
-            // than trusted from the URL.
-            let seat_target = match req.seat {
-                Some(seat) => {
-                    let occupant = party
-                        .seats
-                        .iter()
-                        .find(|s| s.index == seat)
-                        .and_then(|s| s.occupant.player_id());
-                    if occupant.is_none() {
-                        // Loud, not silent: an empty seat used to return
-                        // "claimed" and do nothing, which is indistinguishable
-                        // from success and cost hours to diagnose once.
-                        tracing::warn!(seat, "claim for a seat nobody is sitting in");
-                        return Ok(Json(serde_json::json!({
-                            "status": "no_such_seat",
-                            "seat": seat,
-                            "message": "Nobody is on that seat any more —                                         stand on the pad and scan again."
-                        })));
-                    }
-                    occupant
-                }
-                _ => None,
-            };
-            let mut target = seat_target.or(req.claim);
-            if let Some(target) = target {
-                if !existing.contains(&target) {
-                    return Err(StatusCode::NOT_FOUND);
-                }
-                let revision = state
-                    .lock()
-                    .unwrap()
-                    .link_revisions
-                    .get(&target)
-                    .copied()
-                    .unwrap_or(0);
-                if req.link_revision != revision {
-                    return Ok(Json(
-                        serde_json::json!({"status": "unlinked", "message": "This controller was unlinked. Scan its new QR code to sign in again."}),
-                    ));
-                }
-            }
-
-            // One device, one seat. If this profile is already signed in as
-            // somebody who is *still in the party*, a claim on a different
-            // seat is a mistake — walking to the next pad and scanning again
-            // would otherwise leave one phone driving two characters with the
-            // same name and face.
-            let already = {
-                let st = state.lock().unwrap();
-                st.bindings.get(&id).copied()
-            };
-            if let (Some(held), Some(want)) = (already, target) {
-                let still_seated = party.players.iter().any(|player| player.id == held);
-                if still_seated && held != want {
-                    let seat_of = |pid: PlayerId| {
-                        party
-                            .seats
-                            .iter()
-                            .find(|seat| seat.occupant.player_id() == Some(pid))
-                            .map(|seat| seat.index)
-                    };
-                    tracing::info!(
-                        profile = %id,
-                        ?held,
-                        ?want,
-                        "refusing a second seat for one profile"
-                    );
-                    return Ok(Json(serde_json::json!({
-                        "status": "already_signed_in",
-                        "player_id": held,
-                        "seat": seat_of(held),
-                        "message": "You're already signed in on another \
-                                    character. Leave that one first, or use a \
-                                    different phone."
-                    })));
-                }
-                // Re-claiming the seat we already hold is the normal autosave
-                // path, and a stale binding (party was rebuilt) is no reason
-                // to refuse.
-                if !still_seated {
-                    target = Some(want);
-                }
-            }
-
-            // Claiming an existing character vs. adding a new party member.
-            let mut messages = match target {
-                Some(player_id) => vec![
-                    ClientMessage::RenamePlayer {
-                        player_id,
-                        name: profile.username.clone(),
-                    },
-                    ClientMessage::SetPlayerAvatar {
-                        player_id,
-                        avatar: profile.avatar.clone(),
-                    },
-                ],
-                None => vec![ClientMessage::JoinParty {
-                    name: profile.username.clone(),
-                    seat: None,
-                    color: profile.preferred_color.clone(),
-                    avatar: Some(profile.avatar.clone()),
-                    library: Vec::new(),
-                }],
-            };
-            if let (Some(player_id), Some(color)) = (target, profile.preferred_color.clone()) {
-                // Apply before profile acknowledgement, even for colour-only edits.
-                messages.insert(0, ClientMessage::SetPlayerColor { player_id, color });
-            }
-            for msg in &messages {
-                ws_stream
-                    .send(tokio_tungstenite::tungstenite::Message::Text(msg.to_json()))
-                    .await
-                    .map_err(|_| StatusCode::BAD_GATEWAY)?;
-            }
-
-            // A fresh join has to report which player it created.
-            let player_id = match target {
-                Some(id) => Some(id),
-                None => Some(
-                    wait_for_new_player(&mut ws_stream, &existing)
-                        .await
-                        .map_err(StatusCode::from)?,
-                ),
-            };
-
-            if let (Some(player_id), Some(profile)) = (player_id, profile_identity(&id)) {
-                ws_stream
-                    .send(tokio_tungstenite::tungstenite::Message::Text(
-                        ClientMessage::SetPlayerProfile {
-                            player_id,
-                            profile: Some(profile),
-                        }
-                        .to_json(),
-                    ))
-                    .await
-                    .map_err(|_| StatusCode::BAD_GATEWAY)?;
-            }
-            if let Some(player_id) = player_id {
-                ws_stream
-                    .send(tokio_tungstenite::tungstenite::Message::Text(
-                        ClientMessage::SetPlayerSkinColor {
-                            player_id,
-                            skin_color: profile.skin_color.clone(),
-                        }
-                        .to_json(),
-                    ))
-                    .await
-                    .map_err(|_| StatusCode::BAD_GATEWAY)?;
-            }
-
-            if let Some(pid) = player_id {
-                daemon::wait_for_profile(&mut ws_stream, pid, &profile)
-                    .await
-                    .map_err(StatusCode::from)?;
-                let mut local = state.lock().unwrap();
-                local.bindings.insert(id.clone(), pid);
-                if local.cloud.is_none() {
-                    local
-                        .memory
-                        .linked(&profile, None)
-                        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-                    local.local_room.main_profile = local.memory.main_profile.clone();
-                }
-            }
-
-            // All fields are now acknowledged by the host, not merely flushed.
-            let _ = ws_stream.close(None).await;
-
-            Ok(Json(serde_json::json!({
-                "status": if target.is_some() { "claimed" } else { "joined" },
-                "player": profile.username,
-                "player_id": player_id,
-                "claimed": target,
-                "seat": req.seat
-            })))
-        }
-        Err(e) => {
-            tracing::error!("Failed to connect to Splitscreen Club daemon at {ws_url}: {e}");
-            Err(StatusCode::BAD_GATEWAY)
-        }
     }
 }
 

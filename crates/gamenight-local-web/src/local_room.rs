@@ -1,4 +1,4 @@
-use crate::{join_session, JoinSessionRequest, Profile, SharedState};
+use crate::{profiles, Profile, SharedState};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -193,28 +193,16 @@ pub async fn pickup(state: &SharedState, pending: &str, player: PlayerId) -> Sta
         let revision = s.link_revisions.get(&player).copied().unwrap_or(0);
         (profile, revision, entry)
     };
-    let result = join_session(
-        Path(profile.clone()),
-        State(state.clone()),
-        Json(JoinSessionRequest {
-            claim: Some(player),
-            seat: None,
-            link_revision: revision,
-        }),
-    )
-    .await;
-    match result {
-        Ok(Json(v)) if v["status"] == "claimed" || v["status"] == "joined" => {
-            StatusCode::NO_CONTENT
-        }
-        other => {
+    match profiles::claim(state, &profile, player, revision).await {
+        Ok(()) => StatusCode::NO_CONTENT,
+        Err(status) => {
             state
                 .lock()
                 .unwrap()
                 .local_room
                 .pending
                 .insert(profile, entry);
-            other.err().unwrap_or(StatusCode::CONFLICT)
+            status
         }
     }
 }

@@ -242,7 +242,7 @@ mod tests {
                 ("lib/more.luau", "return {}"),
             ],
         );
-        let lines = sync(&root, &[fast.clone()]).unwrap();
+        let lines = sync(&root, std::slice::from_ref(&fast)).unwrap();
         assert_eq!(lines, vec!["mod fast-1 on for spellstorm"]);
         let file = root.join("spellstorm/fast-1/fast.luau");
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "return { a = 1 }");

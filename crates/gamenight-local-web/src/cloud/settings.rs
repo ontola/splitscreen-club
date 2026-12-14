@@ -1,10 +1,12 @@
 //! Typed settings adapter. No model output becomes code or process arguments.
-use super::{discovery::Selection, Seat};
+use super::discovery::Selection;
 use crate::{daemon, SharedState};
-use futures_util::{SinkExt, StreamExt};
+#[cfg(test)]
+use futures_util::SinkExt;
+use futures_util::StreamExt;
 use gamenight_protocol::{
-    ClientMessage, GameId, PartySnapshot, PlayerId, Role, ServerMessage, SessionId, SettingKind,
-    SettingValue, SettingsAction,
+    ClientMessage, GameId, GameSettings, PartySnapshot, PlayerId, ServerMessage, SessionId,
+    SessionInfo, SettingKind, SettingScope, SettingValue, SettingsAction,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -26,12 +28,18 @@ pub(crate) struct GameCommand {
     pub text: String,
 }
 
+/// Prefer the active session unless a particular game was requested.
+fn session_for<'a>(party: &'a PartySnapshot, game: Option<&str>) -> Option<&'a SessionInfo> {
+    party
+        .active_session
+        .iter()
+        .chain(&party.warm_session)
+        .find(|session| game.is_none_or(|id| session.game.0 == id))
+}
+
 /// What the running game understands in plain text, if it declared that.
 pub(crate) fn commands(party: &PartySnapshot) -> Option<Value> {
-    let session = party
-        .active_session
-        .as_ref()
-        .or(party.warm_session.as_ref())?;
+    let session = session_for(party, None)?;
     let declared = party.commands.iter().find(|c| c.game == session.game)?;
     Some(
         json!({"game":declared.game,"description":declared.description,"examples":declared.examples}),
@@ -47,53 +55,43 @@ pub(crate) fn controls(party: &PartySnapshot) -> Option<Value> {
 /// settings before (tonight or on an earlier night) answers with the nil
 /// session and `"waiting": true`: changes wait for it to start.
 pub(crate) fn controls_for(party: &PartySnapshot, game: Option<&str>) -> Option<Value> {
-    let live = match game {
-        None => Some(
-            party
-                .active_session
-                .as_ref()
-                .or(party.warm_session.as_ref())?,
-        ),
-        Some(game) => party
-            .active_session
-            .iter()
-            .chain(party.warm_session.iter())
-            .find(|s| s.game.0 == game),
-    };
-    let (game, instance) = match (live, game) {
-        (Some(session), _) => {
-            if !party.connected_games.contains(&session.game) {
-                return None;
-            }
-            (session.game.clone(), session.id)
+    let live = session_for(party, game);
+    let (game, instance) = match live {
+        Some(session) if party.connected_games.contains(&session.game) => {
+            (session.game.0.as_str(), session.id)
         }
-        (None, Some(game)) => (GameId(game.to_string()), SessionId::waiting()),
-        (None, None) => return None,
+        Some(_) => return None,
+        None => (game?, SessionId::waiting()),
     };
-    let waiting = live.is_none();
-    let entry = party.settings.iter().find(|s| s.game == game)?;
-    if entry.specs.is_empty() {
-        return None;
-    }
-    // Per-player settings are each player's own business: see
-    // `player_controls`.
-    let mut settings = serde_json::Map::new();
-    for spec in entry.specs.iter().filter(|s| s.scope.is_party()) {
-        settings.insert(spec.key.clone(), item(spec, entry.values.get(&spec.key)?));
-    }
-    if settings.is_empty() {
-        return None;
-    }
+    let entry = party.settings.iter().find(|s| s.game.0 == game)?;
+    let settings = setting_items(entry, None)?;
     let mut controls = json!({"game":game,"instance":instance,"revision":entry.revision,
         "can_undo":entry.can_undo,"settings":settings});
-    if waiting {
+    if live.is_none() {
         controls["waiting"] = json!(true);
     }
     Some(controls)
 }
 
-fn item(spec: &gamenight_protocol::SettingSpec, value: &SettingValue) -> Value {
-    let mut item = json!({"label":spec.label,"description":spec.description.clone().unwrap_or_default(),
+/// Values and declarations must belong to the same scope. A missing value
+/// makes the whole set incomplete, so never offer a partial set of controls.
+fn setting_items(
+    entry: &GameSettings,
+    player: Option<PlayerId>,
+) -> Option<serde_json::Map<String, Value>> {
+    let (scope, values) = match player {
+        Some(id) => (SettingScope::Player, entry.players.get(&id)?),
+        None => (SettingScope::Party, &entry.values),
+    };
+    let mut items = serde_json::Map::new();
+    for spec in entry.specs.iter().filter(|s| s.scope == scope) {
+        items.insert(spec.key.clone(), setting_item(spec, values.get(&spec.key)?));
+    }
+    (!items.is_empty()).then_some(items)
+}
+
+fn setting_item(spec: &gamenight_protocol::SettingSpec, value: &SettingValue) -> Value {
+    let mut item = json!({"label":spec.label,"description":spec.description.as_deref().unwrap_or_default(),
         "value":value,"applies":"See game description"});
     match &spec.kind {
         SettingKind::Number { min, max, .. } => {
@@ -121,30 +119,15 @@ pub(crate) fn player_controls(
     game: Option<&str>,
     player: PlayerId,
 ) -> Option<Value> {
-    let session = match game {
-        None => party
-            .active_session
-            .as_ref()
-            .or(party.warm_session.as_ref())?,
-        Some(game) => party
-            .active_session
-            .iter()
-            .chain(party.warm_session.iter())
-            .find(|s| s.game.0 == game)?,
-    };
+    let session = session_for(party, game)?;
     let entry = party.settings.iter().find(|s| s.game == session.game)?;
-    let values = entry.players.get(&player)?;
-    let mut settings = serde_json::Map::new();
-    for spec in entry.specs.iter().filter(|s| !s.scope.is_party()) {
-        settings.insert(spec.key.clone(), item(spec, values.get(&spec.key)?));
-    }
+    let settings = setting_items(entry, Some(player))?;
     let title = party
         .library
         .iter()
         .find(|g| g.id == session.game)
-        .map(|g| g.title.clone());
-    (!settings.is_empty())
-        .then(|| json!({"game": session.game, "title": title, "settings": settings}))
+        .map(|g| &g.title);
+    Some(json!({"game": session.game, "title": title, "settings": settings}))
 }
 
 pub(crate) async fn apply(state: &SharedState, selection: &Selection) -> Result<(), String> {
@@ -152,101 +135,65 @@ pub(crate) async fn apply(state: &SharedState, selection: &Selection) -> Result<
         .command
         .as_ref()
         .ok_or("Missing settings command")?;
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-    if selection.expires <= now {
-        return Err("Request expired".into());
-    }
-    control(state, &selection.seat, Some(&selection.game), command).await
-}
-
-/// Sends `command` to the daemon as the player seated at `seat` and waits
-/// for its receipt. `game` defaults to the game whose active or warm session
-/// is `command.instance`, for callers that only know the session.
-pub(crate) async fn control(
-    state: &SharedState,
-    seat: &Seat,
-    game: Option<&str>,
-    command: &Command,
-) -> Result<(), String> {
-    let player = PlayerId(uuid::Uuid::parse_str(&seat.player).map_err(|_| "Invalid player")?);
-    let addr = {
-        let local = state.lock().unwrap();
-        if *local.link_revisions.get(&player).unwrap_or(&0) != seat.revision {
-            return Err("Player link changed".into());
-        }
-        local.daemon_addr.clone()
-    };
+    selection.remaining_seconds()?;
     tokio::time::timeout(daemon::REPLY_TIMEOUT * 3, async {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .map_err(|_| "Host unavailable")?;
-        ws.send(Message::Text(
-            ClientMessage::Hello {
-                role: Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .map_err(|_| "Host disconnected")?;
-        let party = daemon::read_welcome(&mut ws)
-            .await
-            .map_err(|_| "Host did not reply")?;
-        if !party
-            .seats
-            .iter()
-            .any(|s| s.index == seat.index && s.occupant.player_id() == Some(player))
-        {
-            return Err("Player left or changed seat".to_string());
-        }
-        let game = match game {
-            Some(game) => GameId(game.to_string()),
-            None => party
-                .active_session
-                .iter()
-                .chain(party.warm_session.iter())
-                .find(|s| s.id == command.instance)
-                .map(|s| s.game.clone())
-                .ok_or("That game is no longer running")?,
-        };
-        ws.send(Message::Text(
-            ClientMessage::ControlSettings {
-                game: game.clone(),
-                session: command.instance,
-                expected_revision: command.expected_revision,
-                player_id: player,
-                action: command.action,
-                values: command.values.clone(),
-            }
-            .to_json(),
-        ))
-        .await
-        .map_err(|_| "Host disconnected")?;
-        while let Some(Ok(Message::Text(text))) = ws.next().await {
-            match serde_json::from_str::<ServerMessage>(&text) {
-                Ok(ServerMessage::Error { message }) => return Err(message),
-                Ok(ServerMessage::SettingsAccepted {
-                    game: accepted,
-                    session,
-                    revision,
-                }) if accepted == game
-                    && session == command.instance
-                    && revision == command.expected_revision + 1 =>
-                {
-                    let _ = ws.close(None).await;
-                    return Ok(());
-                }
-                _ => {}
-            }
-        }
-        Err("Host disconnected before confirming settings".into())
+        let (ws, party, player) = selection.seat.connect(state).await?;
+        control(ws, &party, player, Some(&selection.game), command).await
     })
     .await
     .map_err(|_| "Host confirmation timed out".to_string())?
+}
+
+/// Send the batch on the connection that verified the player. When the caller
+/// only knows the session, resolve its game from the same welcome snapshot.
+pub(crate) async fn control(
+    mut ws: daemon::DaemonWs,
+    party: &PartySnapshot,
+    player: PlayerId,
+    game: Option<&str>,
+    command: &Command,
+) -> Result<(), String> {
+    let game = match game {
+        Some(game) => GameId(game.to_string()),
+        None => party
+            .active_session
+            .iter()
+            .chain(party.warm_session.iter())
+            .find(|s| s.id == command.instance)
+            .map(|s| s.game.clone())
+            .ok_or("That game is no longer running")?,
+    };
+    daemon::send(
+        &mut ws,
+        ClientMessage::ControlSettings {
+            game: game.clone(),
+            session: command.instance,
+            expected_revision: command.expected_revision,
+            player_id: player,
+            action: command.action,
+            values: command.values.clone(),
+        },
+    )
+    .await
+    .map_err(|_| "Host disconnected")?;
+    while let Some(Ok(Message::Text(text))) = ws.next().await {
+        match serde_json::from_str::<ServerMessage>(&text) {
+            Ok(ServerMessage::Error { message }) => return Err(message),
+            Ok(ServerMessage::SettingsAccepted {
+                game: accepted,
+                session,
+                revision,
+            }) if accepted == game
+                && session == command.instance
+                && revision == command.expected_revision + 1 =>
+            {
+                let _ = ws.close(None).await;
+                return Ok(());
+            }
+            _ => {}
+        }
+    }
+    Err("Host disconnected before confirming settings".into())
 }
 
 /// Asks the running game for `text` as the player at `seat`, and returns
@@ -264,55 +211,13 @@ pub(crate) async fn run_command(
         .game_command
         .as_ref()
         .ok_or("Missing game command")?;
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-    if selection.expires <= now {
-        return Err("Request expired".into());
-    }
-    let seat = &selection.seat;
-    let player = PlayerId(uuid::Uuid::parse_str(&seat.player).map_err(|_| "Invalid player")?);
-    let addr = {
-        let local = state.lock().unwrap();
-        if *local.link_revisions.get(&player).unwrap_or(&0) != seat.revision {
-            return Err("Player link changed".into());
-        }
-        local.daemon_addr.clone()
-    };
+    let remaining = selection.remaining_seconds()?;
     let routed = tokio::time::timeout(daemon::REPLY_TIMEOUT * 3, async {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .map_err(|_| "Host unavailable")?;
-        ws.send(Message::Text(
-            ClientMessage::Hello {
-                role: Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .map_err(|_| "Host disconnected")?;
-        let party = daemon::read_welcome(&mut ws)
-            .await
-            .map_err(|_| "Host did not reply")?;
-        if !party
-            .seats
-            .iter()
-            .any(|s| s.index == seat.index && s.occupant.player_id() == Some(player))
-        {
-            return Err("Player left or changed seat".to_string());
-        }
-        let game = GameId(selection.game.clone());
-        if !party
-            .active_session
-            .iter()
-            .chain(party.warm_session.iter())
-            .any(|s| s.game == game)
-        {
-            return Err("That game is no longer running".into());
-        }
+        let (mut ws, party, player) = selection.seat.connect(state).await?;
+        let game = session_for(&party, Some(&selection.game))
+            .ok_or("That game is no longer running")?
+            .game
+            .clone();
         let live = party
             .commands
             .iter()
@@ -322,15 +227,15 @@ pub(crate) async fn run_command(
             let _ = ws.close(None).await;
             return Ok(Err(path));
         }
-        ws.send(Message::Text(
+        daemon::send(
+            &mut ws,
             ClientMessage::GameCommand {
                 game: game.clone(),
                 player_id: player,
                 id: selection.id.clone(),
                 text: request.text.clone(),
-            }
-            .to_json(),
-        ))
+            },
+        )
         .await
         .map_err(|_| "Host disconnected")?;
         while let Some(Ok(Message::Text(text))) = ws.next().await {
@@ -356,7 +261,7 @@ pub(crate) async fn run_command(
     match (routed, bridge) {
         (Ok(answer), _) => Ok(answer),
         (Err(path), Some(bridge)) => {
-            let left = selection.expires.saturating_sub(now).saturating_sub(10);
+            let left = remaining.saturating_sub(10);
             tokio::time::timeout(
                 std::time::Duration::from_secs(left),
                 super::live::run(
@@ -377,7 +282,7 @@ pub(crate) async fn run_command(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ServerState;
+    use crate::{cloud::Seat, ServerState};
     use std::sync::{Arc, Mutex};
 
     #[test]
@@ -450,16 +355,7 @@ mod tests {
                 }
             }
         });
-        let (mut overlay, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .unwrap();
-        overlay
-            .send(Message::Text(
-                json!({"type":"hello","role":"overlay"}).to_string(),
-            ))
-            .await
-            .unwrap();
-        daemon::read_welcome(&mut overlay).await.unwrap();
+        let (mut overlay, _) = daemon::connect(&state).await.unwrap();
         overlay
             .send(Message::Text(
                 json!({"type":"join_party","name":"Test","seat":0}).to_string(),
@@ -469,16 +365,7 @@ mod tests {
         let player = daemon::wait_for_new_player(&mut overlay, &Default::default())
             .await
             .unwrap();
-        let (mut observer, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .unwrap();
-        observer
-            .send(Message::Text(
-                json!({"type":"hello","role":"overlay"}).to_string(),
-            ))
-            .await
-            .unwrap();
-        let party = daemon::read_welcome(&mut observer).await.unwrap();
+        let party = daemon::party(&state).await.unwrap();
         assert_eq!(commands(&party).unwrap()["examples"][0], "geef me 1 Bread");
         let mut selection = Selection {
             edit: None,
@@ -565,16 +452,7 @@ mod tests {
             {"key":"items","label":"Items","kind":"toggle","default":true},
             {"key":"arena","label":"Arena","kind":"choice","options":["earth","moon"],"default":"earth"}
         ]}).to_string())).await.unwrap();
-        let (mut overlay, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .unwrap();
-        overlay
-            .send(Message::Text(
-                json!({"type":"hello","role":"overlay"}).to_string(),
-            ))
-            .await
-            .unwrap();
-        daemon::read_welcome(&mut overlay).await.unwrap();
+        let (mut overlay, _) = daemon::connect(&state).await.unwrap();
         overlay
             .send(Message::Text(
                 json!({"type":"join_party","name":"Test","seat":0}).to_string(),
@@ -584,16 +462,7 @@ mod tests {
         let player = daemon::wait_for_new_player(&mut overlay, &Default::default())
             .await
             .unwrap();
-        let (mut observer, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .unwrap();
-        observer
-            .send(Message::Text(
-                json!({"type":"hello","role":"overlay"}).to_string(),
-            ))
-            .await
-            .unwrap();
-        let party = daemon::read_welcome(&mut observer).await.unwrap();
+        let party = daemon::party(&state).await.unwrap();
         let advertised = controls(&party).unwrap();
         assert_eq!(advertised["settings"]["items"]["kind"], "toggle");
         assert_eq!(

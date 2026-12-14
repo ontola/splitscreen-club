@@ -3,13 +3,12 @@ mod companion;
 pub(crate) mod discovery;
 pub(crate) mod live;
 pub(crate) mod settings;
-use crate::{daemon, join_session, JoinSessionRequest, Profile, SharedState};
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::{daemon, profiles, Profile, SharedState};
+#[cfg(test)]
+use axum::Json;
+#[cfg(test)]
 use futures_util::SinkExt;
-use gamenight_protocol::{ClientMessage, PlayerId, Role};
+use gamenight_protocol::{ClientMessage, PartySnapshot, PlayerId};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -22,6 +21,47 @@ pub(crate) struct Seat {
     pub(crate) player: String,
     pub(crate) revision: u64,
 }
+impl Seat {
+    /// Check both parts of a relayed request before acting on it. The studio
+    /// tracks unlinks and the daemon knows who currently occupies each seat.
+    async fn connect(
+        &self,
+        state: &SharedState,
+    ) -> Result<(daemon::DaemonWs, PartySnapshot, PlayerId), &'static str> {
+        let player = PlayerId(uuid::Uuid::parse_str(&self.player).map_err(|_| "Invalid player")?);
+        let addr = {
+            let local = state.lock().unwrap();
+            if local
+                .link_revisions
+                .get(&player)
+                .copied()
+                .unwrap_or_default()
+                != self.revision
+            {
+                return Err("Player link changed");
+            }
+            local.daemon_addr.clone()
+        };
+        let mut ws = daemon::open_overlay(&addr)
+            .await
+            .map_err(|error| match error {
+                daemon::DaemonError::Unavailable => "Host unavailable",
+                _ => "Host disconnected",
+            })?;
+        let party = daemon::read_welcome(&mut ws)
+            .await
+            .map_err(|_| "Host did not reply")?;
+        if !party
+            .seats
+            .iter()
+            .any(|s| s.index == self.index && s.occupant.player_id() == Some(player))
+        {
+            return Err("Player left or changed seat");
+        }
+        Ok((ws, party, player))
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct Bridge {
     origin: String,
@@ -586,23 +626,10 @@ impl Bridge {
         state: &SharedState,
     ) -> Option<(Vec<Seat>, gamenight_protocol::PartySnapshot, Option<String>)> {
         let addr = state.lock().ok()?.daemon_addr.clone();
-        let (mut ws, _) = tokio::time::timeout(
-            Duration::from_secs(3),
-            tokio_tungstenite::connect_async(format!("ws://{addr}")),
-        )
-        .await
-        .ok()?
-        .ok()?;
-        ws.send(tokio_tungstenite::tungstenite::Message::Text(
-            ClientMessage::Hello {
-                role: Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .ok()?;
+        let mut ws = tokio::time::timeout(Duration::from_secs(3), daemon::open_overlay(&addr))
+            .await
+            .ok()?
+            .ok()?;
         let (party, store_agent) = daemon::read_welcome_with_agent(&mut ws).await.ok()?;
         let _ = ws.close(None).await;
         let local = state.lock().ok()?;
@@ -820,19 +847,10 @@ impl Bridge {
                         },
                     );
                 }
-                let result = join_session(
-                    Path(id),
-                    State(state.clone()),
-                    Json(JoinSessionRequest {
-                        link_revision: u.seat.revision,
-                        claim: Some(player),
-                        seat: None,
-                    }),
-                )
-                .await;
-                if result.as_ref().is_ok_and(|response| {
-                    response.0["status"] == "claimed" || response.0["status"] == "joined"
-                }) {
+                if profiles::claim(&state, &id, player, u.seat.revision)
+                    .await
+                    .is_ok()
+                {
                     applied.insert(u.account.clone(), (u.seat.clone(), u.profile_revision));
                 }
             }
@@ -845,7 +863,7 @@ impl Bridge {
                 )
             };
             for player in vacant {
-                crate::anonymize_player(&addr, player).await;
+                profiles::anonymize_player(&addr, player).await;
             }
             // A phone that asked to play on its own gets a player first; the
             // cloud links it once a poll has reported that player's seat.
@@ -934,21 +952,22 @@ impl Bridge {
                 self.refresh.notify_one();
             }
             if let Some(selection) = &updates.selection {
+                // Both the host roster and the latest cloud update must agree
+                // on the player, seat and link revision for every request.
+                let sender = updates
+                    .updates
+                    .iter()
+                    .find(|update| update.seat == selection.seat)
+                    .filter(|_| seats.contains(&selection.seat));
                 if selection.game_command.is_some() {
                     // A request may take a minute (live control); polls go on.
                     if receipt.as_ref().and_then(|r| r["id"].as_str()) != Some(&selection.id)
                         && running.as_ref().is_none_or(|(id, _)| *id != selection.id)
                     {
-                        if seats.contains(&selection.seat)
-                            && updates.updates.iter().any(|u| u.seat == selection.seat)
-                        {
+                        if let Some(sender) = sender {
                             let (bridge, state, selection) =
                                 (self.clone(), state.clone(), selection.clone());
-                            let asker = updates
-                                .updates
-                                .iter()
-                                .find(|u| u.seat == selection.seat)
-                                .map(|u| format!("account:{}", u.account));
+                            let asker = format!("account:{}", sender.account);
                             running = Some((
                                 selection.id.clone(),
                                 tokio::spawn(async move {
@@ -956,7 +975,7 @@ impl Bridge {
                                         &state,
                                         &selection,
                                         Some(&bridge),
-                                        asker.as_deref(),
+                                        Some(&asker),
                                     )
                                     .await
                                 }),
@@ -968,9 +987,7 @@ impl Bridge {
                     }
                 } else if selection.command.is_some() {
                     if receipt.as_ref().and_then(|r| r["id"].as_str()) != Some(&selection.id) {
-                        let result = if seats.contains(&selection.seat)
-                            && updates.updates.iter().any(|u| u.seat == selection.seat)
-                        {
+                        let result = if sender.is_some() {
                             settings::apply(&state, selection).await
                         } else {
                             Err("Player is no longer linked to this room".into())
@@ -979,8 +996,7 @@ impl Bridge {
                             "message":match result {Ok(())=>"Host accepted the settings. They take effect at the time specified by the game.".to_string(),Err(e)=>e}}));
                     }
                 } else if acknowledged.as_ref() != Some(&selection.id)
-                    && seats.contains(&selection.seat)
-                    && updates.updates.iter().any(|u| u.seat == selection.seat)
+                    && sender.is_some()
                     && discovery::apply(&state, selection).await
                 {
                     acknowledged = Some(selection.id.clone());
@@ -1107,12 +1123,7 @@ async fn deliver(state: &SharedState, message: ClientMessage) -> bool {
     let Ok((mut ws, _)) = daemon::connect(state).await else {
         return false;
     };
-    let sent = ws
-        .send(tokio_tungstenite::tungstenite::Message::Text(
-            message.to_json(),
-        ))
-        .await
-        .is_ok();
+    let sent = daemon::send(&mut ws, message).await.is_ok();
     let _ = ws.close(None).await;
     sent
 }

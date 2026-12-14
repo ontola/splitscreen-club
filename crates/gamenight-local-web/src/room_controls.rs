@@ -7,7 +7,7 @@
 //! phone screens). It never names a player itself, so it can only act as the
 //! character it is driving.
 use crate::{
-    cloud::{discovery, settings, Seat},
+    cloud::{discovery, settings},
     daemon, playlist, SharedState,
 };
 use axum::{
@@ -16,25 +16,44 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use futures_util::{SinkExt, StreamExt};
-use gamenight_protocol::{ClientMessage, GameId, PartySnapshot, ServerMessage};
+#[cfg(test)]
+use futures_util::SinkExt;
+use futures_util::StreamExt;
+use gamenight_protocol::{ClientMessage, GameId, PartySnapshot, PlayerId, ServerMessage};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio_tungstenite::tungstenite::Message;
 
-/// The seat the player bound to `profile` sits in, if they are still seated.
-pub(crate) fn seat(state: &SharedState, party: &PartySnapshot, profile: &str) -> Option<Seat> {
-    let local = state.lock().ok()?;
-    let id = *local.bindings.get(profile)?;
-    let seat = party
+/// LAN requests identify a local profile. Keep the player ID typed here.
+pub(crate) fn linked_player(
+    state: &SharedState,
+    party: &PartySnapshot,
+    profile: &str,
+) -> Option<PlayerId> {
+    let player = *state.lock().ok()?.bindings.get(profile)?;
+    party
         .seats
         .iter()
-        .find(|s| s.occupant.player_id() == Some(id))?;
-    Some(Seat {
-        index: seat.index,
-        player: id.0.to_string(),
-        revision: *local.link_revisions.get(&id).unwrap_or(&0),
-    })
+        .any(|seat| seat.occupant.player_id() == Some(player))
+        .then_some(player)
+}
+
+async fn connect_player(
+    state: &SharedState,
+    profile: &str,
+) -> Result<(daemon::DaemonWs, PartySnapshot, PlayerId), StatusCode> {
+    let (ws, party) = daemon::connect(state).await?;
+    let player = linked_player(state, &party, profile).ok_or(StatusCode::FORBIDDEN)?;
+    Ok((ws, party, player))
+}
+
+async fn player_party(
+    state: &SharedState,
+    profile: &str,
+) -> Result<(PartySnapshot, PlayerId), StatusCode> {
+    let party = daemon::party(state).await?;
+    let player = linked_player(state, &party, profile).ok_or(StatusCode::FORBIDDEN)?;
+    Ok((party, player))
 }
 
 #[derive(Deserialize)]
@@ -52,34 +71,10 @@ pub(crate) async fn games(
     State(state): State<SharedState>,
     Query(query): Query<ProfileQuery>,
 ) -> Result<Json<Value>, StatusCode> {
-    let party = daemon::party(&state).await?;
-    seat(&state, &party, &query.profile).ok_or(StatusCode::FORBIDDEN)?;
-    let title = |id: &str| {
-        party
-            .library
-            .iter()
-            .find(|g| g.id.0 == id)
-            .map(|g| g.title.clone())
-            .or_else(|| {
-                party
-                    .installs
-                    .iter()
-                    .find(|i| i.game.0 == id)
-                    .map(|i| i.title.clone())
-            })
-    };
-    let mut view = discovery::snapshot(&party, &None);
-    let games: Vec<Value> = view["games"]
-        .as_array_mut()
-        .map(std::mem::take)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|g| {
-            let id = g["id"].as_str().unwrap_or_default();
-            json!({"id": id, "title": title(id), "selectable": g["selectable"], "state": g["state"], "failure": g["failure"]})
-        })
-        .collect();
-    Ok(Json(json!({ "games": games })))
+    let (party, _) = player_party(&state, &query.profile).await?;
+    let mut view = json!({});
+    view["games"] = discovery::games(&party, discovery::GameView::Phone);
+    Ok(Json(view))
 }
 
 /// `GET /api/activity?profile=…`: the room log, oldest first, for a player
@@ -88,8 +83,7 @@ pub(crate) async fn activity(
     State(state): State<SharedState>,
     Query(query): Query<ProfileQuery>,
 ) -> Result<Json<Value>, StatusCode> {
-    let party = daemon::party(&state).await?;
-    seat(&state, &party, &query.profile).ok_or(StatusCode::FORBIDDEN)?;
+    let (party, _) = player_party(&state, &query.profile).await?;
     Ok(Json(json!({ "entries": party.activity })))
 }
 
@@ -114,8 +108,7 @@ pub(crate) async fn get_actions(
     State(state): State<SharedState>,
     Query(query): Query<ProfileQuery>,
 ) -> Result<Json<Option<Value>>, StatusCode> {
-    let party = daemon::party(&state).await?;
-    seat(&state, &party, &query.profile).ok_or(StatusCode::FORBIDDEN)?;
+    let (party, _) = player_party(&state, &query.profile).await?;
     Ok(Json(actions_for(&party)))
 }
 
@@ -134,52 +127,60 @@ pub(crate) async fn trigger_action(
     State(state): State<SharedState>,
     Json(request): Json<ActionRequest>,
 ) -> Response {
-    let (mut ws, party) = match daemon::connect(&state).await {
+    let (ws, party, player_id) = match connect_player(&state, &request.profile).await {
         Ok(connected) => connected,
         Err(status) => return status.into_response(),
-    };
-    let Some(seat) = seat(&state, &party, &request.profile) else {
-        return StatusCode::FORBIDDEN.into_response();
-    };
-    let Ok(uuid) = uuid::Uuid::parse_str(&seat.player) else {
-        return StatusCode::FORBIDDEN.into_response();
     };
     let logged = party.activity.last().map(|e| e.id);
     let message = ClientMessage::TriggerAction {
         game: GameId(request.game),
-        player_id: gamenight_protocol::PlayerId(uuid),
+        player_id,
         key: request.key,
     };
-    if ws.send(Message::Text(message.to_json())).await.is_err() {
-        return StatusCode::BAD_GATEWAY.into_response();
+    // The press is in the log once the host passed it on.
+    match confirmed_change(ws, message, daemon::REPLY_TIMEOUT * 2, |updated| {
+        updated.activity.last().map(|e| e.id) != logged
+    })
+    .await
+    {
+        Ok(_) => Json(json!({ "ok": true })).into_response(),
+        Err(response) => response,
     }
-    let result = tokio::time::timeout(daemon::REPLY_TIMEOUT * 2, async {
+}
+
+fn conflict(message: &str) -> Response {
+    (StatusCode::CONFLICT, Json(json!({ "error": message }))).into_response()
+}
+
+/// Actions and personal settings report a refusal with the daemon's own
+/// explanation. Unrelated broadcasts do not confirm the change.
+async fn confirmed_change(
+    mut ws: daemon::DaemonWs,
+    command: ClientMessage,
+    timeout: std::time::Duration,
+    confirmed: impl Fn(&PartySnapshot) -> bool,
+) -> Result<PartySnapshot, Response> {
+    tokio::time::timeout(timeout, async {
+        daemon::send(&mut ws, command)
+            .await
+            .map_err(|_| StatusCode::BAD_GATEWAY.into_response())?;
         while let Some(Ok(message)) = ws.next().await {
             let Message::Text(text) = message else {
                 continue;
             };
             match serde_json::from_str::<ServerMessage>(&text) {
-                Ok(ServerMessage::Error { message }) => return Err(message),
-                // The press is in the log once the host passed it on.
-                Ok(ServerMessage::PartyState { party })
-                    if party.activity.last().map(|e| e.id) != logged =>
-                {
+                Ok(ServerMessage::Error { message }) => return Err(conflict(&message)),
+                Ok(ServerMessage::PartyState { party }) if confirmed(&party) => {
                     let _ = ws.close(None).await;
-                    return Ok(());
+                    return Ok(party);
                 }
                 _ => {}
             }
         }
-        Err("Host disconnected".to_string())
+        Err(conflict("Host disconnected"))
     })
-    .await;
-    match result {
-        Ok(Ok(())) => Json(json!({ "ok": true })).into_response(),
-        Ok(Err(message)) => {
-            (StatusCode::CONFLICT, Json(json!({ "error": message }))).into_response()
-        }
-        Err(_) => StatusCode::GATEWAY_TIMEOUT.into_response(),
-    }
+    .await
+    .map_err(|_| StatusCode::GATEWAY_TIMEOUT.into_response())?
 }
 
 #[derive(Deserialize)]
@@ -195,43 +196,21 @@ pub(crate) async fn queue(
     State(state): State<SharedState>,
     Json(request): Json<QueueRequest>,
 ) -> Result<Json<playlist::View>, StatusCode> {
-    let (mut ws, party) = daemon::connect(&state).await?;
-    seat(&state, &party, &request.profile).ok_or(StatusCode::FORBIDDEN)?;
-    let playable = discovery::snapshot(&party, &None)["games"]
-        .as_array()
-        .is_some_and(|games| {
-            games
-                .iter()
-                .any(|g| g["id"] == request.game.as_str() && g["selectable"] == true)
-        });
-    if !playable {
+    let (mut ws, party, _) = connect_player(&state, &request.profile).await?;
+    if !discovery::is_selectable(&party, &request.game) {
         return Err(StatusCode::CONFLICT);
     }
     let game = GameId(request.game);
-    ws.send(Message::Text(
-        ClientMessage::QueueGame {
-            game: game.clone(),
-            first: false,
-        }
-        .to_json(),
-    ))
-    .await
-    .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let command = ClientMessage::QueueGame {
+        game: game.clone(),
+        first: false,
+    };
     tokio::time::timeout(daemon::REPLY_TIMEOUT * 2, async {
-        while let Some(message) = ws.next().await {
-            let Message::Text(text) = message.map_err(|_| StatusCode::BAD_GATEWAY)? else {
-                continue;
-            };
-            match serde_json::from_str::<ServerMessage>(&text) {
-                Ok(ServerMessage::PartyState { party }) if party.playlist.is_queued(&game) => {
-                    let _ = ws.close(None).await;
-                    return Ok(Json(party.into()));
-                }
-                Ok(ServerMessage::Error { .. }) => return Err(StatusCode::CONFLICT),
-                _ => {}
-            }
-        }
-        Err(StatusCode::BAD_GATEWAY)
+        let party =
+            daemon::update_playlist(&mut ws, command, |party| party.playlist.is_queued(&game))
+                .await?;
+        let _ = ws.close(None).await;
+        Ok(Json(party.into()))
     })
     .await
     .map_err(|_| StatusCode::GATEWAY_TIMEOUT)?
@@ -253,26 +232,26 @@ pub(crate) async fn next(
     State(state): State<SharedState>,
     Json(request): Json<NextRequest>,
 ) -> Result<Json<playlist::View>, StatusCode> {
-    let party = daemon::party(&state).await?;
-    let seat = seat(&state, &party, &request.profile).ok_or(StatusCode::FORBIDDEN)?;
-    let selection = discovery::Selection {
-        command: None,
-        edit: None,
-        game_command: None,
-        id: uuid::Uuid::new_v4().to_string(),
-        game: request.game,
-        seat,
-        expires: std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs()
-            + 30,
-        start: request.start,
-    };
-    if !discovery::apply(&state, &selection).await {
-        return Err(StatusCode::CONFLICT);
-    }
-    playlist::get(State(state)).await
+    play_next(&state, &request.profile, &request.game, request.start)
+        .await
+        .map(Json)
+}
+
+pub(crate) async fn play_next(
+    state: &SharedState,
+    profile: &str,
+    game: &str,
+    start: bool,
+) -> Result<playlist::View, StatusCode> {
+    let (ws, party, _) = connect_player(state, profile).await?;
+    tokio::time::timeout(
+        daemon::REPLY_TIMEOUT * 3,
+        discovery::select_next(ws, party, game, start),
+    )
+    .await
+    .map_err(|_| StatusCode::CONFLICT)?
+    .map(playlist::View::from)
+    .map_err(|_| StatusCode::CONFLICT)
 }
 
 /// `GET /api/settings?profile=…[&game=…]`: the match settings of the game
@@ -282,8 +261,7 @@ pub(crate) async fn get_settings(
     State(state): State<SharedState>,
     Query(query): Query<ProfileQuery>,
 ) -> Result<Json<Option<Value>>, StatusCode> {
-    let party = daemon::party(&state).await?;
-    seat(&state, &party, &query.profile).ok_or(StatusCode::FORBIDDEN)?;
+    let (party, _) = player_party(&state, &query.profile).await?;
     Ok(Json(settings::controls_for(&party, query.game.as_deref())))
 }
 
@@ -293,11 +271,7 @@ pub(crate) async fn get_player_settings(
     State(state): State<SharedState>,
     Query(query): Query<ProfileQuery>,
 ) -> Result<Json<Option<Value>>, StatusCode> {
-    let party = daemon::party(&state).await?;
-    let seat = seat(&state, &party, &query.profile).ok_or(StatusCode::FORBIDDEN)?;
-    let player = gamenight_protocol::PlayerId(
-        uuid::Uuid::parse_str(&seat.player).map_err(|_| StatusCode::FORBIDDEN)?,
-    );
+    let (party, player) = player_party(&state, &query.profile).await?;
     Ok(Json(settings::player_controls(
         &party,
         query.game.as_deref(),
@@ -320,78 +294,30 @@ pub(crate) async fn set_player_setting(
     State(state): State<SharedState>,
     Json(request): Json<PlayerSettingRequest>,
 ) -> Response {
-    let party = match daemon::party(&state).await {
-        Ok(party) => party,
+    let (ws, _, player) = match connect_player(&state, &request.profile).await {
+        Ok(connected) => connected,
         Err(status) => return status.into_response(),
     };
-    let Some(seat) = seat(&state, &party, &request.profile) else {
-        return StatusCode::FORBIDDEN.into_response();
+    let game = GameId(request.game);
+    let command = ClientMessage::SetPlayerSetting {
+        game: Some(game.clone()),
+        player_id: player,
+        key: request.key.clone(),
+        value: request.value.clone(),
     };
-    let Ok(uuid) = uuid::Uuid::parse_str(&seat.player) else {
-        return StatusCode::FORBIDDEN.into_response();
-    };
-    let player = gamenight_protocol::PlayerId(uuid);
-    let addr = state.lock().unwrap().daemon_addr.clone();
-    let game = GameId(request.game.clone());
-    let result = tokio::time::timeout(daemon::REPLY_TIMEOUT * 3, async {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .map_err(|_| "Host unavailable".to_string())?;
-        ws.send(Message::Text(
-            ClientMessage::Hello {
-                role: gamenight_protocol::Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .map_err(|_| "Host disconnected".to_string())?;
-        daemon::read_welcome(&mut ws)
-            .await
-            .map_err(|_| "Host did not reply".to_string())?;
-        ws.send(Message::Text(
-            ClientMessage::SetPlayerSetting {
-                game: Some(game.clone()),
-                player_id: player,
-                key: request.key.clone(),
-                value: request.value.clone(),
-            }
-            .to_json(),
-        ))
-        .await
-        .map_err(|_| "Host disconnected".to_string())?;
-        while let Some(Ok(Message::Text(text))) = ws.next().await {
-            match serde_json::from_str::<ServerMessage>(&text) {
-                Ok(ServerMessage::Error { message }) => return Err(message),
-                Ok(ServerMessage::PartyState { party }) => {
-                    let set = party.settings.iter().any(|s| {
-                        s.game == game
-                            && s.players.get(&player).and_then(|v| v.get(&request.key))
-                                == Some(&request.value)
-                    });
-                    if set {
-                        let _ = ws.close(None).await;
-                        return Ok(party);
-                    }
-                }
-                _ => {}
-            }
-        }
-        Err("Host disconnected".to_string())
+    let result = confirmed_change(ws, command, daemon::REPLY_TIMEOUT * 3, |party| {
+        party.settings.iter().any(|s| {
+            s.game == game
+                && s.players
+                    .get(&player)
+                    .and_then(|values| values.get(&request.key))
+                    == Some(&request.value)
+        })
     })
     .await;
     match result {
-        Ok(Ok(party)) => Json(settings::player_controls(
-            &party,
-            Some(&request.game),
-            player,
-        ))
-        .into_response(),
-        Ok(Err(message)) => {
-            (StatusCode::CONFLICT, Json(json!({ "error": message }))).into_response()
-        }
-        Err(_) => StatusCode::GATEWAY_TIMEOUT.into_response(),
+        Ok(party) => Json(settings::player_controls(&party, Some(&game.0), player)).into_response(),
+        Err(response) => response,
     }
 }
 
@@ -412,20 +338,25 @@ pub(crate) async fn set_settings(
     State(state): State<SharedState>,
     Json(request): Json<SettingsRequest>,
 ) -> Response {
-    let party = match daemon::party(&state).await {
-        Ok(party) => party,
+    let (ws, party, player) = match connect_player(&state, &request.profile).await {
+        Ok(connected) => connected,
         Err(status) => return status.into_response(),
     };
-    let Some(seat) = seat(&state, &party, &request.profile) else {
-        return StatusCode::FORBIDDEN.into_response();
-    };
-    match settings::control(&state, &seat, request.game.as_deref(), &request.command).await {
-        Ok(()) => Json(settings::controls_for(
+    let change = settings::control(
+        ws,
+        &party,
+        player,
+        request.game.as_deref(),
+        &request.command,
+    );
+    match tokio::time::timeout(daemon::REPLY_TIMEOUT * 3, change).await {
+        Err(_) => conflict("Host confirmation timed out"),
+        Ok(Err(message)) => conflict(&message),
+        Ok(Ok(())) => Json(settings::controls_for(
             &daemon::party(&state).await.unwrap_or(party),
             request.game.as_deref(),
         ))
         .into_response(),
-        Err(message) => (StatusCode::CONFLICT, Json(json!({ "error": message }))).into_response(),
     }
 }
 
@@ -433,26 +364,8 @@ pub(crate) async fn set_settings(
 mod tests {
     use super::*;
     use crate::ServerState;
-    use gamenight_protocol::{PlayerId, Role};
-    use std::sync::{Arc, Mutex};
 
-    async fn overlay(addr: &str) -> daemon::DaemonWs {
-        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
-            .await
-            .unwrap();
-        ws.send(Message::Text(
-            ClientMessage::Hello {
-                role: Role::Overlay,
-                game: None,
-                token: None,
-            }
-            .to_json(),
-        ))
-        .await
-        .unwrap();
-        daemon::read_welcome(&mut ws).await.unwrap();
-        ws
-    }
+    use std::sync::{Arc, Mutex};
 
     /// A daemon with a connected game "test" that declared settings, an
     /// unplayable "elsewhere", and one seated player bound to profile "phone".
@@ -495,7 +408,7 @@ mod tests {
         ))
         .await
         .unwrap();
-        let mut seated = overlay(&addr).await;
+        let (mut seated, _) = daemon::connect(&state).await.unwrap();
         seated
             .send(Message::Text(
                 json!({"type":"join_party","name":"Phone","seat":0}).to_string(),

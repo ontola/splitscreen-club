@@ -1,11 +1,9 @@
 //! Tells the daemon which players have a linked phone, so it can count
 //! phones for games played on them (`PlayWith`). The bindings live here,
 //! whichever way a phone joined (LAN or cloud); the daemon only sees players.
-use crate::SharedState;
-use futures_util::SinkExt;
+use crate::{daemon, SharedState};
 use gamenight_protocol::{ClientMessage, PartySnapshot, PlayerId};
 use std::time::Duration;
-use tokio_tungstenite::tungstenite::Message;
 
 /// The linked phones of seated players, in the order the daemon keeps them.
 pub(crate) fn linked(state: &SharedState, party: &PartySnapshot) -> Vec<PlayerId> {
@@ -89,16 +87,15 @@ pub async fn watch(state: SharedState) {
 }
 
 async fn send(state: &SharedState, players: Vec<PlayerId>) -> Result<(), axum::http::StatusCode> {
-    let (mut ws, _) = crate::daemon::connect(state).await?;
-    ws.send(Message::Text(
+    let (mut ws, _) = daemon::connect(state).await?;
+    daemon::send(
+        &mut ws,
         ClientMessage::SetPhones {
             players: players.clone(),
-        }
-        .to_json(),
-    ))
-    .await
-    .map_err(|_| axum::http::StatusCode::BAD_GATEWAY)?;
-    let acknowledged = crate::daemon::wait_for_phones(&mut ws, &players).await;
+        },
+    )
+    .await?;
+    let acknowledged = daemon::wait_for_phones(&mut ws, &players).await;
     let _ = ws.close(None).await;
     acknowledged.map_err(axum::http::StatusCode::from)
 }
@@ -134,19 +131,18 @@ pub(crate) async fn create(
             .filter(|s| !s.is_empty())
             .map(String::from)
     };
-    let (mut ws, party) = crate::daemon::connect(state).await?;
+    let (mut ws, party) = daemon::connect(state).await?;
     let existing = party.players.iter().map(|p| p.id).collect();
-    ws.send(Message::Text(
+    daemon::send(
+        &mut ws,
         ClientMessage::JoinPhonePlayer {
             name: text("display_name").unwrap_or_else(|| "Player".into()),
             color: text("preferred_color"),
             avatar: text("avatar"),
-        }
-        .to_json(),
-    ))
-    .await
-    .map_err(|_| axum::http::StatusCode::BAD_GATEWAY)?;
-    let player = crate::daemon::wait_for_new_player(&mut ws, &existing).await;
+        },
+    )
+    .await?;
+    let player = daemon::wait_for_new_player(&mut ws, &existing).await;
     let _ = ws.close(None).await;
     let player = player.map_err(axum::http::StatusCode::from)?;
     state.lock().unwrap().phone_players.insert(player, false);
@@ -155,14 +151,10 @@ pub(crate) async fn create(
 
 /// Takes a phone-only player out again when its phone never linked.
 pub(crate) async fn remove(state: &SharedState, player_id: PlayerId) {
-    let Ok((mut ws, _)) = crate::daemon::connect(state).await else {
+    let Ok((mut ws, _)) = daemon::connect(state).await else {
         return;
     };
-    let _ = ws
-        .send(Message::Text(
-            ClientMessage::LeaveParty { player_id }.to_json(),
-        ))
-        .await;
+    let _ = daemon::send(&mut ws, ClientMessage::LeaveParty { player_id }).await;
     let _ = ws.close(None).await;
 }
 
