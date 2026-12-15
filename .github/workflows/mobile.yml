@@ -247,7 +247,17 @@ jobs:
       - name: Build signed Play App Bundle
         env:
           GAMENIGHT_KEYSTORE_PASSWORD: ${{ secrets.GAMENIGHT_KEYSTORE_PASSWORD }}
-        run: flutter build appbundle --release --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }} --dart-define=GAMENIGHT_PLAY_STORE=true
+          MOBILE_SENTRY_DSN: ${{ vars.MOBILE_SENTRY_DSN }}
+        run: |
+          if [ -z "$MOBILE_SENTRY_DSN" ]; then
+            echo "Sentry is disabled for this build (MOBILE_SENTRY_DSN is unset)." >> "$GITHUB_STEP_SUMMARY"
+          elif ! [[ "$MOBILE_SENTRY_DSN" =~ ^https://[a-zA-Z0-9_-]+@[a-zA-Z0-9.-]+(:[0-9]+)?/[0-9]+$ ]]; then
+            echo "::error::Use the public project DSN for MOBILE_SENTRY_DSN."
+            exit 1
+          else
+            echo "Mobile Sentry DSN configured. Verify event delivery after installation." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          flutter build appbundle --release --dart-define="MOBILE_SENTRY_DSN=$MOBILE_SENTRY_DSN" --dart-define="MOBILE_BUILD=${{ github.run_number }}" --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }} --dart-define=GAMENIGHT_PLAY_STORE=true
       - name: Verify Play manifest has no APK installer permission
         run: |
           python3 - <<'PYTHON'
@@ -334,7 +344,18 @@ jobs:
           cp "$RUNNER_TEMP/ios-signing"/*.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/
       - name: Build the signed IPA
         if: steps.signing.outcome == 'success'
-        run: flutter build ipa --release --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --export-options-plist="$RUNNER_TEMP/ios-signing/ExportOptions.plist" --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
+        env:
+          MOBILE_SENTRY_DSN: ${{ vars.MOBILE_SENTRY_DSN }}
+        run: |
+          if [ -z "$MOBILE_SENTRY_DSN" ]; then
+            echo "Sentry is disabled for this build (MOBILE_SENTRY_DSN is unset)." >> "$GITHUB_STEP_SUMMARY"
+          elif ! [[ "$MOBILE_SENTRY_DSN" =~ ^https://[a-zA-Z0-9_-]+@[a-zA-Z0-9.-]+(:[0-9]+)?/[0-9]+$ ]]; then
+            echo "::error::Use the public project DSN for MOBILE_SENTRY_DSN."
+            exit 1
+          else
+            echo "Mobile Sentry DSN configured. Verify event delivery after installation." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          flutter build ipa --release --dart-define="MOBILE_SENTRY_DSN=$MOBILE_SENTRY_DSN" --dart-define="MOBILE_BUILD=${{ github.run_number }}" --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --export-options-plist="$RUNNER_TEMP/ios-signing/ExportOptions.plist" --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
       - name: Upload to TestFlight
         if: steps.signing.outcome == 'success'
         run: |
