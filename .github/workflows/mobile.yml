@@ -6,6 +6,12 @@ on:
   pull_request:
     paths: [mobile/**, .github/workflows/mobile.yml]
   workflow_dispatch:
+    inputs:
+      ios_version:
+        description: "Optional App Store version, e.g. 1.0. Leave empty for the normal TestFlight version."
+        type: string
+        required: false
+        default: ''
 concurrency:
   group: mobile-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -308,6 +314,17 @@ jobs:
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
+      - name: Choose iOS marketing version
+        env:
+          REQUESTED: ${{ inputs.ios_version }}
+        run: |
+          version="${REQUESTED:-0.1.${{ github.run_number }}}"
+          if ! [[ "$version" =~ ^[0-9]+[.][0-9]+([.][0-9]+)?$ ]]; then
+            echo "::error::Use a numeric iOS version like 1.0 or 1.0.1"
+            exit 1
+          fi
+          echo "IOS_MARKETING_VERSION=$version" >> "$GITHUB_ENV"
+          echo "iOS marketing version $version" >> "$GITHUB_STEP_SUMMARY"
       - name: Use Xcode 27
         run: |
           sudo xcode-select -s /Applications/Xcode_27.1.app
@@ -324,7 +341,7 @@ jobs:
       - run: flutter pub get
       - name: Build unsigned
         if: env.APP_STORE_CONNECT_PRIVATE_KEY == '' || github.ref != 'refs/heads/main'
-        run: flutter build ios --release --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --no-codesign --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
+        run: flutter build ios --release --build-name="$IOS_MARKETING_VERSION" --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --no-codesign --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
       - name: Create a certificate and profile for this run
         id: signing
         if: env.APP_STORE_CONNECT_PRIVATE_KEY != '' && github.ref == 'refs/heads/main'
@@ -355,7 +372,7 @@ jobs:
           else
             echo "Mobile Sentry DSN configured. Verify event delivery after installation." >> "$GITHUB_STEP_SUMMARY"
           fi
-          flutter build ipa --release --dart-define="MOBILE_SENTRY_DSN=$MOBILE_SENTRY_DSN" --dart-define="MOBILE_BUILD=${{ github.run_number }}" --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --export-options-plist="$RUNNER_TEMP/ios-signing/ExportOptions.plist" --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
+          flutter build ipa --release --build-name="$IOS_MARKETING_VERSION" --dart-define="MOBILE_SENTRY_DSN=$MOBILE_SENTRY_DSN" --dart-define="MOBILE_BUILD=${{ github.run_number }}" --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --export-options-plist="$RUNNER_TEMP/ios-signing/ExportOptions.plist" --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
       - name: Upload to TestFlight
         if: steps.signing.outcome == 'success'
         run: |

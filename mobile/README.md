@@ -351,3 +351,11 @@ after installation of the handlers and run once. Confirm the event in the
 intended project, environment `internal`, release `io.ontola.gamenight@<build>` and the
 team's notification. Check that the text of the probe is absent. Never ship
 the probe. A successful upload alone does not verify receipt of errors.
+
+### Selecting an App Store version
+
+For a review candidate, enter the version shown in the editable App Store
+record in `ios_version` when running the workflow manually. For example, enter
+`1.0` for the first 1.0 record. The build number stays automatic and Android
+is unchanged. An empty field preserves the ordinary TestFlight version.
+Check the version and build in App Store Connect after processing.
