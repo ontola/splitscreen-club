@@ -1,3 +1,5 @@
+> **15 december 2026** · De iOS-upload van [build 213](https://github.com/ontola/splitscreen-club/actions/runs/48783126566) is geslaagd. De onderstaande inrichting is historisch. De huidige repo is `ontola/splitscreen-club`. Gebruik de [mobiele handleiding](../../mobile/README.md#store-builds) en [conceptteksten](../../mobile/store-listing.md). Maak geen tweede app of sleutel aan op basis van deze oude takenlijst.
+
 # Handoff: TestFlight-setup voor de Splitscreen Club iOS-app
 
 ## Doel

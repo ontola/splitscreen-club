@@ -316,3 +316,46 @@ The app and website wordmark use the intro video's Bungee font and amber/lilac
 colours, bundled locally with its OFL licence. The web bootstrap shows that logo
 on the app background until Flutter paints its first frame, respects reduced
 motion and offers retry on a failed or unusually slow load.
+
+## Store builds
+
+Run [Mobile app](https://github.com/ontola/splitscreen-club/actions/workflows/mobile.yml)
+on `main`. Check the **Upload to Google Play internal testing** and **Upload to
+TestFlight** steps individually. A green APK or unsigned iOS job is insufficient.
+Use [Play status](https://github.com/ontola/splitscreen-club/actions/workflows/play-status.yml)
+to check the Play tracks. The permanent package on both stores is
+`io.ontola.gamenight`. The [App Store record](https://appstoreconnect.apple.com/apps/6824541366/distribution)
+is named SplitScreen.Club. Existing private reports and feedback remain separate
+from Sentry. The direct APK and web builds do not receive the store DSN.
+
+## Flutter error reports for internal distribution
+
+Set the repository Actions variable `MOBILE_SENTRY_DSN` to this app's public
+HTTPS project DSN after checking the privacy notice and both store disclosures.
+Use an app-specific project and configure alerts for new and regressed issues.
+A blank variable disables the integration. A configuration change requires a
+new binary. Do not put an API token or private key in a Dart define.
+
+The signed mobile build sends error types and up to twelve in-package source
+locations, app ID, OS, timestamp and build number. The endpoint also sees the
+source IP. Check IP handling and retention in Sentry. The reporter omits the
+exception text, raw stack, IDs of people or devices, logs, attachments and
+screens. It keeps no queue and allows at most ten events per launch, at least
+five seconds apart. It covers Flutter framework and uncaught main-isolate
+errors. Native crashes, background isolates and browser errors are outside
+its scope.
+
+For a smoke test, use a throwaway release build on a test device, add
+`captureMobileError(StateError('probe'), StackTrace.current);` immediately
+after installation of the handlers and run once. Confirm the event in the
+intended project, environment `internal`, release `io.ontola.gamenight@<build>` and the
+team's notification. Check that the text of the probe is absent. Never ship
+the probe. A successful upload alone does not verify receipt of errors.
+
+### Selecting an App Store version
+
+For a review candidate, enter the version shown in the editable App Store
+record in `ios_version` when running the workflow manually. For example, enter
+`1.0` for the first 1.0 record. The build number stays automatic and Android
+is unchanged. An empty field preserves the ordinary TestFlight version.
+Check the version and build in App Store Connect after processing.

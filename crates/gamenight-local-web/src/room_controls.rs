@@ -144,7 +144,7 @@ pub(crate) async fn trigger_action(
     .await
     {
         Ok(_) => Json(json!({ "ok": true })).into_response(),
-        Err(response) => response,
+        Err(response) => *response,
     }
 }
 
@@ -159,7 +159,7 @@ async fn confirmed_change(
     command: ClientMessage,
     timeout: std::time::Duration,
     confirmed: impl Fn(&PartySnapshot) -> bool,
-) -> Result<PartySnapshot, Response> {
+) -> Result<PartySnapshot, Box<Response>> {
     tokio::time::timeout(timeout, async {
         daemon::send(&mut ws, command)
             .await
@@ -169,7 +169,7 @@ async fn confirmed_change(
                 continue;
             };
             match serde_json::from_str::<ServerMessage>(&text) {
-                Ok(ServerMessage::Error { message }) => return Err(conflict(&message)),
+                Ok(ServerMessage::Error { message }) => return Err(Box::new(conflict(&message))),
                 Ok(ServerMessage::PartyState { party }) if confirmed(&party) => {
                     let _ = ws.close(None).await;
                     return Ok(party);
@@ -177,7 +177,7 @@ async fn confirmed_change(
                 _ => {}
             }
         }
-        Err(conflict("Host disconnected"))
+        Err(Box::new(conflict("Host disconnected")))
     })
     .await
     .map_err(|_| StatusCode::GATEWAY_TIMEOUT.into_response())?
@@ -317,7 +317,7 @@ pub(crate) async fn set_player_setting(
     .await;
     match result {
         Ok(party) => Json(settings::player_controls(&party, Some(&game.0), player)).into_response(),
-        Err(response) => response,
+        Err(response) => *response,
     }
 }
 

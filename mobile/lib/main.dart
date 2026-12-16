@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart' show ApiError;
+import 'mobile_sentry_stub.dart'
+    if (dart.library.io) 'mobile_sentry_io.dart';
 import 'app_update.dart';
 import 'app_state.dart';
 import 'push_notifications.dart';
@@ -75,6 +77,7 @@ Future<void> main() async {
     reports.captureError(error, stack);
     return false;
   };
+  installMobileSentry();
   reports.start();
   if (state.host != null || state.inHostedRoom) state.startPolling();
   final accountLoading = state.loadAccount();
