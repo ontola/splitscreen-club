@@ -44,6 +44,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Splitscreen Club"
         buildConfigField("boolean", "PLAY_STORE", playStore.toString())
         // The native host's library, when CI (or a local build) put it in
         // jniLibs; without it "Host on this phone" uses the browser host.
@@ -69,9 +70,26 @@ android {
         }
     }
 
+    // Only a build signed with the fixed key is `io.ontola.gamenight`. Every
+    // other build (debug, profile, and a local release with the debug key) is
+    // `io.ontola.gamenight.debug`, so it installs next to the Play or CI
+    // version instead of clashing with it: Android refuses to replace an app
+    // signed with another key, and Play can then no longer update it.
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Splitscreen Club (debug)"
+        }
+        matching { it.name == "profile" }.configureEach {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Splitscreen Club (debug)"
+        }
         release {
             signingConfig = signingConfigs.getByName(if (keystoreFile != null) "gamenight" else "debug")
+            if (keystoreFile == null) {
+                applicationIdSuffix = ".debug"
+                manifestPlaceholders["appLabel"] = "Splitscreen Club (debug)"
+            }
         }
     }
 }
