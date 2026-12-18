@@ -3,7 +3,9 @@ import Navigation from './Navigation.svelte';
 import { startRouter, navigate } from './router';
 import './toast.js';
 import PlaytestFeedback from './PlaytestFeedback.svelte';
+import { startAnalytics } from './analytics';
 import { signedIn, assistantUrl, playtestFeedback, guestRoom, guestToken } from './state';
+startAnalytics();
 const shell=document.getElementById('site-shell');
 if(shell){
   startRouter();
