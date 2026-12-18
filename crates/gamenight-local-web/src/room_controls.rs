@@ -154,6 +154,7 @@ fn conflict(message: &str) -> Response {
 
 /// Actions and personal settings report a refusal with the daemon's own
 /// explanation. Unrelated broadcasts do not confirm the change.
+#[allow(clippy::result_large_err)]
 async fn confirmed_change(
     mut ws: daemon::DaemonWs,
     command: ClientMessage,
