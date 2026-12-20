@@ -737,7 +737,10 @@ impl Bridge {
             let mut body = serde_json::json!({"seats":seats,"discovery":discovery,
             "idle":seat_idle(
                 &party.presence,
-                party.active_session.as_ref().is_some_and(|s| s.phase == gamenight_protocol::SessionPhase::Paused),
+                // Paused under the room (Back to the lobby) is not quiet: the
+                // room's own input keeps presence there (Joep, 20 December:
+                // four people in the room lost their profiles mid-evening).
+                !party.overlay_open && party.active_session.as_ref().is_some_and(|s| s.phase == gamenight_protocol::SessionPhase::Paused),
                 &seats,
                 &mut quiet,
                 std::time::Instant::now(),
@@ -833,6 +836,9 @@ impl Bridge {
                         .copied()
                         .filter(|old| *old != player)
                     {
+                        tracing::info!(
+                            "profile {id} left player {old:?}: the cloud moved it to another seat"
+                        );
                         local.bindings.remove(&id);
                         vacated.push(old);
                     }
@@ -863,6 +869,7 @@ impl Bridge {
                 )
             };
             for player in vacant {
+                tracing::info!("player {player:?} gets a guest name: no profile holds it any more");
                 profiles::anonymize_player(&addr, player).await;
             }
             // A phone that asked to play on its own gets a player first; the
@@ -1040,6 +1047,11 @@ fn retire_unreported(local: &mut crate::ServerState, updates: &[Update]) -> Vec<
         .collect();
     let mut vacated = Vec::new();
     for (id, player) in retired {
+        // Why a profile leaves a seat, for the host's log (Joep, 20 December:
+        // names went to guest names and the log said nothing).
+        tracing::info!(
+            "profile {id} left player {player:?}: the cloud no longer reports that account on this room (dropped as away, left in the app, or moved)"
+        );
         local.bindings.remove(&id);
         let revision = *local.link_revisions.get(&player).unwrap_or(&0);
         let taken_over = updates

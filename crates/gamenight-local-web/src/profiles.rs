@@ -150,6 +150,7 @@ pub(crate) async fn unlink(
 ) -> StatusCode {
     let addr = {
         let mut local = state.lock().unwrap();
+        tracing::info!("player {id:?} unlinked by its phone (Leave): it gets a guest name");
         local.bindings.retain(|_, player| *player != id);
         *local.link_revisions.entry(id).or_default() += 1;
         local.daemon_addr.clone()
@@ -161,19 +162,76 @@ pub(crate) async fn unlink(
     }
 }
 
+const GUEST_NAMES: [&str; 8] = [
+    "Rocket", "Panda", "Pickle", "Tiger", "Comet", "Disco", "Pixel", "Mango",
+];
+
+/// A guest name for a player whose profile left: one nobody else at the table
+/// has (Joep, 20 December: two players were both "Disco"), and not the
+/// player's own old name, starting at `start` in the list. With every name
+/// taken, a number tells them apart.
+fn guest_name(taken: &[&str], own: &str, start: usize) -> String {
+    let free = |n: &str| !taken.contains(&n) && n != own;
+    if let Some(name) = (0..GUEST_NAMES.len())
+        .map(|k| GUEST_NAMES[(start + k) % GUEST_NAMES.len()])
+        .find(|n| free(n))
+    {
+        return name.to_string();
+    }
+    let base = GUEST_NAMES[start % GUEST_NAMES.len()];
+    (2..)
+        .map(|n| format!("{base} {n}"))
+        .find(|n| free(n))
+        .expect("a free number")
+}
+
+#[cfg(test)]
+mod guest_tests {
+    use super::*;
+
+    #[test]
+    fn guest_names_are_unique_at_the_table() {
+        assert_eq!(guest_name(&["Disco"], "Joep", 5), "Pixel");
+        assert_eq!(
+            guest_name(&[], "Panda", 1),
+            "Pickle",
+            "never the player's own old name"
+        );
+        let all: Vec<&str> = GUEST_NAMES.to_vec();
+        assert_eq!(guest_name(&all, "Joep", 5), "Disco 2");
+        for start in 0..16 {
+            let mut table: Vec<String> = vec!["Panda".into(), "Pixel".into(), "Disco".into()];
+            let name = guest_name(
+                &table.iter().map(String::as_str).collect::<Vec<_>>(),
+                "Maarten",
+                start,
+            );
+            assert!(!table.contains(&name));
+            table.push(name);
+        }
+    }
+}
+
 pub(crate) async fn anonymize_player(addr: &str, player_id: PlayerId) -> bool {
     let deadline = daemon::REPLY_TIMEOUT * 2;
     let result = timeout(deadline, async {
         let (mut ws, party) = daemon::connect_at(addr).await.ok()?;
         let player = party.players.iter().find(|p| p.id == player_id)?;
-        let names = [
-            "Rocket", "Panda", "Pickle", "Tiger", "Comet", "Disco", "Pixel", "Mango",
-        ];
-        let mut index = uuid::Uuid::new_v4().as_bytes()[0] as usize % names.len();
-        if player.name == names[index] {
-            index = (index + 1) % names.len();
-        }
-        let name = names[index];
+        let taken: Vec<&str> = party
+            .players
+            .iter()
+            .filter(|p| p.id != player_id)
+            .map(|p| p.name.as_str())
+            .collect();
+        let name = guest_name(
+            &taken,
+            &player.name,
+            uuid::Uuid::new_v4().as_bytes()[0] as usize,
+        );
+        tracing::info!(
+            "player {player_id:?} was {:?}, now guest {name:?}",
+            player.name
+        );
         let skin_color = default_skin_color();
         daemon::send(
             &mut ws,
@@ -185,7 +243,7 @@ pub(crate) async fn anonymize_player(addr: &str, player_id: PlayerId) -> bool {
         .await
         .ok()?;
         let guest = Appearance {
-            name,
+            name: &name,
             avatar: "",
             skin_color: &skin_color,
         };
