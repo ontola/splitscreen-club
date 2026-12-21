@@ -291,16 +291,18 @@ class CloudApi {
         _browserCsrf = null;
       }
       if (response.statusCode >= 500) {
-        Diagnostics.failure(
-            'Cloud $method failed (HTTP ${response.statusCode})');
+        Diagnostics.failure('Cloud $method ${Diagnostics.route(target.path)} '
+            'failed (HTTP ${response.statusCode})');
       }
       return response;
     } on TimeoutException {
-      Diagnostics.failure('Cloud $method timed out');
+      Diagnostics.failure(
+          'Cloud $method ${Diagnostics.route(target.path)} timed out');
       throw const ApiError(
           'Splitscreen Club online did not answer. Check your internet.');
     } catch (_) {
-      Diagnostics.failure('Cloud $method connection failed');
+      Diagnostics.failure(
+          'Cloud $method ${Diagnostics.route(target.path)} connection failed');
       throw const ApiError(
           'Could not reach Splitscreen Club online. Check your internet.');
     }

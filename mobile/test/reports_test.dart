@@ -14,6 +14,29 @@ void main() {
     prefs = await SharedPreferences.getInstance();
   });
 
+  test('web stacks keep script positions and redact everything else', () {
+    const chrome = '\n'
+        '    at Object.a1 (https://splitscreen.club/app/main.dart.js:8291:1234567)\n'
+        '    at xT.gu (https://splitscreen.club/app/main.dart.js?v=3:147175:29)\n'
+        '    at https://splitscreen.club/app/main.dart.js:12:5\n'
+        '    at fetch (https://evil.example/login?token=abc 123456)';
+    expect(ReportService.redactStack(chrome).split('\n'), [
+      '',
+      '    at Object.a1 (app:///main.dart.js:8291:1234567)',
+      '    at xT.gu (app:///main.dart.js:147175:29)',
+      '    at app:///main.dart.js:12:5',
+      '    at fetch ([url] [code])',
+    ]);
+    const firefox = 'a1@https://splitscreen.club/app/main.dart.js:4:9\n'
+        'gu@http://192.168.1.5:8790/app/main.dart.js:7:2';
+    expect(ReportService.redactStack(firefox),
+        '    at a1 (app:///main.dart.js:4:9)\n    at gu (app:///main.dart.js:7:2)');
+    // Native Dart stacks only get the usual redaction.
+    expect(
+        ReportService.redactStack('#0 main (package:gamenight/main.dart:3:1)'),
+        '#0 main (package:gamenight/main.dart:3:1)');
+  });
+
   test(
       'browser feedback refreshes cookie CSRF and keeps credentials out of report data',
       () async {

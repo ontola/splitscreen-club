@@ -117,7 +117,7 @@ class ReportService {
       'id': id,
       'kind': 'error',
       'text': _limit(safe, 6000),
-      if (stack != null) 'stack': _limit(redact(stack.toString()), 12000),
+      if (stack != null) 'stack': _limit(redactStack(stack.toString()), 12000),
       'context': _context(),
     }).then((_) => flush()).catchError((Object _) {}));
   }
@@ -131,6 +131,25 @@ class ReportService {
       .replaceAll(RegExp(r'\b\d{6,8}\b'), '[code]')
       .replaceAll(
           RegExp(r'(?:[A-Za-z]:[\\/]|/home/|/Users/)[^\s)]+'), '[path]');
+
+  /// A frame in the app's own compiled script (web): Chrome's
+  /// `at name (https://host/app/main.dart.js:12:34)` or Firefox/Safari's
+  /// `name@https://host/app/main.dart.js:12:34`.
+  static final _scriptFrame = RegExp(
+      r'^\s*(?:at\s+)?(?:([\w$.<>\[\] ]*?)\s*[@(]\s*)?'
+      r'(?:https?://[^\s()@]*/)?(main\.dart\.m?js)(?:\?[^\s:()]*)?:(\d+):(\d+)\)?\s*$');
+
+  /// [redact] for a stack trace, but frames in the app's own script keep
+  /// their position (`app:///main.dart.js:line:column`). The server turns
+  /// those into a stack trace that Sentry maps back to Dart code with the
+  /// published source map. Other lines are redacted as usual.
+  static String redactStack(String stack) => stack.split('\n').map((line) {
+        final m = _scriptFrame.firstMatch(line);
+        if (m == null) return redact(line);
+        final name = (m[1] ?? '').trim();
+        final at = 'app:///${m[2]}:${m[3]}:${m[4]}';
+        return name.isEmpty ? '    at $at' : '    at $name ($at)';
+      }).join('\n');
 
   Future<void> _enqueue(Map<String, dynamic> report) {
     final operation = _writes.catchError((Object _) {}).then((_) async {
