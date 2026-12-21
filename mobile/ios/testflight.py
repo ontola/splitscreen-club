@@ -153,6 +153,10 @@ def prepare(out: Path) -> None:
     bundle = bundle_id()
     ensure_push_capability(bundle)
     delete_stale_signing()
+    # Named by hand on a workflow_dispatch run, after a 409 listed them.
+    for certificate in filter(None, os.environ.get("REVOKE_CERTIFICATES", "").replace(" ", "").split(",")):
+        print(f"Revoking certificate {certificate} as asked for this run")
+        call("DELETE", f"/certificates/{certificate}")
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     csr = (x509.CertificateSigningRequestBuilder()
