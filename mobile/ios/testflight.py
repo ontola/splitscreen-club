@@ -55,7 +55,20 @@ def token() -> str:
     return signing_input + "." + b64url(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
 
 
+class ApiError(Exception):
+    def __init__(self, method: str, path: str, code: int, text: str):
+        super().__init__(f"App Store Connect {method} {path}: {code} {text}")
+        self.code = code
+
+
 def call(method: str, path: str, body: dict | None = None) -> dict:
+    try:
+        return call_raising(method, path, body)
+    except ApiError as error:
+        sys.exit(str(error))
+
+
+def call_raising(method: str, path: str, body: dict | None = None) -> dict:
     request = urllib.request.Request(
         API + path, method=method,
         data=json.dumps(body).encode() if body is not None else None,
@@ -64,7 +77,7 @@ def call(method: str, path: str, body: dict | None = None) -> dict:
         with urllib.request.urlopen(request, timeout=60) as response:
             text = response.read()
     except urllib.error.HTTPError as error:
-        sys.exit(f"App Store Connect {method} {path}: {error.code} {error.read().decode()}")
+        raise ApiError(method, path, error.code, error.read().decode()) from None
     return json.loads(text) if text else {}
 
 
@@ -92,26 +105,67 @@ def ensure_push_capability(bundle: str) -> None:
     print("Push Notifications capability is enabled for the app bundle")
 
 
-def delete_stale_profiles() -> None:
-    """Profiles a cancelled run left behind."""
-    for profile in call("GET", "/profiles?filter[profileType]=IOS_APP_STORE&limit=200")["data"]:
-        if profile["attributes"]["name"].startswith(PROFILE_PREFIX):
-            call("DELETE", f"/profiles/{profile['id']}")
+def delete_stale_signing() -> None:
+    """Profiles and certificates a cancelled or failed run left behind.
+
+    Only one main run signs at a time (the workflow's concurrency group), so
+    every "GameNight CI" profile that exists now is stale. Its certificate is
+    one a CI run made: revoke it too, or Apple's cap on Distribution
+    certificates is reached and the next run fails with a 409.
+    """
+    profiles = call("GET", "/profiles?filter[profileType]=IOS_APP_STORE"
+                    "&include=certificates&limit=200")["data"]
+    for profile in profiles:
+        if not profile["attributes"]["name"].startswith(PROFILE_PREFIX):
+            continue
+        certificates = profile.get("relationships", {}).get("certificates", {}).get("data") or []
+        print(f"Deleting stale profile {profile['attributes']['name']}")
+        call("DELETE", f"/profiles/{profile['id']}")
+        for certificate in certificates:
+            print(f"Revoking its CI certificate {certificate['id']}")
+            try:
+                call_raising("DELETE", f"/certificates/{certificate['id']}")
+            except ApiError as error:
+                if error.code != 404:
+                    raise
+
+
+def describe_distribution_certificates() -> None:
+    """Explain a 409: which Distribution certificates fill the team's slots."""
+    used_by: dict[str, list[str]] = {}
+    for profile in call("GET", "/profiles?include=certificates&limit=200")["data"]:
+        for certificate in (profile.get("relationships", {}).get("certificates", {})
+                            .get("data") or []):
+            used_by.setdefault(certificate["id"], []).append(profile["attributes"]["name"])
+    print("Distribution certificates in this team (revoke one that no longer "
+          "signs anything in App Store Connect, then rerun):")
+    for kind in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
+        for certificate in call("GET", f"/certificates?filter[certificateType]={kind}&limit=200")["data"]:
+            attributes = certificate["attributes"]
+            profiles = ", ".join(used_by.get(certificate["id"], [])) or "no profiles"
+            print(f"  {certificate['id']} {kind} {attributes.get('displayName') or attributes.get('name')}"
+                  f" serial {attributes.get('serialNumber')} expires {attributes.get('expirationDate')}"
+                  f" ({profiles})")
 
 
 def prepare(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     bundle = bundle_id()
     ensure_push_capability(bundle)
-    delete_stale_profiles()
+    delete_stale_signing()
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     csr = (x509.CertificateSigningRequestBuilder()
            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "GameNight CI")]))
            .sign(key, hashes.SHA256()))
-    created = call("POST", "/certificates", {"data": {"type": "certificates", "attributes": {
-        "certificateType": "DISTRIBUTION",
-        "csrContent": csr.public_bytes(serialization.Encoding.PEM).decode()}}})["data"]
+    try:
+        created = call_raising("POST", "/certificates", {"data": {"type": "certificates", "attributes": {
+            "certificateType": "DISTRIBUTION",
+            "csrContent": csr.public_bytes(serialization.Encoding.PEM).decode()}}})["data"]
+    except ApiError as error:
+        if error.code == 409:
+            describe_distribution_certificates()
+        sys.exit(str(error))
     (out / "certificate-id").write_text(created["id"])
     cert = x509.load_der_x509_certificate(base64.b64decode(created["attributes"]["certificateContent"]))
     team = cert.subject.get_attributes_for_oid(NameOID.ORGANIZATIONAL_UNIT_NAME)[0].value
@@ -163,12 +217,20 @@ def prepare(out: Path) -> None:
 
 
 def cleanup(out: Path) -> None:
-    profile = out / "profile-id"
-    if profile.exists():
-        call("DELETE", f"/profiles/{profile.read_text()}")
-    certificate = out / "certificate-id"
-    if certificate.exists():
-        call("DELETE", f"/certificates/{certificate.read_text()}")
+    # Revoke the certificate even when deleting the profile fails: a leaked
+    # certificate is what blocks the next run.
+    failures = []
+    for name, path in (("profile-id", "/profiles/"), ("certificate-id", "/certificates/")):
+        file = out / name
+        if not file.exists():
+            continue
+        try:
+            call_raising("DELETE", path + file.read_text())
+        except ApiError as error:
+            if error.code != 404:
+                failures.append(str(error))
+    if failures:
+        sys.exit("\n".join(failures))
 
 
 if __name__ == "__main__":
