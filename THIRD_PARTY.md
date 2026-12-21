@@ -3,10 +3,9 @@
 ## Game Room lobby
 
 The Windows package's lobby is the Warp Game Room (`lobbies/warp-game-room/game-room.exe`),
-built from Ontola's own Warp engine. `lobbies/game-room` is the Godot version it was
-ported from (macOS packages, development); it runs with the unmodified Godot 4.5.2
-editor binary (MIT, `lobbies/game-room/GODOT-LICENSE.txt`). The fonts keep their SIL Open Font License notices next to them in
-`lobbies/game-room/assets/fonts`. Packages carry these notices in
+built from Ontola's own Warp engine (on macOS as the "Splitscreen Club Game Room" helper). The Godot
+version it was ported from was removed in December 2026. The Game Room's fonts (Bungee, Outfit) keep their SIL Open Font
+License notices in `web/fonts` (`OFL-Bungee.txt`, `OFL-Outfit.txt`). Packages carry these notices in
 `notices/game-room`.
 
 The Clubhouse lobby (`crates/lobby`, derived from Fish Folk: Jumpy, with the

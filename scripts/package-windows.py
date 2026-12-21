@@ -38,9 +38,8 @@ def main():
     room = stage / 'lobbies/warp-game-room'
     room.mkdir(parents=True)
     shutil.copy2(args.game_room / 'game-room.exe', room / 'game-room.exe')
-    fonts = repo / 'lobbies/game-room/assets/fonts'
     (stage / 'notices/game-room').mkdir(parents=True)
-    for notice in fonts.glob('*LICENSE*.txt'):
+    for notice in (repo / 'web/fonts').glob('OFL-*.txt'):
         shutil.copy2(notice, stage / 'notices/game-room' / notice.name)
     for name in ['LICENSE', 'THIRD_PARTY.md']:
         shutil.copy2(repo / name, stage / name)

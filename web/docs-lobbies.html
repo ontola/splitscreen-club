@@ -17,12 +17,12 @@ names, custom faces, guest joining, game selection, queueing and resume.</p>
 <h2 id="run-the-godot-example">Run the Godot example</h2>
 <p>Install Godot 4.5 or newer and the <a href="https://github.com/ontola/gamepad-party/blob/main/docs/development.md">development dependencies</a>.
 From the repository root:</p>
-<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">python scripts/run-local.py --lobby godot --godot /path/to/godot --shelf /path/to/games.json
+<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">python scripts/run-local.py --godot /path/to/godot --shelf /path/to/games.json
 </code></pre></div>
 <p>On Windows, pass the Godot executable path. With no shelf, the script supplies
-the terminal SDK demo. <code>--skip-build</code> reuses existing Rust binaries. The default
-lobby is the bundled Game Room (<code>--lobby game-room</code>); this option selects
-<code>godot-lobby</code>.</p>
+the terminal SDK demo. <code>--skip-build</code> reuses existing Rust binaries. With
+<code>--game-room /path/to/game-room</code> the script runs the Warp Game Room, the lobby
+the packages ship, instead of <code>godot-lobby</code>.</p>
 <p>Open <code>sdk/godot/project.godot</code> in the editor to change the example. Start it
 through the runtime to get an authenticated connection. Opening the project
 alone displays a connecting screen, not a synthetic party.</p>
@@ -300,7 +300,7 @@ OS media session; it does not provide a streaming service itself.</p>
 contains the current <code>code</code>, <code>join_url</code> and <code>qr_svg</code>; the URL uses the actual
 LAN host and web port for a local room, or the registered cloud room's origin.
 Do not build a QR from the lobby's WebSocket address. Unregistered rooms do not
-get a QR. <code>scripts/run-local.py --lobby godot</code> starts local-web automatically.</p>
+get a QR. <code>scripts/run-local.py</code> starts local-web automatically.</p>
 <p>The Godot view defaults to <code>http://127.0.0.1:7913</code>. Set <code>GAMENIGHT_LINKS_URL</code>
 only when running a different local-web bridge. Phone profiles waiting for
 pickup are returned in the same response. A local controller selects its
@@ -391,7 +391,7 @@ nonzero exit is “Game exited unexpectedly”. These states describe evidence, 
 user intent. Reconnecting games clear their issue and must prepare again before
 being shown as ready.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/lobbies.md">Edit this page</a><span data-source-fingerprint="e04a5e91ae6360bfee1dafcd020cd84f40824301674bccc94caa45fcc7ba6495">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/lobbies.md">Edit this page</a><span data-source-fingerprint="e6ecc83a24296da24f2b8072c87904a42f97b38826c272f8cad913e7edfa7f7b">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/unreal"><small>Previous</small>Unreal Engine</a><a href="/docs/c"><small>Next</small>C / C++</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#run-the-godot-example">Run the Godot example</a><a href="#talk-to-the-assistant">Talk to the assistant</a><a href="#queue-behaviour">Queue behaviour</a><a href="#register-a-replacement-lobby">Register a replacement lobby</a><a href="#state-and-commands">State and commands</a><a href="#minimal-godot-client">Minimal Godot client</a><a href="#input-and-screen-ownership">Input and screen ownership</a><a href="#faces-and-names">Faces and names</a><a href="#verification-and-current-limits">Verification and current limits</a><a href="#phone-joining-and-profile-pickup">Phone joining and profile pickup</a><a href="#game-settings-and-artwork">Game settings and artwork</a><a href="#choose-a-lobby-in-the-installed-app">Choose a lobby in the installed app</a><a href="#automated-coverage">Automated coverage</a><a href="#closed-games-and-failed-launches">Closed games and failed launches</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

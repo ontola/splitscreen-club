@@ -6,10 +6,13 @@ Use stable Rust, Python 3, and a native toolchain for the OS on which you play.
 
 ```sh
 sudo apt-get install build-essential pkg-config libudev-dev
-python3 scripts/run-local.py --godot /path/to/godot
+python3 scripts/run-local.py --game-room /path/to/game-room
 ```
 
-The default lobby is the Game Room (`lobbies/game-room`), which needs Godot 4.5
+`--game-room` runs the Warp Game Room, the lobby the packages ship (build it
+with `cargo build --release -p game-room` in
+[ontola/warp-game-engine](https://github.com/ontola/warp-game-engine)).
+Without it the script runs the SDK's Godot Living Room, which needs Godot 4.5
 (`--godot`, or `godot` on `PATH`). Use a desktop session and graphics drivers for the lobby. WSL can build and
 run protocol tests, but use the Windows build for Windows controllers.
 

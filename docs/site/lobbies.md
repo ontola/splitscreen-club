@@ -11,13 +11,13 @@ Install Godot 4.5 or newer and the [development dependencies](../development.md)
 From the repository root:
 
 ```sh
-python scripts/run-local.py --lobby godot --godot /path/to/godot --shelf /path/to/games.json
+python scripts/run-local.py --godot /path/to/godot --shelf /path/to/games.json
 ```
 
 On Windows, pass the Godot executable path. With no shelf, the script supplies
-the terminal SDK demo. `--skip-build` reuses existing Rust binaries. The default
-lobby is the bundled Game Room (`--lobby game-room`); this option selects
-`godot-lobby`.
+the terminal SDK demo. `--skip-build` reuses existing Rust binaries. With
+`--game-room /path/to/game-room` the script runs the Warp Game Room, the lobby
+the packages ship, instead of `godot-lobby`.
 
 Open `sdk/godot/project.godot` in the editor to change the example. Start it
 through the runtime to get an authenticated connection. Opening the project
@@ -303,7 +303,7 @@ The public local-web server supplies `GET /api/player-links`. Its `room`
 contains the current `code`, `join_url` and `qr_svg`; the URL uses the actual
 LAN host and web port for a local room, or the registered cloud room's origin.
 Do not build a QR from the lobby's WebSocket address. Unregistered rooms do not
-get a QR. `scripts/run-local.py --lobby godot` starts local-web automatically.
+get a QR. `scripts/run-local.py` starts local-web automatically.
 
 The Godot view defaults to `http://127.0.0.1:7913`. Set `GAMENIGHT_LINKS_URL`
 only when running a different local-web bridge. Phone profiles waiting for

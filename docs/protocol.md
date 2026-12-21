@@ -506,7 +506,7 @@ send `media_control` to pause or skip it.
 `now_playing` is **absent whenever nothing is on**, which is most nights.
 That's the whole rendering rule: a screen draws its music controls only when
 the field is there, because controls for a stereo that isn't playing are
-worse than none. The [Game Room lobby](../lobbies/game-room) shows the track on
+worse than none. The [Game Room lobby](https://github.com/ontola/warp-game-engine/tree/main/lobbies/game-room) shows the track on
 its jukebox, where players pause or skip it, and has no music controls while the
 field is absent.
 

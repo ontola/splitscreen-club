@@ -120,10 +120,10 @@ python scripts/run-local.py --studio --shelf /path/to/games.json
 The shelf lists your games and their launch commands. Splitscreen Club adds the lobby.
 Without a shelf, the script uses a terminal SDK demo for testing the protocol.
 
-Game sources live outside this repository. The Splitscreen Club lobbies stay here:
-[the Game Room](lobbies/game-room), which every desktop package ships, and
-[the Godot SDK's sample lobby](sdk/godot/lobby).
-The SDKs, catalog and integration checks also belong here.
+Game sources live outside this repository. The Game Room, the lobby every
+package ships, is part of [Warp](https://github.com/ontola/warp-game-engine/tree/main/lobbies/game-room).
+[The Godot SDK's sample lobby](sdk/godot/lobby), the SDKs, catalog and
+integration checks belong here.
 
 The [shared LÖVE package](https://github.com/ontola/gamenight-games/tree/main/love-party) contains six games:
 Neon Trails, Blast Party, Neon Siege, Volley Trouble,

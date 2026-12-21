@@ -9,7 +9,7 @@ on:
       - 'crates/gamenight-installer/**'
       - 'crates/gamenight-catalog/**'
       - 'catalog/**'
-      - 'lobbies/game-room/**'
+      - 'web/fonts/OFL-*.txt'
       - 'Cargo.toml'
       - 'Cargo.lock'
   workflow_call:

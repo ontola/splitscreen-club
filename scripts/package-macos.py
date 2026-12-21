@@ -41,7 +41,7 @@ def package(repo, binaries, game_room, output, version, binary_revision=None):
         (target / "Info.plist").write_bytes(plistlib.dumps(plist("Splitscreen Club", ident, version, background, executable)))
     notices = resources / "notices/game-room"
     notices.mkdir(parents=True)
-    for notice in (repo / "lobbies/game-room/assets/fonts").glob("*LICENSE*.txt"):
+    for notice in (repo / "web/fonts").glob("OFL-*.txt"):
         shutil.copy2(notice, notices / notice.name)
     for file in ["LICENSE", "THIRD_PARTY.md"]:
         shutil.copy2(repo / file, resources / file)

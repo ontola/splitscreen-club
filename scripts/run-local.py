@@ -16,9 +16,9 @@ def main():
     parser.add_argument("--skip-build", action="store_true")
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--studio", action="store_true")
-    parser.add_argument("--lobby", choices=["game-room", "godot"], default="game-room",
-                        help="game-room (the bundled lobby) or godot (the SDK's sample lobby)")
-    parser.add_argument("--godot", default="godot", help="Godot 4.5 executable that runs the lobby")
+    parser.add_argument("--game-room", type=Path,
+                        help="Warp Game Room executable (game-room from ontola/warp-game-engine), the lobby packages ship")
+    parser.add_argument("--godot", default="godot", help="Godot 4.5 executable for the SDK's sample lobby (used without --game-room)")
     parser.add_argument("--shelf", type=Path)
     parser.add_argument("--port", type=int, default=7912)
     args = parser.parse_args()
@@ -52,14 +52,20 @@ def main():
         parser.error("The shelf must be a JSON array")
     shelf = [entry for entry in shelf if entry.get("id") != "lobby"]
     if not args.headless:
-        lobby_id = {"godot": "godot-lobby", "game-room": "game-room"}[args.lobby]
-        lobby_dir = root / {"godot": "sdk/godot", "game-room": "lobbies/game-room"}[args.lobby]
-        godot = shutil.which(args.godot)
-        if not godot:
-            parser.error("Godot 4.5 not found; supply --godot /path/to/godot (or --headless)")
-        launch = {"command": str(Path(godot).resolve()), "args": ["--path", str(lobby_dir)], "cwd": str(lobby_dir), "env": {"GAMENIGHT_LOBBY_API": "1"}}
+        if args.game_room:
+            room = args.game_room.resolve()
+            if not room.is_file():
+                parser.error(f"Missing Game Room executable {room}")
+            lobby_id, title = "warp-game-room", "Splitscreen Club Game Room"
+            launch = {"command": str(room), "cwd": str(room.parent), "env": {"GAMENIGHT_LOBBY_API": "1"}}
+        else:
+            godot = shutil.which(args.godot)
+            if not godot:
+                parser.error("Godot 4.5 not found; supply --game-room, --godot /path/to/godot or --headless")
+            lobby_id, title, lobby_dir = "godot-lobby", "Splitscreen Club Living Room", root / "sdk/godot"
+            launch = {"command": str(Path(godot).resolve()), "args": ["--path", str(lobby_dir)], "cwd": str(lobby_dir), "env": {"GAMENIGHT_LOBBY_API": "1"}}
         shelf = [entry for entry in shelf if entry.get("id") != lobby_id]
-        shelf.append({"id": lobby_id, "title": {"godot": "Splitscreen Club Living Room", "game-room": "Splitscreen Club Game Room"}[args.lobby], "players": "1–4",
+        shelf.append({"id": lobby_id, "title": title, "players": "1–4",
                       "min_players": 1, "max_players": 4, "emoji": "🎮", "color": "#7c5cff",
                       "launch": launch})
     local = root / ".local"

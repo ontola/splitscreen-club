@@ -10,11 +10,11 @@ preserve standalone game behavior.
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-python sdk/godot/sync.py --check lobbies/game-room
 ```
 
-The Game Room lobby is a Godot 4.5 project; CI runs its tests in
-`lobbies/game-room/tests` with a pinned Godot (see `.github/workflows/ci.yml`).
+The Game Room lobby is part of Warp (`lobbies/game-room` in
+[ontola/warp-game-engine](https://github.com/ontola/warp-game-engine)) and is
+tested there.
 
 For a game integration, run `gamenight-certify` and report any skipped checks.
 Verify hidden/silent preparation, start focus, real controller input, pause,
