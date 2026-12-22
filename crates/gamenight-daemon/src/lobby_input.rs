@@ -202,7 +202,12 @@ pub(super) fn spawn(shared: Arc<Mutex<Shared>>) {
         let mut router = InputRouter::default();
         while let Some(controllers) = rx.recv().await {
             let mut s = shared.lock().await;
+            let connected: Vec<String> = controllers.iter().map(|c| c.controller.clone()).collect();
             router.route(&mut s, controllers);
+            if crate::welcome::showing() {
+                let (pads, ready) = loading_card(&s.night.snapshot(), &connected);
+                crate::welcome::controllers(pads, ready);
+            }
             *targets.write().unwrap() = s.games.values().cloned().collect();
         }
     });
@@ -549,6 +554,21 @@ fn previous_game(party: &PartySnapshot) -> Option<GameId> {
     (active != Some(&game) && party.library.iter().any(|m| m.id == game)).then_some(game)
 }
 
+/// The launcher's controller card: how many controllers are connected (the
+/// keyboard is always there, so it does not count) and how many players
+/// took a seat with one of `connected`.
+fn loading_card(party: &PartySnapshot, connected: &[String]) -> (usize, usize) {
+    let pads = connected
+        .iter()
+        .filter(|c| !crate::keyboard::is_keyboard(c))
+        .count();
+    let ready = connected
+        .iter()
+        .filter(|c| seated_player(party, c).is_some())
+        .count();
+    (pads, ready)
+}
+
 fn seated_player(party: &PartySnapshot, controller: &str) -> Option<PlayerId> {
     party
         .seats
@@ -809,6 +829,21 @@ mod tests {
             party.seats[0].controller.as_deref(),
             Some(crate::keyboard::TOKEN)
         );
+    }
+
+    #[tokio::test]
+    async fn the_loading_card_counts_controllers_and_who_pressed_a() {
+        let mut s = Shared::new(Vec::new(), "127.0.0.1:0".into(), None);
+        let mut router = InputRouter::default();
+        let connected: Vec<String> = ["ordinal:7", "ordinal:8", crate::keyboard::TOKEN]
+            .map(String::from)
+            .into();
+        router.route(&mut s, frame(0));
+        let card = |s: &Shared| loading_card(&s.night.snapshot(), &connected);
+        assert_eq!(card(&s), (2, 0), "the keyboard is no controller");
+        router.route(&mut s, frame(1));
+        assert_eq!(card(&s), (2, 1));
+        assert_eq!(loading_card(&s.night.snapshot(), &[]), (0, 0), "unplugged");
     }
 
     #[tokio::test]

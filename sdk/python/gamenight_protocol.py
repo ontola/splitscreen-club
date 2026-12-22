@@ -52,6 +52,7 @@ MSG_JOIN_PARTY = "join_party"
 MSG_JOIN_PHONE_PLAYER = "join_phone_player"
 MSG_LEAVE_PARTY = "leave_party"
 MSG_LOBBY_FOCUS = "lobby_focus"
+MSG_LOBBY_PROGRESS = "lobby_progress"
 MSG_LOBBY_READY = "lobby_ready"
 MSG_MEDIA_CONTROL = "media_control"
 MSG_MOVE_PLAYLIST_ENTRY = "move_playlist_entry"
@@ -209,6 +210,15 @@ CLIENT_MESSAGES = {
     "lobby_ready": {
         "fields": [],
         "required": []
+    },
+    "lobby_progress": {
+        "fields": [
+            "label",
+            "percent"
+        ],
+        "required": [
+            "percent"
+        ]
     },
     "quit_party": {
         "fields": [],

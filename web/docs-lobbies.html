@@ -113,7 +113,7 @@ Existing overlay connections retain their <a href="https://github.com/ontola/gam
 <h2 id="state-and-commands">State and commands</h2>
 <p>The lobby receives <code>party_state</code>, <code>lobby_focus</code>, <code>controller_frame</code> and <code>error</code>.
 It may issue the existing <a href="/docs/protocol#party-commands-overlay-daemon">party commands</a>,
-plus <code>lobby_ready</code>, <code>quit_party</code>, <code>apply_update</code> and <code>switch_lobby</code>. It cannot report another game's session
+plus <code>lobby_ready</code>, <code>lobby_progress</code>, <code>quit_party</code>, <code>apply_update</code> and <code>switch_lobby</code>. It cannot report another game's session
 lifecycle or publish physical controller frames.</p>
 <table>
 <thead>
@@ -332,7 +332,11 @@ path and an absolute existing <code>cwd</code> when supplied:</p>
 the lobby). Call <code>SetCurrentProcessExplicitAppUserModelID</code> with it before you
 create a window, so the lobby shows up on a pinned Splitscreen Club taskbar button
 instead of as a separate app. Send <code>lobby_ready</code> once your first frame is on
-screen: that closes Splitscreen Club's welcome window.</p>
+screen: that closes Splitscreen Club's welcome window. If your lobby takes more
+than a moment to start and <code>GAMENIGHT_LOBBY_PROGRESS=1</code> is set, send
+<code>{&quot;type&quot;:&quot;lobby_progress&quot;,&quot;percent&quot;:40,&quot;label&quot;:&quot;compiling shaders&quot;}</code> until then:
+the welcome window's bar and step follow it. Hosts without that variable answer
+it with an <code>error</code>.</p>
 <p>In the installed app, <code>party_state.lobbies</code> lists the lobbies the host can run
 (bundled, then registered ones), the running one marked <code>current</code>; with only
 one lobby the list is empty. Game Room has <strong>Switch lobby</strong> in its Start menu,
@@ -391,7 +395,7 @@ nonzero exit is “Game exited unexpectedly”. These states describe evidence, 
 user intent. Reconnecting games clear their issue and must prepare again before
 being shown as ready.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/lobbies.md">Edit this page</a><span data-source-fingerprint="e6ecc83a24296da24f2b8072c87904a42f97b38826c272f8cad913e7edfa7f7b">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/lobbies.md">Edit this page</a><span data-source-fingerprint="91b778cb2a30e6a47770352800664b423557f5774852c38fc0ecbefe0218bae0">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/unreal"><small>Previous</small>Unreal Engine</a><a href="/docs/c"><small>Next</small>C / C++</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#run-the-godot-example">Run the Godot example</a><a href="#talk-to-the-assistant">Talk to the assistant</a><a href="#queue-behaviour">Queue behaviour</a><a href="#register-a-replacement-lobby">Register a replacement lobby</a><a href="#state-and-commands">State and commands</a><a href="#minimal-godot-client">Minimal Godot client</a><a href="#input-and-screen-ownership">Input and screen ownership</a><a href="#faces-and-names">Faces and names</a><a href="#verification-and-current-limits">Verification and current limits</a><a href="#phone-joining-and-profile-pickup">Phone joining and profile pickup</a><a href="#game-settings-and-artwork">Game settings and artwork</a><a href="#choose-a-lobby-in-the-installed-app">Choose a lobby in the installed app</a><a href="#automated-coverage">Automated coverage</a><a href="#closed-games-and-failed-launches">Closed games and failed launches</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

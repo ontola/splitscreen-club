@@ -1302,6 +1302,16 @@ pub struct ControllerState {
 pub enum ClientMessage {
     /// Replacement lobby has rendered its first usable frame.
     LobbyReady,
+    /// Optional: how far the lobby's own start is, before `lobby_ready`. The
+    /// launcher's loading screen shows it. Send it only when the host set
+    /// `GAMENIGHT_LOBBY_PROGRESS=1`; older hosts answer with an error.
+    LobbyProgress {
+        /// Whole percent of the lobby's start, 0 to 100.
+        percent: u8,
+        /// Optional step in plain words ("compiling shaders").
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
     /// Explicitly end the desktop party; a lobby disconnect is not a quit.
     QuitParty,
     /// Retry the configured replacement lobby after a crash. Trusted local UI only.

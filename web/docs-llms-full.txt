@@ -3286,7 +3286,7 @@ Existing overlay connections retain their [trusted local scope](https://github.c
 
 The lobby receives `party_state`, `lobby_focus`, `controller_frame` and `error`.
 It may issue the existing [party commands](https://splitscreen.club/docs/protocol#party-commands-overlay-daemon),
-plus `lobby_ready`, `quit_party`, `apply_update` and `switch_lobby`. It cannot report another game's session
+plus `lobby_ready`, `lobby_progress`, `quit_party`, `apply_update` and `switch_lobby`. It cannot report another game's session
 lifecycle or publish physical controller frames.
 
 | Request | Meaning |
@@ -3501,7 +3501,11 @@ On Windows the installed app passes `GAMENIGHT_APP_ID` to the lobby (and only
 the lobby). Call `SetCurrentProcessExplicitAppUserModelID` with it before you
 create a window, so the lobby shows up on a pinned Splitscreen Club taskbar button
 instead of as a separate app. Send `lobby_ready` once your first frame is on
-screen: that closes Splitscreen Club's welcome window.
+screen: that closes Splitscreen Club's welcome window. If your lobby takes more
+than a moment to start and `GAMENIGHT_LOBBY_PROGRESS=1` is set, send
+`{"type":"lobby_progress","percent":40,"label":"compiling shaders"}` until then:
+the welcome window's bar and step follow it. Hosts without that variable answer
+it with an `error`.
 
 In the installed app, `party_state.lobbies` lists the lobbies the host can run
 (bundled, then registered ones), the running one marked `current`; with only
@@ -3634,7 +3638,7 @@ typedef enum {
 } gn_event_type;
 ```
 
-[Source: sdk/c/gamenight.h](https://github.com/ontola/gamepad-party/blob/main/sdk/c/gamenight.h#L281)
+[Source: sdk/c/gamenight.h](https://github.com/ontola/gamepad-party/blob/main/sdk/c/gamenight.h#L282)
 
 On Prepare, load your level while hidden, then call `gn_ready`. Start shows play. Pause freezes simulation and audio; Resume restores them. Dispose frees session resources. Keep the socket alive for the next Prepare.
 
@@ -5094,12 +5098,14 @@ A connection announces itself with its first message, a `hello`:
 |---|---|---|---|
 | `game` | a game process (via an SDK) | `ready` (mandatory), `finished` + `declare_settings` + `set_setting` (its own) + `declare_companion` + `companion_message` (optional) | session lifecycle commands, `controller_frame`, `setting_changed`, `companion_message`, `companion_presence` |
 | `overlay` | party UI / controller surface / LLM (via `gamenight-mcp`) | party commands | `party_state` snapshots |
-| `lobby` | selected replacement lobby executable | party commands, `lobby_ready`, `quit_party`, `apply_update`, `switch_lobby` | full snapshots, `lobby_focus`, runtime controller frames |
+| `lobby` | selected replacement lobby executable | party commands, `lobby_ready`, `lobby_progress` (optional), `quit_party`, `apply_update`, `switch_lobby` | full snapshots, `lobby_focus`, runtime controller frames |
 
 The replacement lobby role requires the configured lobby ID and launch token,
 including on reconnect. Declare `GAMENIGHT_LOBBY_API=1` in its launch environment
 so the runtime owns input and retains the party if that process fails before
-hello. Send `lobby_ready` after initial rendering; `quit_party` explicitly ends
+hello. Send `lobby_ready` after initial rendering. While it starts, a lobby may send
+`lobby_progress {percent, label}` (0 to 100 and a short step) if the host set
+`GAMENIGHT_LOBBY_PROGRESS=1`; the launcher's loading screen shows it. `quit_party` explicitly ends
 the runtime. A disconnect alone preserves players and bindings. When the
 packaged host has downloaded an update, snapshots carry `update_ready` (its
 version); `apply_update` between games saves the party, restarts into that

@@ -59,12 +59,14 @@ A connection announces itself with its first message, a `hello`:
 |---|---|---|---|
 | `game` | a game process (via an SDK) | `ready` (mandatory), `finished` + `declare_settings` + `set_setting` (its own) + `declare_companion` + `companion_message` (optional) | session lifecycle commands, `controller_frame`, `setting_changed`, `companion_message`, `companion_presence` |
 | `overlay` | party UI / controller surface / LLM (via `gamenight-mcp`) | party commands | `party_state` snapshots |
-| `lobby` | selected replacement lobby executable | party commands, `lobby_ready`, `quit_party`, `apply_update`, `switch_lobby` | full snapshots, `lobby_focus`, runtime controller frames |
+| `lobby` | selected replacement lobby executable | party commands, `lobby_ready`, `lobby_progress` (optional), `quit_party`, `apply_update`, `switch_lobby` | full snapshots, `lobby_focus`, runtime controller frames |
 
 The replacement lobby role requires the configured lobby ID and launch token,
 including on reconnect. Declare `GAMENIGHT_LOBBY_API=1` in its launch environment
 so the runtime owns input and retains the party if that process fails before
-hello. Send `lobby_ready` after initial rendering; `quit_party` explicitly ends
+hello. Send `lobby_ready` after initial rendering. While it starts, a lobby may send
+`lobby_progress {percent, label}` (0 to 100 and a short step) if the host set
+`GAMENIGHT_LOBBY_PROGRESS=1`; the launcher's loading screen shows it. `quit_party` explicitly ends
 the runtime. A disconnect alone preserves players and bindings. When the
 packaged host has downloaded an update, snapshots carry `update_ready` (its
 version); `apply_update` between games saves the party, restarts into that

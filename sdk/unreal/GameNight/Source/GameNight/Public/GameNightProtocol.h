@@ -55,6 +55,7 @@ inline constexpr const char* MSG_JOIN_PARTY = "join_party";
 inline constexpr const char* MSG_JOIN_PHONE_PLAYER = "join_phone_player";
 inline constexpr const char* MSG_LEAVE_PARTY = "leave_party";
 inline constexpr const char* MSG_LOBBY_FOCUS = "lobby_focus";
+inline constexpr const char* MSG_LOBBY_PROGRESS = "lobby_progress";
 inline constexpr const char* MSG_LOBBY_READY = "lobby_ready";
 inline constexpr const char* MSG_MEDIA_CONTROL = "media_control";
 inline constexpr const char* MSG_MOVE_PLAYLIST_ENTRY = "move_playlist_entry";

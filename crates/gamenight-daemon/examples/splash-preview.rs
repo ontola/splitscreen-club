@@ -12,6 +12,7 @@ fn main() {
             Kind::Welcome,
             Some(0.1),
             "Starting Splitscreen Club\u{2026}",
+            (0, 0),
         ),
         (
             "welcome-4k",
@@ -19,15 +20,17 @@ fn main() {
             2160,
             Kind::Welcome,
             Some(0.55),
-            "Opening the lobby\u{2026}",
+            "Compiling shaders\u{2026}",
+            (2, 2),
         ),
         (
             "welcome-1080p-late",
             1920,
             1080,
             Kind::Welcome,
-            Some(0.82),
-            "Setting up the room\u{2026}",
+            Some(0.72),
+            "Compiling shaders (34 s)",
+            (2, 0),
         ),
         (
             "cover-1080p",
@@ -36,9 +39,10 @@ fn main() {
             Kind::Cover,
             None,
             "Updating Splitscreen Club\u{2026}",
+            (0, 0),
         ),
     ];
-    for (name, w, h, kind, progress, text) in shots {
+    for (name, w, h, kind, progress, text, (pads, ready)) in shots {
         let splash = Splash::new(w, h, [0, 0, w, h], kind);
         let mut px = vec![0u32; (w * h) as usize];
         splash.draw_all(
@@ -47,6 +51,8 @@ fn main() {
                 progress,
                 text: text.into(),
                 time: 1.2,
+                pads,
+                ready,
             },
         );
         let rgba: Vec<u8> = px

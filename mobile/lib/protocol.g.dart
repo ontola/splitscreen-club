@@ -50,6 +50,7 @@ const String msgJoinParty = 'join_party';
 const String msgJoinPhonePlayer = 'join_phone_player';
 const String msgLeaveParty = 'leave_party';
 const String msgLobbyFocus = 'lobby_focus';
+const String msgLobbyProgress = 'lobby_progress';
 const String msgLobbyReady = 'lobby_ready';
 const String msgMediaControl = 'media_control';
 const String msgMovePlaylistEntry = 'move_playlist_entry';
