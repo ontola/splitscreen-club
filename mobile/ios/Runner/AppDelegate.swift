@@ -3,24 +3,30 @@ import UIKit
 import UserNotifications
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
-    if let registrar = self.registrar(forPlugin: "RoomNotifications") {
-      FlutterMethodChannel(name: "gamenight/notifications", binaryMessenger: registrar.messenger())
-        .setMethodCallHandler { call, result in
-          if call.method == "clearRooms" {
-            AppDelegate.clearRooms(nil)
-            result(nil)
-          } else {
-            result(FlutterMethodNotImplemented)
-          }
-        }
-    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// With the scene lifecycle (Info.plist UIApplicationSceneManifest, which
+  /// apps built with the iOS 27 SDK need to launch at all) the engine starts
+  /// with the scene, so plugins and channels register here.
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    FlutterMethodChannel(
+      name: "gamenight/notifications",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      if call.method == "clearRooms" {
+        AppDelegate.clearRooms(nil)
+        result(nil)
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 
   /// The cloud's silent `room_gone` push (push.rs): the player is out of that

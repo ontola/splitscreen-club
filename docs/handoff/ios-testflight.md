@@ -49,3 +49,9 @@ De Splitscreen Club player-app (Flutter, `ontola/gamepad-party`, map `mobile/`) 
 ## Klaar wanneer
 
 De `ios`-job van "Mobile app" is groen op `main` met de stap "Upload to TestFlight", en de build is te installeren via de TestFlight-app.
+
+## Crash van een tester
+
+Start de workflow "iOS crashes" (Actions, met de hand). Die toont de laatste crashrapporten die testers via TestFlight deelden: toestel, iOS-versie, build en stack, zonder wie het was (de logs zijn openbaar). De opmerking van de tester staat in App Store Connect → TestFlight → Crashes.
+
+De job `ios` start de app eerst in de simulator (`mobile/ios/simulator_smoke.py`) en uploadt niets als hij daar meteen stopt.

@@ -319,6 +319,18 @@ jobs:
           GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: python3 tool/configure_push.py ios
       - run: flutter pub get
+      # An app can build and upload fine and still be killed by iOS at launch
+      # (build 222: no scene lifecycle), so start it once before it ships.
+      - name: Start the app in the simulator
+        run: |
+          flutter build ios --simulator --debug --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false}
+          python3 ios/simulator_smoke.py build/ios/iphonesimulator/Runner.app "$RUNNER_TEMP/ios-start.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-start
+          path: ${{ runner.temp }}/ios-start.png
+          if-no-files-found: ignore
       - name: Build unsigned
         if: env.APP_STORE_CONNECT_PRIVATE_KEY == '' || github.ref != 'refs/heads/main'
         run: flutter build ios --release --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --no-codesign --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}

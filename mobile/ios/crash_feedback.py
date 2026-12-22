@@ -47,8 +47,7 @@ def main() -> None:
         about = report["attributes"]
         build = (report.get("relationships", {}).get("build", {}).get("data") or {}).get("id")
         print(f"\n=== {about.get('createdDate')} build {builds.get(build)} "
-              f"{about.get('deviceModel')} iOS {about.get('osVersion')} "
-              f"uptime {about.get('appUptimeInMilliseconds')} ms"
+              f"{about.get('deviceModel')} iOS {about.get('osVersion')}"
               f"{', with a comment (App Store Connect)' if about.get('comment') else ''}")
         log = call("GET", f"/betaFeedbackCrashSubmissions/{report['id']}/crashLog")
         print(public_part(log["data"]["attributes"].get("logText") or "") or "No readable crash log")
