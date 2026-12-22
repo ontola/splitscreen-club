@@ -29,7 +29,8 @@ def newest_iphone() -> dict:
     for runtime in sorted(runtimes, reverse=True,
                           key=lambda r: [int(n) for n in re.findall(r"\d+", r["version"])]):
         for device in devices.get(runtime["identifier"], []):
-            if device["name"].startswith("iPhone"):
+            # Not the foldable iPhone Duo: two displays, minutes slower to boot.
+            if re.match(r"iPhone \d", device["name"]):
                 print(f"{device['name']}, iOS {runtime['version']}", flush=True)
                 return device
     sys.exit(f"No iPhone simulator is installed: {[r['identifier'] for r in runtimes]}")
@@ -50,11 +51,13 @@ def main() -> None:
         except ProcessLookupError:
             alive = False
             break
-    simctl("io", phone, "screenshot", screenshot)
-    simctl("shutdown", phone)
+    # The verdict first; the screenshot is only an extra for people.
+    print(f"The app still runs {SECONDS} seconds after launch" if alive
+          else "The app stopped right after launch", flush=True)
+    subprocess.run(["xcrun", "simctl", "io", phone, "screenshot", screenshot])
+    subprocess.run(["xcrun", "simctl", "shutdown", phone])
     if not alive:
-        sys.exit("The app stopped right after launch")
-    print(f"The app still runs {SECONDS} seconds after launch")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
