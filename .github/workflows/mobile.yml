@@ -295,7 +295,7 @@ jobs:
   ios:
     if: github.event_name != 'pull_request'
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 70
     defaults:
       run:
         working-directory: mobile
