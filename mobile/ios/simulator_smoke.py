@@ -6,6 +6,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -20,16 +21,18 @@ def simctl(*args: str) -> str:
 
 
 def newest_iphone() -> dict:
-    def version(runtime: str) -> list[int]:
-        return [int(n) for n in runtime.rsplit("iOS-", 1)[1].split("-")]
-
+    # The version comes from the runtime itself: identifiers are not always
+    # "iOS-27-1", Xcode 27 also has ones for a single model ("iOS-iPhone19...").
+    runtimes = [r for r in json.loads(simctl("list", "runtimes", "-j"))["runtimes"]
+                if r.get("isAvailable") and ".iOS-" in r["identifier"]]
     devices = json.loads(simctl("list", "devices", "available", "-j"))["devices"]
-    for runtime in sorted((r for r in devices if ".iOS-" in r), key=version, reverse=True):
-        for device in devices[runtime]:
+    for runtime in sorted(runtimes, reverse=True,
+                          key=lambda r: [int(n) for n in re.findall(r"\d+", r["version"])]):
+        for device in devices.get(runtime["identifier"], []):
             if device["name"].startswith("iPhone"):
-                print(f"{device['name']}, {runtime.rsplit('.', 1)[1]}")
+                print(f"{device['name']}, iOS {runtime['version']}", flush=True)
                 return device
-    sys.exit("No iPhone simulator is installed")
+    sys.exit(f"No iPhone simulator is installed: {[r['identifier'] for r in runtimes]}")
 
 
 def main() -> None:
