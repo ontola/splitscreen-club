@@ -300,6 +300,7 @@ jobs:
       run:
         working-directory: mobile
     env:
+      CARGO_NET_RETRY: 10
       APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
@@ -319,6 +320,15 @@ jobs:
           GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: python3 tool/configure_push.py ios
       - run: flutter pub get
+      # Xcode builds the Rust store; a crates.io hiccup in there ends the job.
+      - name: Download the Rust crates
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          for wait in 10 30 60 0; do
+            cargo fetch --locked --manifest-path rust/Cargo.toml && exit 0
+            sleep "$wait"
+          done
+          exit 1
       # An app can build and upload fine and still be killed by iOS at launch
       # (build 222: no scene lifecycle), so start it once before it ships.
       - name: Start the app in the simulator
