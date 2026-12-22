@@ -85,6 +85,7 @@ MSG_ROOM_LOG = "room_log"
 MSG_RUMBLE = "rumble"
 MSG_SAVE_PLAYER_DATA = "save_player_data"
 MSG_SET_COUCH_POSITION = "set_couch_position"
+MSG_SET_GAME_VOLUME = "set_game_volume"
 MSG_SET_PHONES = "set_phones"
 MSG_SET_PLAYER_AVATAR = "set_player_avatar"
 MSG_SET_PLAYER_COLOR = "set_player_color"
@@ -505,6 +506,14 @@ CLIENT_MESSAGES = {
         ],
         "required": [
             "action"
+        ]
+    },
+    "set_game_volume": {
+        "fields": [
+            "volume"
+        ],
+        "required": [
+            "volume"
         ]
     },
     "set_setting": {

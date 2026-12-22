@@ -454,8 +454,9 @@ pub struct NowPlaying {
 }
 
 /// What a player can ask of the host's music. Deliberately the three things
-/// a room full of people actually shout about — no volume (that's the amp's
-/// job and the host's call), no seeking, no library browsing.
+/// a room full of people actually shout about — no seeking, no library
+/// browsing. How loud the music is against the games is a crossfade of its
+/// own: `set_game_volume`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -1067,6 +1068,11 @@ pub struct PartySnapshot {
     /// one that shows none at all. Screens render this only when it's `Some`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub now_playing: Option<NowPlaying>,
+    /// How loud the games and the lobby are while the host's music plays,
+    /// 0 to 100: 100 is both in full, 0 is music only. Absent on a host
+    /// that can't set it. See `set_game_volume`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game_volume: Option<u8>,
     /// Players with a phone linked to them, whichever way it joined. Games
     /// that need phones count these (see [`PlayWith`]). A seat with a phone
     /// and no controller is a phone-only player.
@@ -1481,6 +1487,13 @@ pub enum ClientMessage {
     /// for the daemon to talk to.
     MediaControl {
         action: MediaAction,
+    },
+    /// Crossfade between the host's music and the games: how loud the games
+    /// and the lobby are while music plays, 0 (music only) to 100 (both in
+    /// full). The host remembers it. Ignored when
+    /// [`PartySnapshot::game_volume`] is absent.
+    SetGameVolume {
+        volume: u8,
     },
     /// Change a match setting. `game` defaults to the active game, so
     /// "disable items" mid-match needs no lookup. The daemon validates the

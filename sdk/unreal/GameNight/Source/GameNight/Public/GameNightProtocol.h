@@ -88,6 +88,7 @@ inline constexpr const char* MSG_ROOM_LOG = "room_log";
 inline constexpr const char* MSG_RUMBLE = "rumble";
 inline constexpr const char* MSG_SAVE_PLAYER_DATA = "save_player_data";
 inline constexpr const char* MSG_SET_COUCH_POSITION = "set_couch_position";
+inline constexpr const char* MSG_SET_GAME_VOLUME = "set_game_volume";
 inline constexpr const char* MSG_SET_PHONES = "set_phones";
 inline constexpr const char* MSG_SET_PLAYER_AVATAR = "set_player_avatar";
 inline constexpr const char* MSG_SET_PLAYER_COLOR = "set_player_color";

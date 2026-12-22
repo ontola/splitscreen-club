@@ -146,6 +146,7 @@ extern "C" {
 #define GN_MSG_RUMBLE "rumble"
 #define GN_MSG_SAVE_PLAYER_DATA "save_player_data"
 #define GN_MSG_SET_COUCH_POSITION "set_couch_position"
+#define GN_MSG_SET_GAME_VOLUME "set_game_volume"
 #define GN_MSG_SET_PHONES "set_phones"
 #define GN_MSG_SET_PLAYER_AVATAR "set_player_avatar"
 #define GN_MSG_SET_PLAYER_COLOR "set_player_color"

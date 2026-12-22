@@ -54,7 +54,7 @@ gilrs = { version = "0.10", default-features = false, features = ["xinput"] }
 velopack = "=1.2.0"
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_System_LibraryLoader", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
-windows = { version = "0.58", features = ["Foundation", "Foundation_Collections", "Media_Control", "Win32_System_WinRT"] }
+windows = { version = "0.58", features = ["Foundation", "Foundation_Collections", "Media_Control", "Win32_Media_Audio", "Win32_Security", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_WinRT"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winres = "0.1.12"
