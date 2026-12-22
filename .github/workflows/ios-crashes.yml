@@ -1,0 +1,23 @@
+name: iOS crashes
+# Read-only list of the crash reports testers shared from TestFlight, without
+# who sent them (these logs are public). Run by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-mez39f]
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'cryptography>=43'
+          "$RUNNER_TEMP/venv/bin/python" mobile/ios/crash_feedback.py
