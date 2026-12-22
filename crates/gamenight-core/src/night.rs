@@ -198,6 +198,10 @@ pub enum Command {
     MediaControl {
         action: MediaAction,
     },
+    /// How loud the games are next to the music (0 to 100).
+    SetGameVolume {
+        volume: u8,
+    },
 
     /// A game declared (or re-declared) the match settings it exposes.
     DeclareSettings {
@@ -275,6 +279,7 @@ impl Command {
                 | Command::RequestStart { .. }
                 | Command::Vote { .. }
                 | Command::MediaControl { .. }
+                | Command::SetGameVolume { .. }
                 | Command::SetPlayerSetting { .. }
                 | Command::SetSetting { .. }
                 | Command::ControlSettings { .. }
@@ -338,6 +343,8 @@ pub enum Effect {
     /// is a message to the OS, and the next poll reports what actually
     /// happened.
     MediaControl { action: MediaAction },
+    /// The party moved the crossfade: remember it.
+    GameVolume { volume: u8 },
     /// The party voted to quit. The night is over.
     PartyOver,
     /// Nobody touched anything for [`ROOM_CLOSES_AFTER`]: everyone left and
@@ -513,6 +520,8 @@ pub struct GameNight {
     /// Purely a read model — the music belongs to the OS, and nothing here
     /// decides anything about it.
     now_playing: Option<NowPlaying>,
+    /// None on a host that can't set it.
+    game_volume: Option<u8>,
 }
 
 impl Default for GameNight {
@@ -565,6 +574,7 @@ impl GameNight {
             lobby_focused: true,
             installs: Vec::new(),
             now_playing: None,
+            game_volume: None,
         }
     }
 
@@ -1027,6 +1037,7 @@ impl GameNight {
             Command::InstallProgress { status } => self.on_install_progress(status, &mut fx),
             Command::NowPlaying { track } => self.on_now_playing(track, &mut fx),
             Command::MediaControl { action } => self.on_media_control(action, &mut fx),
+            Command::SetGameVolume { volume } => self.on_set_game_volume(volume, &mut fx),
             Command::DeclareSettings { game, settings } => {
                 self.on_declare_settings(game, settings, &mut fx)
             }
@@ -1438,6 +1449,7 @@ impl GameNight {
             },
             installs: self.installs.clone(),
             now_playing: self.now_playing.clone(),
+            game_volume: self.game_volume,
             settings: {
                 let mut settings = self.settings.clone();
                 settings.sort_by(|a, b| a.game.0.cmp(&b.game.0));
@@ -2542,6 +2554,16 @@ impl GameNight {
         fx.push(Effect::MediaControl { action });
     }
 
+    fn on_set_game_volume(&mut self, volume: u8, fx: &mut Vec<Effect>) {
+        let volume = volume.min(100);
+        if self.game_volume.is_none_or(|now| now == volume) {
+            return;
+        }
+        self.game_volume = Some(volume);
+        fx.push(Effect::GameVolume { volume });
+        fx.push(Effect::StateChanged);
+    }
+
     fn on_session_ready(&mut self, session: SessionId, fx: &mut Vec<Effect>) {
         // Loading may finish after a seat change has replaced the session.
         // Dispose and Ready cross in flight; this is not a game error.
@@ -2871,6 +2893,15 @@ impl GameNight {
             .filter(|(owner, _)| !owner.starts_with("party:"))
             .map(|(owner, games)| (owner.clone(), games.clone()))
             .collect()
+    }
+
+    /// This host can crossfade music and games; `volume` is where it was.
+    pub fn load_game_volume(&mut self, volume: u8) {
+        self.game_volume = Some(volume.min(100));
+    }
+
+    pub fn game_volume(&self) -> Option<u8> {
+        self.game_volume
     }
 
     /// Load values saved on an earlier night. Values already chosen tonight

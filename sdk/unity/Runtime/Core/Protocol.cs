@@ -89,6 +89,7 @@ namespace GameNightSdk
             public const string Rumble = "rumble";
             public const string SavePlayerData = "save_player_data";
             public const string SetCouchPosition = "set_couch_position";
+            public const string SetGameVolume = "set_game_volume";
             public const string SetPhones = "set_phones";
             public const string SetPlayerAvatar = "set_player_avatar";
             public const string SetPlayerColor = "set_player_color";

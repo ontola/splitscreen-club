@@ -939,6 +939,26 @@
           "type": "object"
         },
         {
+          "description": "Crossfade between the host's music and the games: how loud the games\nand the lobby are while music plays, 0 (music only) to 100 (both in\nfull). The host remembers it. Ignored when\n[`PartySnapshot::game_volume`] is absent.",
+          "properties": {
+            "type": {
+              "const": "set_game_volume",
+              "type": "string"
+            },
+            "volume": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "volume"
+          ],
+          "type": "object"
+        },
+        {
           "description": "Change a match setting. `game` defaults to the active game, so\n\"disable items\" mid-match needs no lookup. The daemon validates the\nvalue against the declared spec and pushes the change to the game.",
           "properties": {
             "game": {
@@ -2040,7 +2060,7 @@
       "type": "object"
     },
     "MediaAction": {
-      "description": "What a player can ask of the host's music. Deliberately the three things\na room full of people actually shout about — no volume (that's the amp's\njob and the host's call), no seeking, no library browsing.",
+      "description": "What a player can ask of the host's music. Deliberately the three things\na room full of people actually shout about — no seeking, no library\nbrowsing. How loud the music is against the games is a crossfade of its\nown: `set_game_volume`.",
       "oneOf": [
         {
           "enum": [
@@ -2153,6 +2173,16 @@
             "$ref": "#/$defs/GameIssue"
           },
           "type": "array"
+        },
+        "game_volume": {
+          "description": "How loud the games and the lobby are while the host's music plays,\n0 to 100: 100 is both in full, 0 is music only. Absent on a host\nthat can't set it. See `set_game_volume`.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "history": {
           "description": "Games already played tonight, oldest first.",

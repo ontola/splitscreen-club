@@ -2916,6 +2916,24 @@ mod night_tests {
         assert!(night.snapshot().now_playing.is_none());
     }
 
+    #[test]
+    fn the_crossfade_only_moves_on_a_host_that_can() {
+        let mut night = GameNight::default();
+        assert!(night
+            .handle(Command::SetGameVolume { volume: 40 })
+            .is_empty());
+        assert_eq!(night.snapshot().game_volume, None);
+        night.load_game_volume(100);
+        assert_eq!(
+            night.handle(Command::SetGameVolume { volume: 40 }),
+            vec![Effect::GameVolume { volume: 40 }, Effect::StateChanged]
+        );
+        assert!(night
+            .handle(Command::SetGameVolume { volume: 40 })
+            .is_empty());
+        assert_eq!(night.snapshot().game_volume, Some(40));
+    }
+
     /// A pad press goes out to the host machine — and play/pause flips what
     /// the lobby shows immediately, rather than waiting a poll to admit
     /// anything happened.

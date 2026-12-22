@@ -7,6 +7,7 @@
 
 mod activity;
 mod focus;
+mod game_volume;
 pub mod host_lifetime;
 mod keyboard;
 mod lobby_input;
@@ -99,6 +100,8 @@ struct Shared {
     pending_launches: HashMap<GameId, PendingLaunch>,
     /// Spawned and connected; held so the party can kill them at quit time.
     running_children: HashMap<GameId, tokio::process::Child>,
+    /// The crossfade between the host's music and the games.
+    game_volume: Option<game_volume::GameVolume>,
     /// The title whose process just went away, for as long as we're
     /// reconciling that departure. A game must never be respawned by the
     /// very disconnect that ended it — see `launch`.
@@ -425,6 +428,7 @@ impl Shared {
             launch_specs,
             pending_launches: HashMap::new(),
             running_children: HashMap::new(),
+            game_volume: None,
             quitting: None,
             quit_games: std::collections::HashSet::new(),
             quit_builds: HashMap::new(),
@@ -971,6 +975,9 @@ impl Shared {
         let effects = self.night.handle(command);
         self.apply_effects(effects, origin);
         self.sync_held_games();
+        if let (Some(follow), Some(volume)) = (&mut self.game_volume, self.night.game_volume()) {
+            follow.follow(volume, self.night.now_playing().is_some_and(|t| t.playing));
+        }
         // Games need live host-music state, including pause/stop, so they
         // can yield only their soundtrack. Do not stream large catalog art
         // or every unrelated party update to background games.
@@ -1158,6 +1165,11 @@ impl Shared {
                     } else if action == MediaAction::Resume {
                         // Nothing on yet: start the player the host used last.
                         tokio::spawn(nowplaying::resume_last());
+                    }
+                }
+                Effect::GameVolume { volume } => {
+                    if let Some(v) = &self.game_volume {
+                        v.save(volume);
                     }
                 }
                 Effect::PartyOver => {
@@ -3082,6 +3094,14 @@ async fn run_inner(
         spawn_install_progress_pump(shared.clone(), rx);
     }
     if music {
+        if game_volume::SUPPORTED {
+            let (follow, volume) = game_volume::GameVolume::open(
+                gamenight_protocol::host_paths::host_dir().join("game-volume"),
+            );
+            let mut s = shared.lock().await;
+            s.game_volume = Some(follow);
+            s.night.load_game_volume(volume);
+        }
         spawn_now_playing_watch(shared.clone());
     }
     if std::env::var("GAMENIGHT_OFFLINE").as_deref() != Ok("1") {
@@ -4144,6 +4164,7 @@ fn message_to_command(
             value,
         },
         ClientMessage::MediaControl { action } => Command::MediaControl { action },
+        ClientMessage::SetGameVolume { volume } => Command::SetGameVolume { volume },
     };
     Ok(Some(command))
 }
