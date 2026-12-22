@@ -366,6 +366,7 @@ impl Surface {
             progress,
             text,
             time: 0.0,
+            ..Default::default()
         };
         let surface = Surface {
             splash,
@@ -666,8 +667,9 @@ static WELCOME_BAR: std::sync::Mutex<(f32, f32)> = std::sync::Mutex::new((0.0, 0
 /// the controller card), full screen on the main monitor so it hands over to
 /// the full-screen room without a desktop in between. It keeps a taskbar
 /// entry under the launcher's identity and Esc minimises it, so it can be
-/// sent to the background. The daemon writes "progress\ntext" to `flag` and
-/// removes it once the lobby is on screen; then this window goes.
+/// sent to the background. The daemon writes its progress and the connected
+/// controllers to `flag` (`gamenight_daemon::welcome`) and removes it once
+/// the lobby is on screen; then this window goes.
 pub fn show_welcome(flag: PathBuf) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         AllowSetForegroundWindow, ASFW_ANY, WS_EX_APPWINDOW, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU,
@@ -711,23 +713,20 @@ unsafe extern "system" fn welcome_proc(
         if started.elapsed() > std::time::Duration::from_secs(180) {
             return true;
         }
-        let mut lines = content.lines();
-        let target = lines
-            .next()
-            .and_then(|p| p.trim().parse::<f32>().ok())
-            .unwrap_or(0.1)
-            .clamp(0.0, 1.0);
-        if let Some(text) = lines.next().filter(|t| !t.trim().is_empty()) {
-            state.text = text.to_owned();
-        }
         let mut bar = WELCOME_BAR.lock().unwrap_or_else(|e| e.into_inner());
-        // Ease toward the step, then creep on while it takes long, so the
-        // bar never looks stuck (but never passes the next step).
-        bar.1 = bar.1.max(target);
+        if let Some(now) = gamenight_daemon::welcome::Progress::parse(&content) {
+            bar.1 = bar.1.max(now.bar);
+            if !now.text.is_empty() {
+                state.text = now.text;
+            }
+            (state.pads, state.ready) = (now.pads, now.ready);
+        }
+        // Ease toward what is reported, then creep on a little, so the bar
+        // never looks stuck. A little: the lobby's progress is measured.
         let (ceiling, speed) = if bar.0 < bar.1 {
             (bar.1, 0.08)
         } else {
-            ((bar.1 + 0.12).min(0.97), 0.003)
+            ((bar.1 + 0.03).min(0.99), 0.003)
         };
         bar.0 += (ceiling - bar.0).max(0.0) * speed;
         state.progress = Some(bar.0);

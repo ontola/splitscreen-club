@@ -15,6 +15,7 @@ mod macos;
 mod nowplaying;
 mod screenshots;
 pub mod splash;
+pub mod welcome;
 #[cfg(windows)]
 pub mod windows_launch;
 
@@ -217,26 +218,6 @@ impl HostUpdate {
             resume: path("GAMENIGHT_RESUME_FILE")?,
             splash: path("GAMENIGHT_UPDATE_SPLASH_FILE")?,
         })
-    }
-}
-
-/// The desktop launcher's welcome window: it shows "progress\ntext" from
-/// this file while GameNight starts, and closes when the file goes.
-mod welcome {
-    fn path() -> Option<std::path::PathBuf> {
-        std::env::var_os("GAMENIGHT_WELCOME_FILE").map(std::path::PathBuf::from)
-    }
-    /// A step, only while the window is still up (never brings it back).
-    pub fn step(progress: f32, text: &str) {
-        if let Some(path) = path().filter(|p| p.exists()) {
-            let _ = std::fs::write(path, format!("{progress:.2}\n{text}"));
-        }
-    }
-    /// The lobby is on screen (or GameNight stops): the window goes.
-    pub fn done() {
-        if let Some(path) = path() {
-            let _ = std::fs::remove_file(path);
-        }
     }
 }
 
@@ -1770,7 +1751,7 @@ impl Shared {
         // games keep their own.
         let lobby = self.lobby_game.as_ref() == Some(game);
         if lobby {
-            welcome::step(0.5, "Opening the lobby\u{2026}");
+            welcome::step(0.15, "Opening the lobby\u{2026}");
         }
         match std::env::var("GAMENIGHT_HOST_APP_ID") {
             Ok(id) if lobby => {
@@ -1793,6 +1774,10 @@ impl Shared {
                 gamenight_local_web::mods_on::dir(&game.0),
             )
             .kill_on_drop(true);
+        if lobby {
+            // This host understands `lobby_progress`.
+            cmd.env("GAMENIGHT_LOBBY_PROGRESS", "1");
+        }
         if let Some(cwd) = &spec.cwd {
             cmd.current_dir(cwd);
         }
@@ -3067,7 +3052,7 @@ async fn run_inner(
     }
     let exit_with_lobby = desktop.is_some();
     if let Some(desktop) = desktop {
-        welcome::step(0.3, "Starting the host\u{2026}");
+        welcome::step(0.1, "Starting the host\u{2026}");
         let mut s = shared.lock().await;
         s.exit_with_lobby = true;
         s.update = desktop.update;
@@ -3431,7 +3416,7 @@ async fn serve(
                 },
             );
             if role == Role::Lobby {
-                welcome::step(0.8, "Setting up the room\u{2026}");
+                welcome::step(welcome::LOBBY_FROM, "Setting up the room\u{2026}");
                 s.lobby_connections.insert(game_id.clone());
                 s.night.preserve_party_on_lobby_disconnect();
                 if !s.runtime_input {
@@ -3567,6 +3552,21 @@ async fn serve(
                 };
                 if let Err(message) = result {
                     send(&tx, &ServerMessage::Error { message });
+                }
+                continue;
+            }
+            if let ClientMessage::LobbyProgress { percent, label } = &parsed {
+                // Only the launcher's loading screen shows it; the party
+                // state does not change, so nothing is broadcast.
+                if matches!(registration, Registration::Lobby(_)) {
+                    welcome::lobby(*percent, label.as_deref());
+                } else {
+                    send(
+                        &tx,
+                        &ServerMessage::Error {
+                            message: "only the selected lobby can send this command".into(),
+                        },
+                    );
                 }
                 continue;
             }
@@ -3910,6 +3910,7 @@ fn message_to_command(
             return Err("game commands require dedicated routing".into())
         }
         ClientMessage::LobbyReady
+        | ClientMessage::LobbyProgress { .. }
         | ClientMessage::QuitParty
         | ClientMessage::RetryLobby
         | ClientMessage::ApplyUpdate
@@ -5186,6 +5187,13 @@ mod replacement_lobby_tests {
                 ServerMessage::Error { .. }
             ));
         }
+        // Its own start's progress is the lobby's to report: no error, and
+        // nothing broadcast (the next messages are lobby_ready's).
+        let progress = ClientMessage::LobbyProgress {
+            percent: 40,
+            label: Some("compiling shaders".into()),
+        };
+        ws.send(Message::Text(progress.to_json())).await.unwrap();
         ws.send(Message::Text(ClientMessage::LobbyReady.to_json()))
             .await
             .unwrap();

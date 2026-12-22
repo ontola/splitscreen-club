@@ -129,7 +129,7 @@ Existing overlay connections retain their [trusted local scope](../../SECURITY.m
 
 The lobby receives `party_state`, `lobby_focus`, `controller_frame` and `error`.
 It may issue the existing [party commands](../protocol.md#party-commands-overlay-daemon),
-plus `lobby_ready`, `quit_party`, `apply_update` and `switch_lobby`. It cannot report another game's session
+plus `lobby_ready`, `lobby_progress`, `quit_party`, `apply_update` and `switch_lobby`. It cannot report another game's session
 lifecycle or publish physical controller frames.
 
 | Request | Meaning |
@@ -344,7 +344,11 @@ On Windows the installed app passes `GAMENIGHT_APP_ID` to the lobby (and only
 the lobby). Call `SetCurrentProcessExplicitAppUserModelID` with it before you
 create a window, so the lobby shows up on a pinned Splitscreen Club taskbar button
 instead of as a separate app. Send `lobby_ready` once your first frame is on
-screen: that closes Splitscreen Club's welcome window.
+screen: that closes Splitscreen Club's welcome window. If your lobby takes more
+than a moment to start and `GAMENIGHT_LOBBY_PROGRESS=1` is set, send
+`{"type":"lobby_progress","percent":40,"label":"compiling shaders"}` until then:
+the welcome window's bar and step follow it. Hosts without that variable answer
+it with an `error`.
 
 In the installed app, `party_state.lobbies` lists the lobbies the host can run
 (bundled, then registered ones), the running one marked `current`; with only

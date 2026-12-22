@@ -185,6 +185,34 @@
           "type": "object"
         },
         {
+          "description": "Optional: how far the lobby's own start is, before `lobby_ready`. The\nlauncher's loading screen shows it. Send it only when the host set\n`GAMENIGHT_LOBBY_PROGRESS=1`; older hosts answer with an error.",
+          "properties": {
+            "label": {
+              "description": "Optional step in plain words (\"compiling shaders\").",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "percent": {
+              "description": "Whole percent of the lobby's start, 0 to 100.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "lobby_progress",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
           "description": "Explicitly end the desktop party; a lobby disconnect is not a quit.",
           "properties": {
             "type": {

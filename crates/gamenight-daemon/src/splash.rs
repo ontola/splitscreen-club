@@ -3,8 +3,9 @@
 //! index.html`, `#warp-progress`) and follows the club's design guide
 //! (`lobbies/game-room/DESIGN.md`): `bg` with an amber and a lilac glow, the
 //! app icon over the Bungee wordmark, one round amber progress bar with the
-//! step in muted Outfit under it, and the "Grab a controller" card in the
-//! bottom-left corner.
+//! step in muted Outfit under it, and the controller card in the bottom-left
+//! corner, with the browser's three states (warp `card::loading`): no
+//! controller, connected (press A) and how many players are ready.
 //!
 //! Pure Rust (no GDI text), so the Windows launcher only blits the pixels and
 //! `examples/splash-preview.rs` renders the very same screen to a PNG.
@@ -25,11 +26,58 @@ const BG: [f32; 3] = rgb(0x0d1020);
 const TEXT: [f32; 3] = rgb(0xeef0fc);
 const MUTED: [f32; 3] = rgb(0xa8adc4);
 const AMBER: [f32; 3] = rgb(0xffb454);
+const GREEN: [f32; 3] = rgb(0x3ddc97);
 const LILAC: [f32; 3] = rgb(0xa78bfa);
 const WORDMARK: [&str; 2] = ["Splitscreen", ".Club"];
 const PAD_KICKER: &str = "BEST WITH A CONTROLLER";
 const PAD_TITLE: &str = "Grab a controller";
 const PAD_LINE: &str = "Connect one to join.";
+// The card's other states. The words of warp's `card::loading`, except the
+// middle line: the room offers its QR code there, this screen has none.
+const FOUND_TITLE: &str = "Press A to join";
+const FOUND_LINE: &str = "Your controller is connected.";
+const READY_LINE: &str = "You join when the room opens.";
+
+/// What the controller card says.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Card {
+    Empty,
+    Found,
+    Ready(usize),
+}
+
+impl Card {
+    fn of(state: &State) -> Card {
+        match (state.ready, state.pads) {
+            (0, 0) => Card::Empty,
+            (0, _) => Card::Found,
+            (n, _) => Card::Ready(n),
+        }
+    }
+    fn title(self) -> String {
+        match self {
+            Card::Empty => PAD_TITLE.into(),
+            Card::Found => FOUND_TITLE.into(),
+            Card::Ready(1) => "1 player ready".into(),
+            Card::Ready(n) => format!("{n} players ready"),
+        }
+    }
+    fn line(self) -> &'static str {
+        match self {
+            Card::Empty => PAD_LINE,
+            Card::Found => FOUND_LINE,
+            Card::Ready(_) => READY_LINE,
+        }
+    }
+    /// The panel's edge once something changed: amber, then green.
+    fn rim(self) -> Option<[f32; 3]> {
+        match self {
+            Card::Empty => None,
+            Card::Found => Some(AMBER),
+            Card::Ready(_) => Some(GREEN),
+        }
+    }
+}
 
 const fn rgb(hex: u32) -> [f32; 3] {
     [
@@ -59,6 +107,9 @@ pub struct State {
     pub text: String,
     /// Seconds since the screen opened (the icon and controller bob).
     pub time: f32,
+    /// Controllers connected, and players who pressed A on one.
+    pub pads: usize,
+    pub ready: usize,
 }
 
 pub struct Splash {
@@ -73,6 +124,9 @@ pub struct Splash {
     pad: Sprite,
     icon_at: (i32, i32),
     pad_at: (i32, i32),
+    /// The controller card's panel, and where its text starts.
+    card: [f32; 4],
+    card_text: (f32, f32),
     /// The bar's track and the step line under it.
     track: Rect,
     step: Rect,
@@ -180,6 +234,7 @@ impl Splash {
             px: Vec::new(),
         };
         let mut pad_at = (0, 0);
+        let (mut card, mut card_text) = ([0.0; 4], (0.0, 0.0));
         let mut dirty = vec![
             [
                 icon_at.0,
@@ -194,18 +249,20 @@ impl Splash {
             let glyph = (150.0 * s).round() as i32;
             pad = controller_sprite(glyph);
             let (pad_x, pad_y, pad_r) = (22.0 * s, 22.0 * s, 28.0 * s);
-            let kicker = 15.0 * s;
-            let title = 30.0 * s;
-            let body = 18.0 * s;
-            let lines = [
-                (PAD_KICKER, &outfit_bold, kicker, AMBER, 0.04 * kicker),
-                (PAD_TITLE, &outfit_bold, title, TEXT, 0.0),
-                (PAD_LINE, &outfit, body, MUTED, 0.0),
-            ];
-            let text_w = lines
+            // As wide as its longest state, so it never changes size.
+            let (kicker, title, body) = card_type(s);
+            let text_w = [Card::Empty, Card::Found, Card::Ready(1), Card::Ready(16)]
                 .iter()
-                .map(|(t, f, px, _, sp)| text_width(f, *px, t, *sp))
-                .fold(0.0, f32::max);
+                .flat_map(|c| {
+                    [
+                        text_width(&outfit_bold, title, &c.title(), 0.0),
+                        text_width(&outfit, body, c.line(), 0.0),
+                    ]
+                })
+                .fold(
+                    text_width(&outfit_bold, kicker, PAD_KICKER, 0.04 * kicker),
+                    f32::max,
+                );
             let text_h = kicker * 1.5 + title * 1.25 + body * 1.5 + 6.0 * s;
             let glyph_h = glyph as f32 * pad.h as f32 / pad.w as f32;
             let inner_h = text_h.max(glyph_h);
@@ -213,7 +270,7 @@ impl Splash {
             let card_h = pad_y * 2.0 + inner_h;
             let card_left = screen[0] as f32 + 48.0 * s;
             let card_bottom = screen[3] as f32 - 48.0 * s;
-            let card = [
+            card = [
                 card_left,
                 card_bottom - card_h,
                 card_left + card_w,
@@ -225,24 +282,21 @@ impl Splash {
                 18.0 * s,
                 0.45,
             );
-            canvas.panel(card, 24.0 * s, s);
             pad_at = (
                 (card[0] + pad_x).round() as i32,
                 (card[1] + pad_y + (inner_h - glyph_h) / 2.0).round() as i32,
             );
+            card_text = (
+                card[0] + pad_x + glyph as f32 + 22.0 * s,
+                card[1] + pad_y + (inner_h - text_h) / 2.0,
+            );
+            // The panel with its antialiased edge; the controller bobs in it.
             dirty.push([
-                pad_at.0,
-                pad_at.1 - (8.0 * s) as i32,
-                pad_at.0 + pad.w,
-                pad_at.1 + pad.h + 2,
+                card[0].floor() as i32 - 2,
+                card[1].floor() as i32 - 2,
+                card[2].ceil() as i32 + 2,
+                card[3].ceil() as i32 + 2,
             ]);
-            let tx = card[0] + pad_x + glyph as f32 + 22.0 * s;
-            let mut ty = card[1] + pad_y + (inner_h - text_h) / 2.0;
-            let heights = [kicker * 1.5, title * 1.25 + 2.0 * s, body * 1.5];
-            for ((t, f, px, color, sp), lh) in lines.iter().zip(heights) {
-                canvas.text(f, *px, tx, ty, lh, t, *color, 1.0, *sp);
-                ty += lh + if *px == title { 4.0 * s } else { 0.0 };
-            }
         }
 
         Splash {
@@ -255,6 +309,8 @@ impl Splash {
             pad,
             icon_at,
             pad_at,
+            card,
+            card_text,
             track,
             step,
             dirty,
@@ -274,7 +330,7 @@ impl Splash {
     /// Redraws the moving parts into `out`, which holds an earlier frame;
     /// returns the rectangles that changed.
     pub fn draw(&self, out: &mut [u32], state: &State) -> Vec<Rect> {
-        let (_, outfit, _) = fonts();
+        let (_, outfit, outfit_bold) = fonts();
         for r in &self.dirty {
             let r = clip(*r, [0, 0, self.width, self.height]);
             for y in r[1]..r[3] {
@@ -299,6 +355,46 @@ impl Splash {
             self.icon_at.1 as f32 + lift,
         );
         if self.kind == Kind::Welcome {
+            let card = Card::of(state);
+            canvas.panel(self.card, 24.0 * s, s, card.rim());
+            let (kicker, title, body) = card_type(s);
+            let (x, mut y) = self.card_text;
+            canvas.text(
+                &outfit_bold,
+                kicker,
+                x,
+                y,
+                kicker * 1.5,
+                PAD_KICKER,
+                AMBER,
+                1.0,
+                0.04 * kicker,
+            );
+            y += kicker * 1.5;
+            let line = title * 1.25 + 2.0 * s;
+            canvas.text(
+                &outfit_bold,
+                title,
+                x,
+                y,
+                line,
+                &card.title(),
+                TEXT,
+                1.0,
+                0.0,
+            );
+            y += line + 4.0 * s;
+            canvas.text(
+                &outfit,
+                body,
+                x,
+                y,
+                body * 1.5,
+                card.line(),
+                MUTED,
+                1.0,
+                0.0,
+            );
             canvas.sprite(
                 &self.pad,
                 self.pad_at.0 as f32,
@@ -350,6 +446,11 @@ fn clip(r: Rect, by: Rect) -> Rect {
         r[3].min(by[3]),
     ];
     [r[0], r[1], r[2].max(r[0]), r[3].max(r[1])]
+}
+
+/// The controller card's kicker, title and line sizes.
+fn card_type(s: f32) -> (f32, f32, f32) {
+    (15.0 * s, 30.0 * s, 18.0 * s)
 }
 
 /// Width of `text` at `px` (CSS font-size) with `spacing` after each glyph.
@@ -487,9 +588,13 @@ impl Canvas<'_> {
         }
     }
 
-    /// One DESIGN.md panel: `bg` at 88 %, a 1 px white 10 % edge.
-    fn panel(&mut self, r: [f32; 4], radius: f32, s: f32) {
-        let edge = s.max(1.0);
+    /// One DESIGN.md panel: `bg` at 88 %, a 1 px white 10 % edge, or a
+    /// 2 px edge in `rim`.
+    fn panel(&mut self, r: [f32; 4], radius: f32, s: f32, rim: Option<[f32; 3]>) {
+        let (edge, color, strength) = match rim {
+            Some(color) => ((2.0 * s).max(1.0), color, 0.9),
+            None => (s.max(1.0), [1.0; 3], 0.10),
+        };
         let a = self.area(r, 1.0);
         for y in a[1]..a[3] {
             for x in a[0]..a[2] {
@@ -497,7 +602,7 @@ impl Canvas<'_> {
                 let inside = (0.5 - d).clamp(0.0, 1.0);
                 self.blend(x, y, BG, 0.88 * inside);
                 let line = (0.5 - (d + edge / 2.0).abs() + edge / 2.0).clamp(0.0, 1.0);
-                self.blend(x, y, [1.0; 3], 0.10 * line);
+                self.blend(x, y, color, strength * line);
             }
         }
     }
@@ -670,6 +775,7 @@ mod tests {
         assert_eq!(super::MUTED, hex("muted"));
         assert_eq!(super::AMBER, hex("amber"));
         assert_eq!(super::LILAC, hex("lilac"));
+        assert_eq!(super::GREEN, hex("green"));
         let copy = &t["copy"];
         assert_eq!(super::WORDMARK[0], copy["wordmark"][0]);
         assert_eq!(super::WORDMARK[1], copy["wordmark"][1]);
@@ -697,6 +803,7 @@ mod tests {
                 progress: Some(0.5),
                 text: "Opening the lobby\u{2026}".into(),
                 time: 0.0,
+                ..Default::default()
             };
             splash.draw_all(&mut out, &state);
             // The bar's filled half is amber, the empty half is not.
@@ -726,6 +833,7 @@ mod tests {
                 progress: Some(0.1),
                 text: "Starting".into(),
                 time: 0.0,
+                ..Default::default()
             },
         );
         let mut b = a.clone();
@@ -735,6 +843,8 @@ mod tests {
                 progress: Some(0.9),
                 text: "Setting up the room".into(),
                 time: 1.2,
+                pads: 2,
+                ready: 1,
             },
         );
         for y in 0..h {
@@ -762,8 +872,46 @@ mod tests {
                 progress: None,
                 text: "Updating Splitscreen Club\u{2026}".into(),
                 time: 0.0,
+                ..Default::default()
             },
         );
         assert!(splash.icon_at.0 > 1280 + 800 && splash.icon_at.0 < 1280 + 1000);
+    }
+
+    #[test]
+    fn the_card_says_who_is_connected_and_ready() {
+        let card = |pads, ready| {
+            Card::of(&State {
+                pads,
+                ready,
+                ..Default::default()
+            })
+        };
+        assert_eq!(card(0, 0).title(), "Grab a controller");
+        assert_eq!(card(2, 0).title(), "Press A to join");
+        assert_eq!(card(2, 1).title(), "1 player ready");
+        assert_eq!(card(2, 2).title(), "2 players ready");
+        // On the keyboard: no controller, but ready.
+        assert_eq!(card(0, 1).title(), "1 player ready");
+
+        // And the picture changes with it, also over an earlier frame.
+        let (w, h) = (1920, 1080);
+        let splash = Splash::new(w, h, [0, 0, w, h], Kind::Welcome);
+        let mut out = vec![0; (w * h) as usize];
+        splash.draw_all(&mut out, &State::default());
+        let edge = (splash.card[0] as i32 + 1, splash.card[1] as i32 + 60);
+        let plain = at(&out, w, edge.0, edge.1);
+        let found = State {
+            pads: 2,
+            ..Default::default()
+        };
+        splash.draw(&mut out, &found);
+        let amber = at(&out, w, edge.0, edge.1);
+        assert!(amber[0] > 180 && amber[2] < 120, "{plain:?} {amber:?}");
+        splash.draw(&mut out, &State { ready: 2, ..found });
+        let green = at(&out, w, edge.0, edge.1);
+        assert!(green[1] > 150 && green[0] < 120, "{green:?}");
+        splash.draw(&mut out, &State::default());
+        assert_eq!(at(&out, w, edge.0, edge.1), plain, "nothing left over");
     }
 }

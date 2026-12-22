@@ -56,6 +56,7 @@ namespace GameNightSdk
             public const string JoinPhonePlayer = "join_phone_player";
             public const string LeaveParty = "leave_party";
             public const string LobbyFocus = "lobby_focus";
+            public const string LobbyProgress = "lobby_progress";
             public const string LobbyReady = "lobby_ready";
             public const string MediaControl = "media_control";
             public const string MovePlaylistEntry = "move_playlist_entry";

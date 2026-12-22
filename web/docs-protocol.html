@@ -106,7 +106,7 @@ untouched.</li>
 <tr>
 <td><code>lobby</code></td>
 <td>selected replacement lobby executable</td>
-<td>party commands, <code>lobby_ready</code>, <code>quit_party</code>, <code>apply_update</code>, <code>switch_lobby</code></td>
+<td>party commands, <code>lobby_ready</code>, <code>lobby_progress</code> (optional), <code>quit_party</code>, <code>apply_update</code>, <code>switch_lobby</code></td>
 <td>full snapshots, <code>lobby_focus</code>, runtime controller frames</td>
 </tr>
 </tbody>
@@ -114,7 +114,9 @@ untouched.</li>
 <p>The replacement lobby role requires the configured lobby ID and launch token,
 including on reconnect. Declare <code>GAMENIGHT_LOBBY_API=1</code> in its launch environment
 so the runtime owns input and retains the party if that process fails before
-hello. Send <code>lobby_ready</code> after initial rendering; <code>quit_party</code> explicitly ends
+hello. Send <code>lobby_ready</code> after initial rendering. While it starts, a lobby may send
+<code>lobby_progress {percent, label}</code> (0 to 100 and a short step) if the host set
+<code>GAMENIGHT_LOBBY_PROGRESS=1</code>; the launcher's loading screen shows it. <code>quit_party</code> explicitly ends
 the runtime. A disconnect alone preserves players and bindings. When the
 packaged host has downloaded an update, snapshots carry <code>update_ready</code> (its
 version); <code>apply_update</code> between games saves the party, restarts into that
@@ -1184,7 +1186,7 @@ fallback colours. When a colour becomes available, a player waiting for that
 preference receives it. Games can still use team colours when required by their
 rules. Older profiles without this field retain automatic colour selection.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="c0079544f98b218cf1af390897fbf111178253d1a081f53600ab904766c9ed00">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="b81b9d217f7d5f82e8f84264360cb244a993905eb37d855dac536900c1b4e466">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/settings"><small>Previous</small>Game settings</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#transport">Transport</a><a href="#roles">Roles</a><a href="#session-lifecycle">Session lifecycle</a><a href="#party-commands-overlay-daemon">Party commands (overlay → daemon)</a><a href="#party-state-daemon-overlays">Party state (daemon → overlays)</a><a href="#room-log">Room log</a><a href="#phone-buttons">Phone buttons</a><a href="#the-hosts-music">The host&#x27;s music</a><a href="#match-settings">Match settings</a><a href="#phone-screens">Phone screens</a><a href="#plain-text-requests">Plain-text requests</a><a href="#the-night-end-to-end">The night, end to end</a><a href="#rules-the-daemon-enforces">Rules the daemon enforces</a><a href="#errors">Errors</a><a href="#future-kept-off-v1-on-purpose">Future (kept off v1 on purpose)</a><a href="#player-activity-sleep-and-joining-during-play">Player activity, sleep and joining during play</a><a href="#circular-player-faces">Circular player faces</a><a href="#session-diagnostics">Session diagnostics</a><a href="#preferred-player-colours">Preferred player colours</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

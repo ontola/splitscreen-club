@@ -52,6 +52,7 @@ export const MSG = Object.freeze({
   "JOIN_PHONE_PLAYER": "join_phone_player",
   "LEAVE_PARTY": "leave_party",
   "LOBBY_FOCUS": "lobby_focus",
+  "LOBBY_PROGRESS": "lobby_progress",
   "LOBBY_READY": "lobby_ready",
   "MEDIA_CONTROL": "media_control",
   "MOVE_PLAYLIST_ENTRY": "move_playlist_entry",
@@ -108,6 +109,15 @@ export const CLIENT_MESSAGES = {
   "lobby_ready": {
     "fields": [],
     "required": []
+  },
+  "lobby_progress": {
+    "fields": [
+      "label",
+      "percent"
+    ],
+    "required": [
+      "percent"
+    ]
   },
   "quit_party": {
     "fields": [],

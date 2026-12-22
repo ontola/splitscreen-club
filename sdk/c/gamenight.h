@@ -113,6 +113,7 @@ extern "C" {
 #define GN_MSG_JOIN_PHONE_PLAYER "join_phone_player"
 #define GN_MSG_LEAVE_PARTY "leave_party"
 #define GN_MSG_LOBBY_FOCUS "lobby_focus"
+#define GN_MSG_LOBBY_PROGRESS "lobby_progress"
 #define GN_MSG_LOBBY_READY "lobby_ready"
 #define GN_MSG_MEDIA_CONTROL "media_control"
 #define GN_MSG_MOVE_PLAYLIST_ENTRY "move_playlist_entry"
