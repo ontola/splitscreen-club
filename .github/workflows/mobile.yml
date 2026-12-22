@@ -290,13 +290,11 @@ jobs:
   # that the app still builds for iOS, unsigned. macOS minutes are dear, so
   # this runs on main and by hand, not on pull requests.
   # Apple requires the iOS 27 SDK (Xcode 27) for uploads from April 2027
-  # (ITMS-90725). GitHub's xcode-27 runners were out of capacity on 22 Dec
-  # 2026 (jobs "not acquired" three times), so this builds with macos-latest's
-  # Xcode 26 for now. Before April 2027: back to runs-on xcode-27, with
-  # `sudo xcode-select -s /Applications/Xcode_27.1.app` in the Xcode step.
+  # (ITMS-90725), and macos-latest still ships Xcode 26, so this job runs on
+  # GitHub's xcode-27 image and pins the Xcode release it builds with.
   ios:
     if: github.event_name != 'pull_request'
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 45
     defaults:
       run:
@@ -307,8 +305,9 @@ jobs:
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - name: Show the Xcode version
+      - name: Use Xcode 27
         run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
       - uses: subosito/flutter-action@v2
