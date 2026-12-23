@@ -344,14 +344,14 @@ jobs:
       - name: Build unsigned
         if: env.APP_STORE_CONNECT_PRIVATE_KEY == '' || github.ref != 'refs/heads/main'
         run: flutter build ios --release --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --no-codesign --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
-      - name: Create a certificate and profile for this run
+      - name: Get the shared certificate and a profile for this run
         id: signing
         if: env.APP_STORE_CONNECT_PRIVATE_KEY != '' && github.ref == 'refs/heads/main'
         env:
           REVOKE_CERTIFICATES: ${{ inputs.revoke_certificates }}
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'cryptography>=43'
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r ios/testflight-requirements.txt
           "$RUNNER_TEMP/venv/bin/python" ios/testflight.py prepare "$RUNNER_TEMP/ios-signing"
           cp "$RUNNER_TEMP/ios-signing/Signing.xcconfig" ios/Flutter/Signing.xcconfig
           keychain="$RUNNER_TEMP/signing.keychain-db"
@@ -374,7 +374,7 @@ jobs:
           xcrun altool --upload-app --type ios --file build/ios/ipa/*.ipa \
             --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
           echo "Build ${{ github.run_number }} is uploaded to TestFlight; it appears there once Apple has processed it." >> "$GITHUB_STEP_SUMMARY"
-      - name: Revoke this run's certificate and profile
+      - name: Delete this run's profile
         if: always() && steps.signing.outcome != 'skipped'
         run: |
           "$RUNNER_TEMP/venv/bin/python" ios/testflight.py cleanup "$RUNNER_TEMP/ios-signing"

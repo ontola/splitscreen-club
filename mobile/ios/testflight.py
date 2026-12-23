@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Signing for the TestFlight build in CI, through the App Store Connect API.
 
-The only secret is an App Store Connect API key (Admin role). Each run gets a
-fresh Apple Distribution certificate and App Store profile, and `cleanup`
-revokes and deletes them again, so no signing key has to be stored anywhere.
-Builds already uploaded to TestFlight stay valid: Apple re-signs them.
+The only secret is an App Store Connect API key (Admin role). The Apple
+Distribution certificate is permanent and shared with our other apps that use the
+same API key: its private key is derived from that API key, so every run finds the
+same certificate at Apple and nothing is stored between runs. Apple caps these
+certificates per team, so CI never revokes one by itself. Each run gets its own
+App Store profile, which `cleanup` deletes.
 
     python3 testflight.py prepare DIR   # writes signing files into DIR
-    python3 testflight.py cleanup DIR   # revokes what prepare created
+    python3 testflight.py cleanup DIR   # deletes this run's profile
 
 Reads APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID and
 APP_STORE_CONNECT_PRIVATE_KEY (the .p8 contents) from the environment.
-Needs the `cryptography` package.
+Needs the packages in testflight-requirements.txt.
 """
 
 import base64
@@ -24,11 +26,14 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from Crypto.Hash import SHAKE256
+from Crypto.PublicKey import RSA
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
@@ -105,29 +110,65 @@ def ensure_push_capability(bundle: str) -> None:
     print("Push Notifications capability is enabled for the app bundle")
 
 
-def delete_stale_signing() -> None:
-    """Profiles and certificates a cancelled or failed run left behind.
+def delete_stale_profiles() -> None:
+    """Profiles a cancelled or failed run left behind.
 
     Only one main run signs at a time (the workflow's concurrency group), so
     every "GameNight CI" profile that exists now is stale. Its certificate is
-    one a CI run made: revoke it too, or Apple's cap on Distribution
-    certificates is reached and the next run fails with a 409.
+    the shared one: leave that alone.
     """
-    profiles = call("GET", "/profiles?filter[profileType]=IOS_APP_STORE"
-                    "&include=certificates&limit=200")["data"]
+    profiles = call("GET", "/profiles?filter[profileType]=IOS_APP_STORE&limit=200")["data"]
     for profile in profiles:
-        if not profile["attributes"]["name"].startswith(PROFILE_PREFIX):
-            continue
-        certificates = profile.get("relationships", {}).get("certificates", {}).get("data") or []
-        print(f"Deleting stale profile {profile['attributes']['name']}")
-        call("DELETE", f"/profiles/{profile['id']}")
-        for certificate in certificates:
-            print(f"Revoking its CI certificate {certificate['id']}")
-            try:
-                call_raising("DELETE", f"/certificates/{certificate['id']}")
-            except ApiError as error:
-                if error.code != 404:
-                    raise
+        if profile["attributes"]["name"].startswith(PROFILE_PREFIX):
+            print(f"Deleting stale profile {profile['attributes']['name']}")
+            call("DELETE", f"/profiles/{profile['id']}")
+
+
+def signing_key():
+    """The certificate's RSA key, derived from the API key: the same one on every run.
+
+    Whoever holds the API key can create certificates anyway, so this gives away
+    nothing extra. The label and the pycryptodome version (it picks the primes) must
+    equal those in ontola/atomic-server flutter/ios/testflight.py, or this app gets a
+    certificate of its own.
+    """
+    api_key = serialization.load_pem_private_key(
+        os.environ["APP_STORE_CONNECT_PRIVATE_KEY"].encode(), None)
+    secret = api_key.private_numbers().private_value.to_bytes(32, "big")
+    stream = SHAKE256.new(b"atomic-place-ios-signing-key-v1" + secret)
+    return serialization.load_der_private_key(
+        RSA.generate(2048, randfunc=stream.read).export_key("DER"), None)
+
+
+def public_bytes(key) -> bytes:
+    return key.public_bytes(serialization.Encoding.DER,
+                            serialization.PublicFormat.SubjectPublicKeyInfo)
+
+
+def reusable_certificate(key):
+    """Apple's certificate for `key` that is valid for at least another day, or None."""
+    tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+    for entry in call("GET", "/certificates?filter[certificateType]=DISTRIBUTION&limit=200")["data"]:
+        cert = x509.load_der_x509_certificate(
+            base64.b64decode(entry["attributes"]["certificateContent"]))
+        if (public_bytes(cert.public_key()) == public_bytes(key.public_key())
+                and cert.not_valid_after_utc > tomorrow):
+            return entry
+    return None
+
+
+def create_certificate(key) -> dict:
+    csr = (x509.CertificateSigningRequestBuilder()
+           .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Ontola CI")]))
+           .sign(key, hashes.SHA256()))
+    try:
+        return call_raising("POST", "/certificates", {"data": {"type": "certificates", "attributes": {
+            "certificateType": "DISTRIBUTION",
+            "csrContent": csr.public_bytes(serialization.Encoding.PEM).decode()}}})["data"]
+    except ApiError as error:
+        if error.code == 409:
+            describe_distribution_certificates()
+        sys.exit(str(error))
 
 
 def describe_distribution_certificates() -> None:
@@ -152,25 +193,23 @@ def prepare(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     bundle = bundle_id()
     ensure_push_capability(bundle)
-    delete_stale_signing()
+    delete_stale_profiles()
     # Named by hand on a workflow_dispatch run, after a 409 listed them.
     for certificate in filter(None, os.environ.get("REVOKE_CERTIFICATES", "").replace(" ", "").split(",")):
         print(f"Revoking certificate {certificate} as asked for this run")
-        call("DELETE", f"/certificates/{certificate}")
+        try:
+            call_raising("DELETE", f"/certificates/{certificate}")
+        except ApiError as error:
+            if error.code != 404:  # already gone: a rerun of the same workflow run
+                sys.exit(str(error))
 
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    csr = (x509.CertificateSigningRequestBuilder()
-           .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "GameNight CI")]))
-           .sign(key, hashes.SHA256()))
-    try:
-        created = call_raising("POST", "/certificates", {"data": {"type": "certificates", "attributes": {
-            "certificateType": "DISTRIBUTION",
-            "csrContent": csr.public_bytes(serialization.Encoding.PEM).decode()}}})["data"]
-    except ApiError as error:
-        if error.code == 409:
-            describe_distribution_certificates()
-        sys.exit(str(error))
-    (out / "certificate-id").write_text(created["id"])
+    key = signing_key()
+    created = reusable_certificate(key)
+    if created:
+        print(f"Reusing Distribution certificate {created['id']}")
+    else:
+        created = create_certificate(key)
+        print(f"Created Distribution certificate {created['id']}")
     cert = x509.load_der_x509_certificate(base64.b64decode(created["attributes"]["certificateContent"]))
     team = cert.subject.get_attributes_for_oid(NameOID.ORGANIZATIONAL_UNIT_NAME)[0].value
     identity = cert.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value
@@ -221,20 +260,14 @@ def prepare(out: Path) -> None:
 
 
 def cleanup(out: Path) -> None:
-    # Revoke the certificate even when deleting the profile fails: a leaked
-    # certificate is what blocks the next run.
-    failures = []
-    for name, path in (("profile-id", "/profiles/"), ("certificate-id", "/certificates/")):
-        file = out / name
-        if not file.exists():
-            continue
-        try:
-            call_raising("DELETE", path + file.read_text())
-        except ApiError as error:
-            if error.code != 404:
-                failures.append(str(error))
-    if failures:
-        sys.exit("\n".join(failures))
+    profile = out / "profile-id"
+    if not profile.exists():
+        return
+    try:
+        call_raising("DELETE", f"/profiles/{profile.read_text()}")
+    except ApiError as error:
+        if error.code != 404:
+            sys.exit(str(error))
 
 
 if __name__ == "__main__":

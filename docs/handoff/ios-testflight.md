@@ -8,7 +8,7 @@ De Splitscreen Club player-app (Flutter, `ontola/gamepad-party`, map `mobile/`) 
 
 - `.github/workflows/mobile.yml`, job `ios` (runner `xcode-27` met Xcode 27.1, want Apple eist vanaf april 2027 de iOS 27 SDK; alleen op `main` en `workflow_dispatch`).
   - Zonder secrets: `flutter build ios --release --no-codesign` (alleen compilecheck).
-  - Met secrets: `mobile/ios/testflight.py prepare` maakt via de App Store Connect API per run een nieuw Apple Distribution-certificaat en een `IOS_APP_STORE`-profiel ("Splitscreen Club CI <run id>"), registreert de bundle ID als die nog niet bestaat, schrijft `ios/Flutter/Signing.xcconfig` en `ExportOptions.plist`, dan `flutter build ipa`, upload met `xcrun altool --upload-app`, en `testflight.py cleanup` trekt certificaat en profiel weer in.
+  - Met secrets: `mobile/ios/testflight.py prepare` zoekt via de App Store Connect API het vaste Apple Distribution-certificaat (de sleutel wordt afgeleid van de API-sleutel, en andere apps met dezelfde API-sleutel delen het) en maakt per run een `IOS_APP_STORE`-profiel ("GameNight CI <run id>"), registreert de bundle ID als die nog niet bestaat, schrijft `ios/Flutter/Signing.xcconfig` en `ExportOptions.plist`, dan `flutter build ipa`, upload met `xcrun altool --upload-app`, en `testflight.py cleanup` verwijdert het profiel. CI trekt nooit uit zichzelf een certificaat in.
 - Bundle ID: `io.ontola.gamenight`. Buildnummer = `github.run_number` (zelfde als de Android-APK). Versie komt uit `mobile/pubspec.yaml` (`0.1.0`).
 - `Info.plist` heeft `ITSAppUsesNonExemptEncryption = false`, dus geen exportcompliance-vraag per build.
 - Uitleg staat ook in `mobile/README.md`, sectie "iOS and TestFlight".
@@ -34,12 +34,12 @@ De Splitscreen Club player-app (Flutter, `ontola/gamepad-party`, map `mobile/`) 
 
 ## Bekende risico's en wat te doen
 
-- **"There is a problem with the request entity ... maximum number of certificates"** bij `prepare`: het team heeft al te veel Apple Distribution-certificaten. Trek een ongebruikt certificaat in onder Certificates, of een achtergebleven exemplaar van een eerdere afgebroken CI-run.
+- **"There is a problem with the request entity ... maximum number of certificates"** bij `prepare`: het team heeft al te veel Apple Distribution-certificaten. De joblog toont welke er zijn. Trek er alleen een in als zeker is dat geen enkele app het gebruikt, want het maximum en de certificaten zijn van het hele team.
 - **401/403 van de API**: sleutel heeft niet de rol Admin, of `APP_STORE_CONNECT_PRIVATE_KEY` mist de BEGIN/END-regels of regeleindes.
 - **Upload faalt met "No suitable application records were found"**: stap 2 (app-record) ontbreekt of de bundle ID wijkt af.
 - **Upload faalt omdat buildnummer al bestaat**: start de workflow opnieuw (nieuw run number).
 - **Signing-fout tijdens `flutter build ipa`** (bijv. pods die een profiel krijgen, of `security import` die de p12 weigert): het signing-mechanisme zit in `mobile/ios/testflight.py` en `mobile/ios/Flutter/Release.xcconfig` (die `#include? "Signing.xcconfig"` doet, zodat alleen het Runner-target gesigneerd wordt). Fix daar, push direct naar `main` (dit project gebruikt geen PR's).
-- Na een afgebroken run kan een certificaat blijven staan; de cleanup-stap draait ook bij annuleren, maar controleer bij twijfel de lijst met certificaten.
+- Een nieuwe API-sleutel of een andere versie van `pycryptodome` (vastgezet in `mobile/ios/testflight-requirements.txt`) geeft een nieuw certificaat.
 
 ## Niet in scope
 
