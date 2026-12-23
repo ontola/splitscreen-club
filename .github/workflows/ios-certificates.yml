@@ -1,0 +1,29 @@
+# Lists the Apple team's Distribution certificates and which profiles use them.
+# Read-only: run it before anyone revokes a certificate, because all our apps
+# share the team's cap. Prints ids, dates and profile names, never key material.
+name: iOS certificates
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: List the certificates
+        working-directory: mobile/ios
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r testflight-requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" - <<'PY'
+          import testflight
+          testflight.describe_distribution_certificates()
+          mine = testflight.reusable_certificate(testflight.signing_key())
+          print("This repository's API key signs with:", mine["id"] if mine else "no certificate yet")
+          PY
