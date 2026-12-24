@@ -185,33 +185,6 @@ fn guest_name(taken: &[&str], own: &str, start: usize) -> String {
         .expect("a free number")
 }
 
-#[cfg(test)]
-mod guest_tests {
-    use super::*;
-
-    #[test]
-    fn guest_names_are_unique_at_the_table() {
-        assert_eq!(guest_name(&["Disco"], "Joep", 5), "Pixel");
-        assert_eq!(
-            guest_name(&[], "Panda", 1),
-            "Pickle",
-            "never the player's own old name"
-        );
-        let all: Vec<&str> = GUEST_NAMES.to_vec();
-        assert_eq!(guest_name(&all, "Joep", 5), "Disco 2");
-        for start in 0..16 {
-            let mut table: Vec<String> = vec!["Panda".into(), "Pixel".into(), "Disco".into()];
-            let name = guest_name(
-                &table.iter().map(String::as_str).collect::<Vec<_>>(),
-                "Maarten",
-                start,
-            );
-            assert!(!table.contains(&name));
-            table.push(name);
-        }
-    }
-}
-
 pub(crate) async fn anonymize_player(addr: &str, player_id: PlayerId) -> bool {
     let deadline = daemon::REPLY_TIMEOUT * 2;
     let result = timeout(deadline, async {
@@ -517,5 +490,32 @@ impl Appearance<'_> {
             _ => None,
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod guest_tests {
+    use super::*;
+
+    #[test]
+    fn guest_names_are_unique_at_the_table() {
+        assert_eq!(guest_name(&["Disco"], "Joep", 5), "Pixel");
+        assert_eq!(
+            guest_name(&[], "Panda", 1),
+            "Pickle",
+            "never the player's own old name"
+        );
+        let all: Vec<&str> = GUEST_NAMES.to_vec();
+        assert_eq!(guest_name(&all, "Joep", 5), "Disco 2");
+        for start in 0..16 {
+            let mut table: Vec<String> = vec!["Panda".into(), "Pixel".into(), "Disco".into()];
+            let name = guest_name(
+                &table.iter().map(String::as_str).collect::<Vec<_>>(),
+                "Maarten",
+                start,
+            );
+            assert!(!table.contains(&name));
+            table.push(name);
+        }
     }
 }
