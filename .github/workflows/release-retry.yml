@@ -1,0 +1,36 @@
+name: Retry Mac installer
+# GitHub regularly has no Mac free: the Mac job of a release is then cancelled
+# after 15 minutes without ever getting a runner, and the release goes out for
+# Windows only. Start that job again, up to 20 attempts (some five hours);
+# release.yml then adds the installer to the release that is already out.
+# A job that did get a Mac is left alone: its log says what is wrong.
+on:
+  workflow_run:
+    workflows: [Publish preview]
+    types: [completed]
+    branches: [main]
+permissions:
+  actions: write
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.conclusion != 'skipped' && github.event.workflow_run.run_attempt < 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUNS: repos/${{ github.repository }}/actions
+      ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - run: |
+          # A newer release brings its own Mac installer. A run after a red
+          # "Build and test" is skipped and releases nothing.
+          newest="$(gh api "$RUNS/workflows/release.yml/runs?branch=main&per_page=30" -q '[.workflow_runs[] | select(.conclusion != "skipped")][0].id')"
+          if [ "$newest" != "$ID" ]; then
+            echo "A newer release run exists."; exit 0
+          fi
+          waited='[.jobs[] | select(.name == "macos / package" and .conclusion == "cancelled" and (.steps | length) == 0)] | length'
+          if [ "$(gh api "$RUNS/runs/$ID/jobs" -q "$waited")" = 0 ]; then
+            echo "The Mac job did get a Mac, or something else failed."; exit 0
+          fi
+          gh api -X POST "$RUNS/runs/$ID/rerun-failed-jobs"
+          echo "Started the Mac job again."
