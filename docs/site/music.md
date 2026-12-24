@@ -26,7 +26,7 @@ Ask every frame. The SDK counts along by itself, so you need no event.
 ### Warp / Luau
 
 ```lua
-function draw()
+local function draw()
     local beat = music.beat()
     local bounce = 0
     if beat then
