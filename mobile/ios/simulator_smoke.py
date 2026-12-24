@@ -12,7 +12,8 @@ import subprocess
 import sys
 import time
 
-BUNDLE_ID = "io.ontola.gamenight"
+# A debug build has its own ID, so it never replaces the TestFlight app.
+BUNDLE_ID = "io.ontola.gamenight.debug"
 SECONDS = 20
 # A debug build on a busy CI Mac needs minutes for its first frame.
 FIRST_FRAME_SECONDS = 300

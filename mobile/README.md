@@ -108,6 +108,11 @@ For an App Store review build, run the *Mobile app* workflow by hand on `main` w
 `ios_version` set to the version of the editable App Store record (e.g. `1.0`).
 Left empty, the version is `0.1.<run number>`.
 
+Debug and profile builds are `io.ontola.gamenight.debug`, shown as "Splitscreen
+Club (debug)", so a build from your Mac sits next to the TestFlight app instead
+of replacing it. Only release builds use `io.ontola.gamenight`. Android does the
+same. Push needs the store ID, so it does not work in these builds.
+
 Android allows plain HTTP for this app (`usesCleartextTraffic`), and iOS
 allows local networking (`NSAllowsLocalNetworking`), because the Splitscreen Club PC
 serves plain HTTP on the LAN.
