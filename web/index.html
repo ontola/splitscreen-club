@@ -19,29 +19,28 @@
 
   <div class="hero">
     <h1>Less setup.<br><span class="glow">More playing together.</span></h1>
-    <p class="sub">One room on the TV for all your couch games. While you play, the next game is already loading.</p>
+    <p class="sub">All your couch games in one room. While you play, the next one is already loading.</p>
 
-    <div class="get-app" data-app="android">
-      <a class="btn btn-main" data-umami-event="install-android-app" href="https://github.com/ontola/splitscreen-club/releases/download/app-latest/gamenight.apk">Install the app</a>
-      <p>Free for Android. Rather not install? <a data-umami-event="open-web-app" href="/app/">Use the web app</a>.</p>
+    <div class="get" id="download" tabindex="-1">
+      <a class="btn btn-main" data-on="android" data-umami-event="install-android-app" href="https://github.com/ontola/splitscreen-club/releases/download/app-latest/gamenight.apk">Install the app</a>
+      <a class="btn btn-main" data-on="ios" href="/app/">Open the app</a>
+      <a class="btn btn-main" data-on="windows" data-umami-event="download-windows" href="/download/Splitscreen-Club-Setup.exe" download>Download for Windows</a>
+      <a class="btn btn-main" data-on="mac" data-umami-event="download-mac" href="/download/Splitscreen-Club.dmg" download>Download for Mac</a>
+      <a class="btn btn-main" data-on="other" data-umami-event="play-in-browser" href="https://splitscreen.club/play/">Play in your browser</a>
     </div>
-    <div class="get-app" data-app="ios">
-      <a class="btn btn-main" href="/app/">Open the app</a>
-      <p>Runs in your browser. The iPhone app is in testing: <a href="https://discord.gg/c8tyuajp4Q">ask for an invite on Discord</a>.</p>
-    </div>
-    <p class="phone-host">Hosting on the TV works best from a Windows PC or Mac: open splitscreen.club there. Or <a data-umami-event="play-in-browser" href="https://splitscreen.club/play/">host on this device</a>.</p>
 
-    <div class="get-host" id="download" tabindex="-1">
-      <div class="cta">
-        <a class="btn btn-main" data-desktop-app="windows" data-umami-event="download-windows" href="/download/Splitscreen-Club-Setup.exe" download>Download for Windows</a>
-        <a class="btn btn-main" data-desktop-app="mac" data-umami-event="download-mac" href="/download/Splitscreen-Club.dmg" download>Download for Mac</a>
-        <a class="btn btn-browser" data-umami-event="play-in-browser" href="https://splitscreen.club/play/">Host in your browser</a>
-      </div>
-      <p><strong>Best on Windows and Mac:</strong> the most games, running straight on your computer.
-        <span data-desktop-app="windows">Also for <a data-umami-event="download-mac" href="/download/Splitscreen-Club.dmg" download>Mac</a>.</span>
-        <span data-desktop-app="mac">Also for <a data-umami-event="download-windows" href="/download/Splitscreen-Club-Setup.exe" download>Windows</a>.</span></p>
-      <p>The browser needs no install but has fewer games. You can also <a data-umami-event="play-with-strangers" href="https://splitscreen.club/play/?strangers=1">play with strangers</a> there.</p>
+    <div class="play-on">
+      <ul aria-label="Where you can play">
+        <li data-on="android"><a data-umami-event="install-android-app" href="https://github.com/ontola/splitscreen-club/releases/download/app-latest/gamenight.apk"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><strong>Phone or tablet</strong><span>Android app</span></a></li>
+        <li data-on="ios windows mac other"><a data-umami-event="open-web-app" href="/app/"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><strong>Phone or tablet</strong><span>App or web</span></a></li>
+        <li><a data-umami-event="play-in-browser" href="https://splitscreen.club/play/"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M2.5 9h19M6 6.5h.01M9 6.5h.01"/></svg><strong>Browser</strong><span>No install</span></a></li>
+        <li><a data-umami-event="open-downloads" href="/get"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="2.5"/><path d="M12 16.5v4M8 20.5h8"/></svg><strong>Windows / Mac</strong><span>Best experience</span></a></li>
+      </ul>
+      <p><svg viewBox="0 0 180 98" width="38" height="21" aria-hidden="true"><path fill="#ffb454" d="M36 0h108a26 26 0 0 1 26 26v14a36 36 0 1 1-57 34H67A36 36 0 1 1 10 40V26A26 26 0 0 1 36 0Z"/><path fill="#0d1020" d="M44 14h12v14h14v12H56v14H44V40H30V28h14z"/><circle fill="#0d1020" cx="126" cy="24" r="10"/><circle fill="#0d1020" cx="150" cy="48" r="10"/></svg>
+        <span><strong>You do need a controller.</strong> USB or Bluetooth.</span></p>
     </div>
+    <p class="hero-note" data-on="ios">The iPhone app is in testing: <a href="https://discord.gg/c8tyuajp4Q">ask for an invite on Discord</a>.</p>
+    <p class="hero-note" data-on="windows mac other">Nobody on the couch? <a data-umami-event="play-with-strangers" href="https://splitscreen.club/play/?strangers=1">Play with strangers</a>.</p>
   </div>
 
   <section class="shelf" aria-labelledby="shelf-title">

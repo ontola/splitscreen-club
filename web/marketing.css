@@ -211,27 +211,36 @@ footer a { color: var(--dim); }
 .site-inline-25{margin-bottom:6px}
 .site-inline-26{color:#b3a1ff}
 .site-inline-27{color:var(--dim)}
-/* Homepage. On phones and tablets (device.js) the app leads; elsewhere hosting does. */
+/* Homepage. One button for the visitor's own device (device.js), then every place you can play. */
 .home .hero{padding:72px 0 48px}
 .home .hero h1{font-weight:800;text-wrap:balance}
 .home .hero .sub{max-width:560px;color:var(--muted);text-wrap:balance}
 .home .btn{font-weight:800}
 .home .btn-main{padding:16px 36px;font-size:20px;line-height:1.4;background:#ffb454;border-color:#ffb454;color:#0d1020}
 .home .btn-main:hover{background:#ffc576}
-.home .btn-browser{padding:16px 28px;font-size:18px;line-height:28px}
-.home .hero strong{color:var(--text);font-weight:600}
-/* One download button: the visitor's own system. Elsewhere (Linux) neither
-   runs, so the browser leads and both downloads follow quietly. */
-html:not([data-desktop]) .home .get-host .btn-main{order:1;padding:16px 28px;font-size:18px;line-height:28px;background:var(--card);border-color:var(--line);color:var(--text)}
-html:not([data-desktop]) .home .btn-browser{background:#ffb454;border-color:#ffb454;color:#0d1020}
-html[data-desktop="windows"] [data-desktop-app="mac"],html[data-desktop="mac"] [data-desktop-app="windows"],html:not([data-desktop]) span[data-desktop-app]{display:none}
 .home .hero a:not(.btn){color:var(--text);text-underline-offset:3px}
-.home .hero :is(.get-app,.get-host) p,.phone-host{margin:16px auto 0;max-width:560px;font-size:15px;line-height:1.55;color:var(--muted);text-wrap:balance}
-.home .hero .get-host p+p{margin-top:8px}
-.get-app{margin-top:32px}
-.get-app,.phone-host{display:none}
-html[data-phone="android"] .get-app[data-app="android"],html[data-phone="ios"] .get-app[data-app="ios"],html[data-phone] .phone-host{display:block}
-html[data-phone] .get-host{display:none}
+.home .hero .get{margin-top:32px}
+.home .hero .hero-note{margin-top:16px;font-size:15px;color:var(--muted)}
+/* device.js names the device; [data-on] lists the ones an element is for. */
+html[data-device="android"] [data-on]:not([data-on~="android"]),
+html[data-device="ios"] [data-on]:not([data-on~="ios"]),
+html[data-device="windows"] [data-on]:not([data-on~="windows"]),
+html[data-device="mac"] [data-on]:not([data-on~="mac"]),
+html[data-device="other"] [data-on]:not([data-on~="other"]){display:none}
+/* Where you can play, and the one thing you need for it. */
+.play-on{max-width:600px;margin:32px auto 0;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.play-on ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;margin:0;padding:0}
+.play-on li+li:not(:first-child) a{border-left:1px solid var(--line)}
+.play-on li:first-child+li[data-on] a{border-left:0}
+.home .hero .play-on a{display:flex;flex-direction:column;align-items:center;height:100%;padding:16px 8px;line-height:1.35;text-decoration:none}
+.play-on a:hover{background:var(--card)}
+.home .play-on a:focus-visible{outline-offset:-4px;border-radius:18px}
+.play-on svg{flex:none}
+.play-on a svg{margin-bottom:8px;color:#a78bfa}
+.play-on strong{font-weight:800}
+.play-on a span{font-size:14px;color:var(--muted)}
+.play-on p{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);background:var(--card);text-align:left;line-height:1.4;color:var(--muted)}
+.play-on p strong{color:var(--text)}
 .home a:focus-visible{outline:2px solid #a78bfa;outline-offset:4px;border-radius:12px}
 
 /* Store covers, running off the edge of the screen like the lobby's shelf. */
@@ -272,7 +281,11 @@ body:has(.home){overflow-x:clip}
   .home .hero h1{font-size:clamp(34px,10.4vw,48px)}
   .home .hero .sub{font-size:18px;line-height:1.5;margin-top:16px}
   .home .hero .btn-main{display:block}
-  .get-app{margin-top:24px}
+  .home .hero .get{margin-top:24px}
+  .play-on{margin-top:24px}
+  .home .hero .play-on a{padding:12px 4px;font-size:14px}
+  .play-on a span{font-size:13px}
+  .play-on p{font-size:15px}
   .home .shelf{padding-bottom:40px}
   .shelf-row{--edge:16px;gap:12px;min-height:203px}
   .shelf-row li{flex-basis:146px}
