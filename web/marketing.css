@@ -212,88 +212,107 @@ footer a { color: var(--dim); }
 .site-inline-26{color:#b3a1ff}
 .site-inline-27{color:var(--dim)}
 /* Homepage. One button for the visitor's own device (device.js), then every place you can play. */
-.home .hero{padding:72px 0 48px}
-.home .hero h1{font-weight:800;text-wrap:balance}
-.home .hero .sub{max-width:560px;color:var(--muted);text-wrap:balance}
+.home{max-width:1100px}
+body:has(.home){overflow-x:clip}
+.home :is(h1,h2,h3){font-weight:800;text-wrap:balance}
+.home h2{font-size:clamp(28px,3.6vw,40px);line-height:1.15;letter-spacing:-.3px}
+.home h3{font-size:24px;line-height:1.25}
+.home p{color:var(--muted)}
+.home section{padding:0 0 96px}
 .home .btn{font-weight:800}
 .home .btn-main{padding:16px 36px;font-size:20px;line-height:1.4;background:#ffb454;border-color:#ffb454;color:#0d1020}
 .home .btn-main:hover{background:#ffc576}
-.home .hero a:not(.btn){color:var(--text);text-underline-offset:3px}
-.home .hero .get{margin-top:32px}
-.home .hero .hero-note{margin-top:16px;font-size:15px;color:var(--muted)}
+.home a:focus-visible{outline:2px solid #a78bfa;outline-offset:4px;border-radius:12px}
 /* device.js names the device; [data-on] lists the ones an element is for. */
 html[data-device="android"] [data-on]:not([data-on~="android"]),
 html[data-device="ios"] [data-on]:not([data-on~="ios"]),
 html[data-device="windows"] [data-on]:not([data-on~="windows"]),
 html[data-device="mac"] [data-on]:not([data-on~="mac"]),
 html[data-device="other"] [data-on]:not([data-on~="other"]){display:none}
+
+.home .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:48px;align-items:center;padding:64px 0 96px;text-align:left}
+.home .hero h1{font-size:clamp(40px,5.4vw,60px);line-height:1.05}
+.home .hero .sub{margin:20px 0 0;font-size:19px;line-height:1.5}
+.home .hero .get{margin-top:32px}
+.home .hero .hero-note{margin-top:16px;font-size:15px}
+.home .hero .hero-note a{color:var(--text);text-underline-offset:3px}
+.hero-video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:18px;background:#0d1020;border:1px solid var(--line)}
+
 /* Where you can play, and the one thing you need for it. */
-.play-on{max-width:600px;margin:32px auto 0;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.play-on{grid-column:1/-1;display:grid;grid-template-columns:3fr minmax(0,1.25fr);border:1px solid var(--line);border-radius:18px;overflow:hidden}
 .play-on ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;margin:0;padding:0}
-.play-on li+li:not(:first-child) a{border-left:1px solid var(--line)}
-.play-on li:first-child+li[data-on] a{border-left:0}
-.home .hero .play-on a{display:flex;flex-direction:column;align-items:center;height:100%;padding:16px 8px;line-height:1.35;text-decoration:none}
+.home .play-on a{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;height:100%;padding:16px 20px;border-right:1px solid var(--line);line-height:1.35;text-decoration:none}
 .play-on a:hover{background:var(--card)}
 .home .play-on a:focus-visible{outline-offset:-4px;border-radius:18px}
 .play-on svg{flex:none}
-.play-on a svg{margin-bottom:8px;color:#a78bfa}
-.play-on strong{font-weight:800}
-.play-on a span{font-size:14px;color:var(--muted)}
-.play-on p{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);background:var(--card);text-align:left;line-height:1.4;color:var(--muted)}
-.play-on p strong{color:var(--text)}
-.home a:focus-visible{outline:2px solid #a78bfa;outline-offset:4px;border-radius:12px}
+.play-on a svg{grid-row:1/3;color:#a78bfa}
+.play-on strong{font-weight:800;color:var(--text)}
+.play-on :is(a,p) span{font-size:14px}
+.play-on a span{color:var(--muted)}
+.play-on p{display:flex;align-items:center;gap:12px;padding:16px 20px;background:var(--card);line-height:1.35}
+.play-on p strong{display:block;font-size:16px}
 
-/* Store covers, running off the edge of the screen like the lobby's shelf. */
-.home .shelf{padding:0 0 56px}
-.shelf-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px}
-.shelf-heading h2{font-size:22px;font-weight:800;line-height:1.3}
-.shelf-heading a{padding:8px 0;color:#a78bfa;font-weight:600;text-decoration:none}
+/* Why: the main one wide, the other two below it. */
+.reasons{display:grid;grid-template-columns:1fr 1fr;gap:48px 24px}
+.reasons h2{grid-column:1/-1;font-size:clamp(32px,5vw,52px);margin-bottom:-8px}
+.reason img{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line)}
+.reason h3{margin-top:20px}
+.reason p{margin-top:8px;font-size:17px;line-height:1.5;max-width:44ch}
+.reason-main{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:center}
+.reason-main h3{margin-top:0;font-size:clamp(28px,3.4vw,38px);line-height:1.12}
+.reason-main p{margin-top:16px;font-size:18px}
+
+/* Store covers: one full row on a wide screen, a shelf to swipe on a narrow one. */
+.shelf-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px}
+.shelf-heading p{margin-top:8px;font-size:17px}
+.shelf-heading a{flex:none;color:#a78bfa;font-weight:600;text-decoration:none}
 .shelf-heading a:hover{text-decoration:underline}
-.shelf-row{--edge:max(24px,calc((100vw - 1020px) / 2 + 24px));display:flex;gap:16px;min-height:267px;margin:0 calc(50% - 50vw);padding:4px var(--edge);scroll-padding:0 var(--edge);list-style:none;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
-.shelf-row::-webkit-scrollbar{display:none}
-.shelf-row li{flex:0 0 194px;scroll-snap-align:start}
+.shelf-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;min-height:200px;margin:0;padding:0;list-style:none}
+.shelf-row li:nth-child(n+7){display:none}
 .shelf-row a{display:block;border-radius:12px}
 .shelf-row img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:var(--card-bg)}
 .shelf-row a:hover img{filter:brightness(1.1)}
-body:has(.home){overflow-x:clip}
 
-.home .intro-video{padding:0 0 64px}
-.intro-video video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:18px;background:#0d1020;border:1px solid var(--line)}
-
-/* What goes away, and what you get instead. */
-.home .swaps,.home .on-phone,.home .open{padding:0 0 88px}
-.swaps ul{list-style:none;padding:0;margin:24px 0 0}
-.swaps li{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 32px;align-items:baseline;padding:20px 0;border-top:1px solid var(--line)}
-.swaps del{color:var(--muted);font-size:17px;text-decoration-color:#a8adc480}
-.swaps h3{font-size:20px;font-weight:800;line-height:1.35}
-.swaps p{margin-top:4px;color:var(--muted)}
-
-.home .lead{color:var(--muted)}
-.home .lead a{color:#a78bfa}
-.on-phone{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:64px;align-items:center}
-.on-phone img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:18px}
+.open{display:flex;align-items:center;justify-content:space-between;gap:32px}
+.open p{margin-top:12px;font-size:17px;max-width:56ch}
+.open .btn{flex:none}
 .home footer{margin-top:0}
 .home footer div{line-height:2.2}
 
+@media(max-width:900px){
+  .home .hero{grid-template-columns:1fr;gap:32px;padding:56px 0 72px;text-align:center}
+  .home .hero .sub{max-width:480px;margin-inline:auto;text-wrap:balance}
+  .play-on{order:1;grid-template-columns:1fr;width:100%;max-width:600px;margin:auto}
+  .hero-video{order:2}
+  .home .play-on a{display:flex;flex-direction:column;gap:0;padding:16px 8px}
+  .home .play-on li:last-child a{border-right:0}
+  .play-on a svg{margin-bottom:8px}
+  .play-on p{justify-content:center;padding:12px 16px;border-top:1px solid var(--line);text-align:left}
+  .play-on p strong{display:inline}
+  .home section{padding-bottom:72px}
+  .reason-main{grid-template-columns:1fr;gap:20px}
+  .shelf-row{display:flex;gap:12px;margin:0 calc(50% - 50vw);padding:4px 24px;scroll-padding:0 24px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
+  .shelf-row::-webkit-scrollbar{display:none}
+  .shelf-row li,.shelf-row li:nth-child(n+7){display:block;flex:0 0 184px;scroll-snap-align:start}
+}
 @media(max-width:650px){
   .home{padding:0 16px}
-  .home .hero{padding:40px 0 40px}
+  .home .hero{gap:24px;padding:40px 0 64px}
   .home .hero h1{font-size:clamp(34px,10.4vw,48px)}
-  .home .hero .sub{font-size:18px;line-height:1.5;margin-top:16px}
-  .home .hero .btn-main{display:block}
+  .home .hero .sub{font-size:18px;margin-top:16px}
+  .home .hero .btn-main{display:block;text-align:center}
   .home .hero .get{margin-top:24px}
-  .play-on{margin-top:24px}
-  .home .hero .play-on a{padding:12px 4px;font-size:14px}
+  .home .play-on a{padding:12px 4px;font-size:14px}
   .play-on a span{font-size:13px}
   .play-on p{font-size:15px}
-  .home .shelf{padding-bottom:40px}
-  .shelf-row{--edge:16px;gap:12px;min-height:203px}
-  .shelf-row li{flex-basis:146px}
-  .home .intro-video{padding-bottom:56px}
-  .intro-video video{border-radius:12px}
-  .home .swaps,.home .on-phone,.home .open{padding-bottom:64px}
-  .swaps li{grid-template-columns:1fr;padding:16px 0}
-  .swaps del{font-size:15px}
-  .on-phone{grid-template-columns:1fr;gap:24px}
-  .on-phone img{order:1;max-width:320px;margin:auto}
+  .play-on p :is(span,strong){font-size:15px}
+  .hero-video,.reason img{border-radius:12px}
+  .home section{padding-bottom:64px}
+  .reasons{grid-template-columns:1fr;gap:40px}
+  .reasons h2{margin-bottom:-16px}
+  .reason p{font-size:17px}
+  .shelf-row{padding-inline:16px;scroll-padding:0 16px}
+  .shelf-row li,.shelf-row li:nth-child(n+7){flex-basis:146px}
+  .open{display:block}
+  .open .btn{margin-top:24px}
 }

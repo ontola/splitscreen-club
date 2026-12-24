@@ -18,6 +18,7 @@
 <div class="wrap home">
 
   <div class="hero">
+    <div class="hero-text">
     <h1>Less setup.<br><span class="glow">More playing together.</span></h1>
     <p class="sub">Free couch games for you and your friends. While you play, the next one is already loading.</p>
 
@@ -28,7 +29,13 @@
       <a class="btn btn-main" data-on="mac" data-umami-event="download-mac" href="/download/Splitscreen-Club.dmg" download>Download for Mac</a>
       <a class="btn btn-main" data-on="other" data-umami-event="play-in-browser" href="https://splitscreen.club/play/">Play in your browser</a>
     </div>
-
+    <p class="hero-note" data-on="ios">The iPhone app is in testing: <a href="https://discord.gg/c8tyuajp4Q">ask for an invite on Discord</a>.</p>
+    <p class="hero-note" data-on="windows mac other">Nobody on the couch? <a data-umami-event="play-with-strangers" href="https://splitscreen.club/play/?strangers=1">Play with strangers</a>.</p>
+    </div>
+    <video class="hero-video" poster="/web/home-room.webp" width="1920" height="1080" autoplay muted loop playsinline controls preload="metadata" aria-label="Splitscreen Club in one minute">
+      <source src="/web/intro.webm" type="video/webm">
+      <source src="/web/intro.mp4" type="video/mp4">
+    </video>
     <div class="play-on">
       <ul aria-label="Where you can play">
         <li data-on="android"><a data-umami-event="install-android-app" href="https://github.com/ontola/splitscreen-club/releases/download/app-latest/gamenight.apk"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><strong>Phone or tablet</strong><span>Android app</span></a></li>
@@ -39,46 +46,32 @@
       <p><svg viewBox="0 0 180 98" width="38" height="21" aria-hidden="true"><path fill="#ffb454" d="M36 0h108a26 26 0 0 1 26 26v14a36 36 0 1 1-57 34H67A36 36 0 1 1 10 40V26A26 26 0 0 1 36 0Z"/><path fill="#0d1020" d="M44 14h12v14h14v12H56v14H44V40H30V28h14z"/><circle fill="#0d1020" cx="126" cy="24" r="10"/><circle fill="#0d1020" cx="150" cy="48" r="10"/></svg>
         <span><strong>You do need a controller.</strong> USB or Bluetooth.</span></p>
     </div>
-    <p class="hero-note" data-on="ios">The iPhone app is in testing: <a href="https://discord.gg/c8tyuajp4Q">ask for an invite on Discord</a>.</p>
-    <p class="hero-note" data-on="windows mac other">Nobody on the couch? <a data-umami-event="play-with-strangers" href="https://splitscreen.club/play/?strangers=1">Play with strangers</a>.</p>
   </div>
 
-  <section class="shelf" aria-labelledby="shelf-title">
-    <div class="shelf-heading"><h2 id="shelf-title">Tonight on the couch</h2><a href="/catalog">All games</a></div>
-    <ul class="shelf-row" id="home-shelf"></ul>
-  </section>
-
-  <section class="intro-video" aria-label="Splitscreen Club in one minute">
-    <video poster="/web/intro.jpg" width="1920" height="1080" autoplay muted loop playsinline controls preload="metadata">
-      <source src="/web/intro.webm" type="video/webm">
-      <source src="/web/intro.mp4" type="video/mp4">
-      Splitscreen Club in one minute: the lobby, fast game switching, phone companion, the open protocol and free open source games.
-    </video>
-  </section>
-
-  <section class="swaps" aria-labelledby="setup-title">
-    <h2 id="setup-title" class="big">Skip the setup. Stay in the game.</h2>
-    <ul>
-      <li><del>Waiting through loading screens</del><div><h3>Your next game is ready</h3><p>It loads in the background, so switching skips the menus and video intros.</p></div></li>
-      <li><del>Figuring out who’s Player 2</del><div><h3>Your controller stays yours</h3><p>Controllers stay linked to players from one game to the next.</p></div></li>
-      <li><del>Finding a game that fits everyone</del><div><h3>Games fit your group</h3><p>Pick from games that match how many of you are playing.</p></div></li>
-      <li><del>Picking a character again</del><div><h3>Your character comes with you</h3><p>The face you drew shows up in every supported game.</p></div></li>
-    </ul>
-  </section>
-
-  <section id="studio" class="on-phone">
-    <img src="/web/app-player.webp" width="780" height="790" alt="The app showing a player called Comet with a drawn face and an Edit face button" loading="lazy" decoding="async">
-    <div>
-      <h2 class="big">Put your face in the game.</h2>
-      <p class="lead">Scan the QR code on the TV and draw a face or a hat for your character. Redraw it whenever you like.</p>
-      <p class="lead">Your phone also picks the next game, without taking over the screen.</p>
+  <section class="reasons" aria-labelledby="reasons-title">
+    <h2 id="reasons-title">Skip the setup. Stay in the game.</h2>
+    <div class="reason reason-main">
+      <img src="/web/home-next.webp" width="1260" height="708" alt="Growing Guns being played while a card in the corner shows Spellstorm loading in the background" decoding="async">
+      <div><h3>The next game is already loading.</h3><p>It gets ready in the background while you play. Switching takes no loading screen, no menus and no video intro.</p></div>
+    </div>
+    <div class="reason">
+      <img src="/web/home-controllers.webp" width="1102" height="620" alt="Four controllers, each linked to its own player" loading="lazy" decoding="async">
+      <h3>Your controller stays yours.</h3><p>Everyone keeps their own controller from game to game. Nobody asks who’s Player 2.</p>
+    </div>
+    <div class="reason">
+      <img src="/web/home-faces.webp" width="1102" height="620" alt="Players with drawn faces waiting together in the Game Room" loading="lazy" decoding="async">
+      <h3>Your face is in the game.</h3><p>Draw a face or a hat on your phone. It comes along to every supported game.</p>
     </div>
   </section>
 
+  <section class="shelf" aria-labelledby="shelf-title">
+    <div class="shelf-heading"><div><h2 id="shelf-title">Free games that fit your group.</h2><p>Pick by how many of you are playing.</p></div><a href="/catalog">All games</a></div>
+    <ul class="shelf-row" id="home-shelf"></ul>
+  </section>
+
   <section class="open">
-    <h2 class="big">Open protocol. Open source.</h2>
-    <p class="lead">Run it locally without an account, change the lobby, or connect a game you made in any engine.</p>
-    <p class="lead"><a href="dev.html">Build for Splitscreen Club</a></p>
+    <div><h2>Open protocol. Open source.</h2><p>Run it locally without an account, change the lobby, or connect a game you made in any engine.</p></div>
+    <a class="btn" href="dev.html">Build for Splitscreen Club</a>
   </section>
   <footer><div>
     <a href="https://discord.gg/c8tyuajp4Q">Discord</a> ·

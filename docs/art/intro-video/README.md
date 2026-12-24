@@ -38,6 +38,7 @@ node render.cjs video master.mp4
 ffmpeg -i master.mp4 -c:v libvpx-vp9 -crf 38 -b:v 0 -row-mt 1 -an ../../../web/intro.webm
 ffmpeg -i master.mp4 -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p -movflags +faststart -an ../../../web/intro.mp4
 ffmpeg -ss 1.6 -i master.mp4 -frames:v 1 -q:v 3 ../../../web/intro.jpg
+# The homepage pictures web/home-{room,next,controllers,faces}.webp are crops of the frames at 3.0, 9 and 19 s.
 ```
 
 The hosted site serves the files with byte ranges from `/web/` (routes in
