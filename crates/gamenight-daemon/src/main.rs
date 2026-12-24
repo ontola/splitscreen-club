@@ -18,6 +18,7 @@ fn main() -> std::io::Result<()> {
 
 #[tokio::main]
 async fn run() -> std::io::Result<()> {
+    gamenight_daemon::crash::install_panic_hook();
     gamenight_store::install_tls_provider();
     gamenight_local_web::install_tls_provider();
     // The desktop launcher attaches us to its Windows job before allowing any

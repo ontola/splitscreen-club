@@ -6,6 +6,7 @@
 //! messages into [`Command`]s, execute the returned [`Effect`]s.
 
 mod activity;
+pub mod crash;
 mod focus;
 mod game_volume;
 pub mod host_lifetime;

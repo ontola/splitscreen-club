@@ -514,7 +514,7 @@ impl Shared {
         let title = game.as_ref().map(|g| title(&party, g));
         gamenight_local_web::report_bug(serde_json::json!({
             "id": uuid::Uuid::new_v4(),
-            "app_version": env!("CARGO_PKG_VERSION"),
+            "app_version": crate::crash::host_version(),
             "platform": std::env::consts::OS,
             "game": game.as_ref().map(|g| g.0.clone()),
             "title": title,

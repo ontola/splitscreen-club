@@ -9,6 +9,7 @@ mod links;
 #[cfg(windows)]
 #[path = "launcher/windows.rs"]
 mod windows;
+use gamenight_daemon::crash;
 #[cfg(windows)]
 use std::io;
 use std::{
@@ -16,6 +17,7 @@ use std::{
     io::Write,
     net::TcpListener,
     process::{Command, Stdio},
+    time::Duration,
 };
 
 /// What the launcher does once the host has stopped.
@@ -203,7 +205,21 @@ fn run(restart: bool) -> Result<Next, Box<dyn std::error::Error>> {
         std::thread::spawn(move || windows::show_welcome(path));
         flag
     });
+    // What an earlier host could not send, for example without a network.
+    let version = release(&root);
+    let crashes = crash::directory(&local);
+    if let Some(dir) = crashes.clone() {
+        std::thread::spawn(move || crash::send(&dir, Duration::from_secs(30)));
+    }
     let mut command = Command::new(daemon);
+    match &version {
+        Some(version) => command.env(crash::VERSION_ENV, version),
+        None => command.env_remove(crash::VERSION_ENV),
+    };
+    match &crashes {
+        Some(dir) => command.env(crash::DIR_ENV, dir),
+        None => command.env_remove(crash::DIR_ENV),
+    };
     #[cfg(windows)]
     command.env("GAMENIGHT_DATA_DIR", &local);
     command
@@ -310,10 +326,26 @@ fn run(restart: bool) -> Result<Next, Box<dyn std::error::Error>> {
     drop(browser);
     #[cfg(windows)]
     job.close()?; // No hidden game or descendant may survive into an update.
-    if !status?.success() {
+    let status = status?;
+    if !status.success() {
+        let errors = local.join("daemon-errors.log");
+        let reported = crashes.is_some_and(|dir| {
+            crash::record_exit(
+                &dir,
+                version.as_deref().unwrap_or(env!("CARGO_PKG_VERSION")),
+                status,
+                &errors,
+            );
+            crash::send(&dir, Duration::from_secs(5)) > 0
+        });
         return Err(format!(
-            "The Splitscreen Club host stopped unexpectedly. See {}",
-            local.join("daemon-errors.log").display()
+            "The Splitscreen Club host stopped unexpectedly. {}See {}",
+            if reported {
+                "An error report was sent, without your name or logs. "
+            } else {
+                ""
+            },
+            errors.display()
         )
         .into());
     }
@@ -354,6 +386,20 @@ fn run(restart: bool) -> Result<Next, Box<dyn std::error::Error>> {
     #[cfg(windows)]
     updates.apply_on_exit();
     Ok(Next::Quit)
+}
+
+/// The version of the installed package, for reports.
+#[cfg(windows)]
+fn release(_root: &std::path::Path) -> Option<String> {
+    velopack::locator::auto_locate_app_manifest(velopack::locator::LocationContext::FromCurrentExe)
+        .ok()
+        .map(|locator| locator.get_manifest_version_full_string())
+}
+#[cfg(not(windows))]
+fn release(root: &std::path::Path) -> Option<String> {
+    let build: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("build.json")).ok()?).ok()?;
+    build["version"].as_str().map(str::to_owned)
 }
 
 /// The welcome window's file; gone with this value, so the window never

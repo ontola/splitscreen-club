@@ -266,6 +266,13 @@ struct CloudProfile {
     skin_color: String,
     avatar: String,
 }
+/// The cloud this host talks to, or `None` when it stays offline.
+pub fn cloud_origin() -> Option<String> {
+    service_origin(
+        std::env::var("GAMENIGHT_CLOUD_URL").ok().as_deref(),
+        std::env::var("GAMENIGHT_OFFLINE").as_deref() == Ok("1"),
+    )
+}
 fn service_origin(configured: Option<&str>, offline: bool) -> Option<String> {
     if offline {
         return None;
@@ -482,10 +489,7 @@ impl Bridge {
     }
 
     pub fn configured() -> Option<Self> {
-        let origin = service_origin(
-            std::env::var("GAMENIGHT_CLOUD_URL").ok().as_deref(),
-            std::env::var("GAMENIGHT_OFFLINE").as_deref() == Ok("1"),
-        )?;
+        let origin = cloud_origin()?;
         Some(Self {
             origin: origin.trim_end_matches('/').into(),
             http: reqwest::Client::builder()
