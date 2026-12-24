@@ -526,7 +526,7 @@ your engine, then follow its guide. If your engine is not listed as
 | --- | --- | --- | --- |
 | [Warp / Luau](https://splitscreen.club/docs/warp) | Full | `warp new`, no SDK to add | Neon Siege, Dead Miles, Relay Keepers, Stack Together, Neon Trails |
 | [Godot 4](https://splitscreen.club/docs/godot) | Full | [Godot template](https://splitscreen.club/docs/playbook) and `sdk/godot` addon | Spaceracer, Ballkickers, Spellstorm, Hexstead, Downhill Rush, Bombing Bugs, The Builders, Growing Guns, Frog Fighter, The Voice and the Will |
-| [LÖVE / Lua](https://splitscreen.club/docs/love) | Full | Shared party runner | Blast Party, Neon Trails, Neon Siege, Volley Trouble, Stack Together, Bubble Buddies |
+| [LÖVE / Lua](https://splitscreen.club/docs/love) | Full | Shared party runner | Blast Party, Neon Trails, Volley Trouble, Bubble Buddies |
 | [Bevy](https://splitscreen.club/docs/bevy) | New | `gamenight-bevy` plugin and the Star Catch demo | Star Catch (demo) |
 | [Rust](https://splitscreen.club/docs/rust) | Partial | `gamenight-sdk` crate | Terminal demo game |
 | [C / C++](https://splitscreen.club/docs/c) | Partial | `sdk/c/gamenight.h` | None yet (transport example only) |
@@ -1004,7 +1004,7 @@ function M.update(s, dt, inputs)
 	end
 ```
 
-[Source: games/love-party/games/trails.lua](https://github.com/ontola/gamenight-games/blob/74e1b697054d6736377c3a8d42865145d409ec7e/love-party/games/trails.lua#L30)
+[Source: games/love-party/games/trails.lua](https://github.com/ontola/gamenight-games/blob/2872ee72d2b897c8e4fda62793523edf9c98554d/love-party/games/trails.lua#L30)
 
 The input entries belong to the supplied player slots. Do not replace them with `love.joystick.getJoysticks()` in managed mode. The shared input adapter neutralises disconnected devices and frames older than 250 ms.
 
@@ -3776,7 +3776,7 @@ function M.updateHost(controllers)
 end
 ```
 
-[Source: games/love-party/shared/input.lua](https://github.com/ontola/gamenight-games/blob/74e1b697054d6736377c3a8d42865145d409ec7e/love-party/shared/input.lua#L19)
+[Source: games/love-party/shared/input.lua](https://github.com/ontola/gamenight-games/blob/2872ee72d2b897c8e4fda62793523edf9c98554d/love-party/shared/input.lua#L19)
 
 AI seats receive bots. Empty seats receive no controllable pawn. Keep standalone device enumeration separate from managed input.
 
@@ -3888,8 +3888,8 @@ Living Room shows each current player's name beside their face and repaints
 when a profile changes.
 
 Blast Party and Bubble Buddies draw the face on the character. Neon Trails
-and Neon Siege use player portraits beside their names, preserving
-the shape of the vehicle or trail. Stack Together uses its player cards.
+uses player portraits beside their names, preserving
+the shape of the trail.
 
 Pass `{outline = player.color}` for a small clothing-coloured portrait rim.
 The circle itself remains skin-coloured. This is optional and does not change
@@ -4953,16 +4953,12 @@ installed releases need newly built packages before the controls appear.
 | --- | --- | --- |
 | Neon Trails | Speed 50–175%; round pause 0.5–5 seconds | Next round |
 | Blast Party | Crate density 20–85%; crate pickup chance 0–60%; bomb fuse 1–4 seconds | Next round |
-| Neon Siege | Relaxed, standard or intense enemy pressure; gravity 0–175% | Next run, not the next wave |
 | Volley Trouble | Court; exploding ball; rotating rules; 1–21 points to win | Next match, not the next point |
-| Stack Together | 4–40 rows to win; falling speed 50–175% | Next round |
 | Bubble Buddies | 2–12 shared hearts; 1–10 waves; 30–150 seconds per wave | Next run |
 | Mineclonia | Gravity, jump, movement speed, air steering, sneaking speed, clock time, day/night speed and bounce pads; [ranges and effects](https://github.com/ontola/gamenight-mineclonia#reversible-live-changes) | Live, after the world acknowledges the change |
 
 The default values preserve the existing games. Blast Party's pickup chance
-controls drops from crates; its two opening prizes remain. Neon Siege's enemy
-count remains capped. Disabling gravity also removes the black hole.
-
+controls drops from crates; its two opening prizes remain.
 ## Godot game controls
 
 These independent game repositories use the same typed contract. Source builds
@@ -5158,10 +5154,10 @@ python -m unittest test_settings test_managed test_mod_lifecycle
 ```
 
 The live-settings process test checks typed batches, stale/invalid rejection and
-undo against observations from all seven running games. It does not test a
+undo against observations from all running games. It does not test a
 microphone, physical controllers or newly downloaded release packages.
 
-The LÖVE suite checks all seven active modules: declarations, host message
+The LÖVE suite checks all active LÖVE modules: declarations, host message
 routing, invalid values, snapshots and gameplay effects. `--settings-output settings.json` exports the
 tested declarations for UI previews. The Mineclonia tests cover value validation,
 nonblocking updates, coalescing and mailbox conflicts. Packaged process tests also require a nonempty declaration and prepare each game

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import zipfile
 
-GAMES = {"neon-trails": "Neon Trails", "blast-party": "Blast Party", "neon-siege": "Neon Siege", "volley-trouble": "Volley Trouble", "stack-together": "Stack Together", "bubble-buddies": "Bubble Buddies"}
+GAMES = {"neon-trails": "Neon Trails", "blast-party": "Blast Party", "volley-trouble": "Volley Trouble", "bubble-buddies": "Bubble Buddies"}
 RUNTIME = {
     "id": "love-11-5",
     "url": "https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip",
@@ -48,7 +48,7 @@ def main():
         write_zip(artifact, {**game_files, "game.lua": f'return {{id="{game}"}}\n'.encode()})
         digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
         sums.append(f"{digest}  {artifact.name}")
-        meta = {"id": game, "title": title, "min_players": 2, "max_players": 2 if game == "stack-together" else 4, "players": "2" if game == "stack-together" else "2–4"}
+        meta = {"id": game, "title": title, "min_players": 2, "max_players": 4, "players": "2–4"}
         if args.love:
             meta["launch"] = {"command": str(args.love.resolve()), "args": [str(artifact)], "cwd": str(output)}
             shelf.append(meta)

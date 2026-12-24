@@ -15,7 +15,7 @@ import threading
 
 
 # Games that draw no text during play (Joep's call for the co-op games).
-TEXT_FREE = {'bubble-buddies', 'stack-together'}
+TEXT_FREE = {'bubble-buddies'}
 
 def wait_until(read, predicate, timeout=12):
     deadline = time.monotonic() + timeout

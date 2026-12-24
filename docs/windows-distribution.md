@@ -181,7 +181,7 @@ After launching the extracted release with the isolated data directory, run:
 node scripts/test-installed-downloads.mjs ws://127.0.0.1:7912 download-e2e.json
 ```
 
-This checks all seven party games appearing in the installed library, preparing,
+This checks all four party games appearing in the installed library, preparing,
 starting, pausing and resuming through the real host. It refuses a party with
 existing user profiles. It uses AI seats and does not replace a physical
 controller/focus test or visual inspection. Keep the JSON and daemon logs.

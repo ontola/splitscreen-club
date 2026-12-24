@@ -125,9 +125,8 @@ package ships, is part of [Warp](https://github.com/ontola/warp-game-engine/tree
 [The Godot SDK's sample lobby](sdk/godot/lobby), the SDKs, catalog and
 integration checks belong here.
 
-The [shared LÖVE package](https://github.com/ontola/gamenight-games/tree/main/love-party) contains six games:
-Neon Trails, Blast Party, Neon Siege, Volley Trouble,
-Stack Together and Bubble Buddies.
+The [shared LÖVE package](https://github.com/ontola/gamenight-games/tree/main/love-party) contains four games:
+Neon Trails, Blast Party, Volley Trouble and Bubble Buddies.
 
 [SpaceRacer](https://github.com/joepio/spaceracer) is a standalone Godot 3D hover
 racer with three procedural worlds, flight, weapons and 1–4 player split-screen.

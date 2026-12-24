@@ -13,16 +13,12 @@ installed releases need newly built packages before the controls appear.
 | --- | --- | --- |
 | Neon Trails | Speed 50–175%; round pause 0.5–5 seconds | Next round |
 | Blast Party | Crate density 20–85%; crate pickup chance 0–60%; bomb fuse 1–4 seconds | Next round |
-| Neon Siege | Relaxed, standard or intense enemy pressure; gravity 0–175% | Next run, not the next wave |
 | Volley Trouble | Court; exploding ball; rotating rules; 1–21 points to win | Next match, not the next point |
-| Stack Together | 4–40 rows to win; falling speed 50–175% | Next round |
 | Bubble Buddies | 2–12 shared hearts; 1–10 waves; 30–150 seconds per wave | Next run |
 | Mineclonia | Gravity, jump, movement speed, air steering, sneaking speed, clock time, day/night speed and bounce pads; [ranges and effects](https://github.com/ontola/gamenight-mineclonia#reversible-live-changes) | Live, after the world acknowledges the change |
 
 The default values preserve the existing games. Blast Party's pickup chance
-controls drops from crates; its two opening prizes remain. Neon Siege's enemy
-count remains capped. Disabling gravity also removes the black hole.
-
+controls drops from crates; its two opening prizes remain.
 ## Godot game controls
 
 These independent game repositories use the same typed contract. Source builds
@@ -218,10 +214,10 @@ python -m unittest test_settings test_managed test_mod_lifecycle
 ```
 
 The live-settings process test checks typed batches, stale/invalid rejection and
-undo against observations from all seven running games. It does not test a
+undo against observations from all running games. It does not test a
 microphone, physical controllers or newly downloaded release packages.
 
-The LÖVE suite checks all seven active modules: declarations, host message
+The LÖVE suite checks all active LÖVE modules: declarations, host message
 routing, invalid values, snapshots and gameplay effects. `--settings-output settings.json` exports the
 tested declarations for UI previews. The Mineclonia tests cover value validation,
 nonblocking updates, coalescing and mailbox conflicts. Packaged process tests also require a nonempty declaration and prepare each game

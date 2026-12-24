@@ -62,8 +62,8 @@ Living Room shows each current player's name beside their face and repaints
 when a profile changes.
 
 Blast Party and Bubble Buddies draw the face on the character. Neon Trails
-and Neon Siege use player portraits beside their names, preserving
-the shape of the vehicle or trail. Stack Together uses its player cards.
+uses player portraits beside their names, preserving
+the shape of the trail.
 
 Pass `{outline = player.color}` for a small clothing-coloured portrait rim.
 The circle itself remains skin-coloured. This is optional and does not change

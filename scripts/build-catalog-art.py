@@ -15,9 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
  'neon-trails': 'gamenight-love-party/catalog-neon-trails.png',
  'blast-party': 'gamenight-love-party/catalog-blast-party.png',
- 'neon-siege': 'gamenight-love-party/catalog-neon-siege.png',
  'volley-trouble': 'volley-trouble/preview-beach.png',
- 'stack-together': 'gamenight-coop-arcade/preview-stack.png',
  'bubble-buddies': 'gamenight-coop-arcade/preview-bubbles.png',
 }
 # Tiny game-specific glyphs derived from the games' mechanics. Palette stays
@@ -25,15 +23,12 @@ SOURCES = {
 def icon(game):
  im=Image.new('RGBA',(32,32),(15,21,34,255));d=ImageDraw.Draw(im)
  ink='#e5ecf5';accent='#6be4d7'
- if game=='neon-siege': d.polygon([(16,4),(27,26),(16,21),(5,26)],outline=accent,width=2)
- elif game=='neon-trails': d.line([(5,25),(5,10),(15,10),(15,20),(26,20),(26,5)],fill=accent,width=4)
+ if game=='neon-trails': d.line([(5,25),(5,10),(15,10),(15,20),(26,20),(26,5)],fill=accent,width=4)
  elif game=='blast-party':
   d.ellipse((5,11,23,29),fill=ink);d.line([(18,12),(20,6),(26,6)],fill=accent,width=2);d.rectangle((25,3,28,6),fill='#ffc565')
  elif game in ('volley-trouble','bubble-buddies'):
   for box in ([(5,5,27,27)] if game=='volley-trouble' else [(3,3,17,17),(14,13,29,28),(4,22,10,28)]):d.ellipse(box,outline=accent,width=2)
   if game=='volley-trouble':d.arc((7,5,22,27),-80,90,fill=ink,width=2);d.line([(7,21),(25,12)],fill=ink,width=2)
- elif game=='stack-together':
-  for x,y in [(5,21),(14,21),(14,12),(23,12)]:d.rectangle((x,y,x+7,y+7),fill=accent)
  else:d.rectangle((6,24,26,28),fill=accent);d.ellipse((12,6,20,14),fill=ink)
  return im.resize((64,64),Image.Resampling.NEAREST)
 
