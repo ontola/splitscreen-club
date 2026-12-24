@@ -83,6 +83,7 @@ const String msgRetryLobby = 'retry_lobby';
 const String msgRoomLog = 'room_log';
 const String msgRumble = 'rumble';
 const String msgSavePlayerData = 'save_player_data';
+const String msgSetBreak = 'set_break';
 const String msgSetCouchPosition = 'set_couch_position';
 const String msgSetGameVolume = 'set_game_volume';
 const String msgSetPhones = 'set_phones';

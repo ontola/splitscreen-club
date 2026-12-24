@@ -526,6 +526,27 @@
           "type": "object"
         },
         {
+          "description": "Take a break (`on`) or come back. The player leaves the games, the\nrunning one too, and keeps their seat, profile and controller. Games\nhear it like a leave and a join; it never restarts one.",
+          "properties": {
+            "on": {
+              "type": "boolean"
+            },
+            "player_id": {
+              "$ref": "#/$defs/PlayerId"
+            },
+            "type": {
+              "const": "set_break",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "player_id",
+            "on"
+          ],
+          "type": "object"
+        },
+        {
           "description": "Change how a seated player's name reads everywhere (overlay, games\nthat show `players[].name`).",
           "properties": {
             "name": {
@@ -2260,6 +2281,14 @@
             }
           ],
           "description": "What the host has on in the background, if anything.\n\n`None` is the normal case — most nights nobody has music running, and\na lobby that shows an empty music card on those nights is worse than\none that shows none at all. Screens render this only when it's `Some`."
+        },
+        "on_break": {
+          "default": [],
+          "description": "Players taking a break (`set_break`): in the room, not in the games.\nAlways sent; a host that leaves it out doesn't know breaks.",
+          "items": {
+            "$ref": "#/$defs/PlayerId"
+          },
+          "type": "array"
         },
         "onboarding_error": {
           "description": "Host-owned failure of a requested first game. Cleared when resolved or\nanother game is chosen; never creates a synthetic library entry.",

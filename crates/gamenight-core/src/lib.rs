@@ -494,6 +494,109 @@ mod night_tests {
         }
     }
 
+    fn set_break(player_id: PlayerId, on: bool) -> Command {
+        Command::SetBreak { player_id, on }
+    }
+
+    #[test]
+    fn a_break_leaves_the_game_and_keeps_seat_profile_and_controller() {
+        // Joep, 24 December 2026: sit down on the couch, the rest plays on.
+        for instant_join in [true, false] {
+            let (mut night, session, a, b) = open_overlay_during_race(Some(instant_join));
+            night.handle(Command::BindController {
+                player_id: b,
+                controller: "ordinal:1".into(),
+            });
+            let before = night.snapshot();
+            let fx = night.handle(set_break(b, true));
+            assert_eq!(last_roster_player_ids(&fx, session), Some(vec![a]));
+            let after = night.snapshot();
+            assert_eq!(after.on_break, vec![b]);
+            assert_eq!(
+                (&after.players, &after.seats),
+                (&before.players, &before.seats)
+            );
+            assert_eq!(night.seated_count(), 1);
+            let fx = night.handle(Command::OverlayClosed);
+            assert!(disposed_sessions(&fx).is_empty(), "{fx:?}");
+
+            // A in the running game steps back in, without a restart.
+            let fx = night.handle(press_a("ordinal:1"));
+            assert!(night.snapshot().on_break.is_empty());
+            assert_eq!(night.snapshot().players.len(), 2);
+            let expected = if instant_join { vec![a, b] } else { vec![a] };
+            assert_eq!(last_roster_player_ids(&fx, session), Some(expected));
+            assert!(disposed_sessions(&fx).is_empty());
+            night.handle(Command::OverlayOpened);
+            let fx = night.handle(Command::OverlayClosed);
+            assert!(disposed_sessions(&fx).is_empty(), "{fx:?}");
+            assert_eq!(night.snapshot().active_session.unwrap().id, session);
+        }
+    }
+
+    #[test]
+    fn a_break_never_restarts_a_game_that_cannot_follow_it() {
+        let (mut night, session, a, b) = open_overlay_during_race(None);
+        night.handle(set_break(b, true));
+        let fx = night.handle(Command::OverlayClosed);
+        assert!(disposed_sessions(&fx).is_empty(), "{fx:?}");
+        night.handle(Command::OverlayOpened);
+        night.handle(set_break(b, false));
+        let fx = night.handle(Command::OverlayClosed);
+        assert!(disposed_sessions(&fx).is_empty(), "{fx:?}");
+        // Someone really leaving still is a new round.
+        night.handle(Command::OverlayOpened);
+        night.handle(Command::LeaveParty { player_id: a });
+        let fx = night.handle(Command::OverlayClosed);
+        assert_eq!(disposed_sessions(&fx), vec![session]);
+    }
+
+    #[test]
+    fn a_break_of_the_whole_couch_keeps_the_round() {
+        let (mut night, session, a, b) = open_overlay_during_race(Some(false));
+        night.handle(set_break(a, true));
+        night.handle(set_break(b, true));
+        night.handle(set_break(b, false));
+        let fx = night.handle(Command::OverlayClosed);
+        assert!(disposed_sessions(&fx).is_empty(), "{fx:?}");
+        assert_eq!(night.snapshot().active_session.unwrap().id, session);
+    }
+
+    #[test]
+    fn the_next_game_is_prepared_without_who_is_on_a_break() {
+        let mut night = GameNight::default();
+        night.handle(join_cmd("A", None, None));
+        night.handle(join_cmd("B", None, None));
+        let ids: Vec<_> = night.snapshot().players.iter().map(|p| p.id).collect();
+        night.handle(set_break(ids[1], true));
+        let carried = night.carry();
+        assert_eq!(carried.on_break, vec![ids[1]], "survives a host update");
+        night.handle(Command::GameConnected {
+            game: GameId::new("race"),
+        });
+        let fx = night.handle(Command::SetPlaylist {
+            entries: vec![entry("race")],
+        });
+        let prepared = |fx: &[Effect]| {
+            fx.iter().find_map(|e| match e {
+                Effect::ToGame {
+                    command: GameCommand::Prepare { players, seats },
+                    ..
+                } => Some((
+                    players.iter().map(|p| p.id).collect::<Vec<_>>(),
+                    seats.iter().filter_map(|s| s.occupant.player_id()).count(),
+                )),
+                _ => None,
+            })
+        };
+        assert_eq!(prepared(&fx), Some((vec![ids[0]], 1)));
+        // Back before it started: they are in it.
+        let mut night = night;
+        night.handle(Command::OverlayOpened);
+        let fx = night.handle(set_break(ids[1], false));
+        assert_eq!(prepared(&fx), Some((ids, 2)));
+    }
+
     #[test]
     fn a_newcomer_waits_for_the_next_round_without_a_restart() {
         let (mut night, session, a, b) = open_overlay_during_race(Some(false));

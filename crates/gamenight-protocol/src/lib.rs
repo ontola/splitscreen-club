@@ -1013,6 +1013,10 @@ pub struct PartySnapshot {
     pub presence: Vec<PlayerPresence>,
     pub players: Vec<Player>,
     pub seats: Vec<Seat>,
+    /// Players taking a break (`set_break`): in the room, not in the games.
+    /// Always sent; a host that leaves it out doesn't know breaks.
+    #[serde(default)]
+    pub on_break: Vec<PlayerId>,
     pub playlist: PlaylistSnapshot,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_session: Option<SessionInfo>,
@@ -1100,6 +1104,23 @@ pub struct PartySnapshot {
     /// UIs see it, it is stripped from game and lobby snapshots.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub activity: Vec<ActivityEntry>,
+}
+
+impl PartySnapshot {
+    /// The seats as games get them: empty where the player is on a break.
+    pub fn playing_seats(&self) -> Vec<Seat> {
+        let mut seats = self.seats.clone();
+        for seat in &mut seats {
+            if seat
+                .occupant
+                .player_id()
+                .is_some_and(|id| self.on_break.contains(&id))
+            {
+                seat.occupant = SeatOccupant::Empty;
+            }
+        }
+        seats
+    }
 }
 
 /// One line of the room log: someone joined, a game started, a setting
@@ -1398,6 +1419,13 @@ pub enum ClientMessage {
     },
     LeaveParty {
         player_id: PlayerId,
+    },
+    /// Take a break (`on`) or come back. The player leaves the games, the
+    /// running one too, and keeps their seat, profile and controller. Games
+    /// hear it like a leave and a join; it never restarts one.
+    SetBreak {
+        player_id: PlayerId,
+        on: bool,
     },
     /// Change how a seated player's name reads everywhere (overlay, games
     /// that show `players[].name`).

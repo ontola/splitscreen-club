@@ -64,7 +64,7 @@ pub(crate) fn is_selectable(party: &PartySnapshot, id: &str) -> bool {
 }
 
 fn can_play(party: &PartySnapshot, game: &GameMeta, install: Option<&InstallStatus>) -> bool {
-    game.fits_party(&party.seats, &party.phones)
+    game.fits_party(&party.playing_seats(), &party.phones)
         && (game.launch.is_some() || party.connected_games.contains(&game.id) || install.is_some())
 }
 

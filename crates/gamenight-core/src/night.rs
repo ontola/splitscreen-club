@@ -64,6 +64,12 @@ pub enum Command {
     LeaveParty {
         player_id: PlayerId,
     },
+    /// Step out of the games and keep seat, profile and controller, or step
+    /// back in.
+    SetBreak {
+        player_id: PlayerId,
+        on: bool,
+    },
     /// A player on a phone only; may add a seat past the controller seats.
     JoinPhonePlayer {
         name: String,
@@ -255,6 +261,7 @@ impl Command {
                 | Command::ControllerJoin { .. }
                 | Command::JoinParty { .. }
                 | Command::LeaveParty { .. }
+                | Command::SetBreak { .. }
                 | Command::JoinPhonePlayer { .. }
                 | Command::RenamePlayer { .. }
                 | Command::SetPlayerSkinColor { .. }
@@ -392,6 +399,8 @@ pub struct PartyCarry {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub player_data: PlayerDataStore,
     pub seats: Vec<Seat>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_break: Vec<PlayerId>,
     /// The games still to come, the player queue first.
     #[serde(default)]
     pub playlist: Vec<PlaylistEntry>,
@@ -465,6 +474,12 @@ pub struct GameNight {
     phones: Vec<PlayerId>,
     participation: HashMap<SessionId, bool>,
     seats: Vec<Seat>,
+    /// Players taking a break, first to sit down first. They stay in the
+    /// party with their seat, but games don't see them (see `away`).
+    breaks: Vec<PlayerId>,
+    /// Who was on a break at any time in the active round. A game without
+    /// `participation` can't follow that, and it is no reason to restart it.
+    excused: HashSet<PlayerId>,
     playlist: Playlist,
     connected_games: HashSet<GameId>,
     /// Games the host will not start on its own (they crashed or were
@@ -555,6 +570,8 @@ impl GameNight {
             active: None,
             warm: None,
             warm_seats: Vec::new(),
+            breaks: Vec::new(),
+            excused: HashSet::new(),
             active_seats: Vec::new(),
             warm_players: Vec::new(),
             active_players: Vec::new(),
@@ -779,6 +796,7 @@ impl GameNight {
                 library,
             } => self.on_join(name, seat, color, avatar, library, &mut fx),
             Command::LeaveParty { player_id } => self.on_leave(player_id, &mut fx),
+            Command::SetBreak { player_id, on } => self.on_set_break(player_id, on, &mut fx),
             Command::JoinPhonePlayer {
                 name,
                 color,
@@ -1180,13 +1198,14 @@ impl GameNight {
             }
         }
         self.active_seats = seats;
+        let here = self.playing();
         self.active_players
-            .retain(|p| self.players.iter().any(|q| q.id == p.id));
+            .retain(|p| here.iter().any(|q| q.id == p.id));
     }
 
     /// Whether the people still seated in the active round can play it.
     fn active_roster_fits(&self, game: &GameId) -> bool {
-        let phones = self.party_phones();
+        let phones = self.playing_phones();
         let seated = self
             .active_seats
             .iter()
@@ -1216,7 +1235,7 @@ impl GameNight {
                         } else {
                             self.warm_seats.clone()
                         },
-                        players: self.players.clone(),
+                        players: self.playing(),
                         presence: self.presence_snapshot(),
                     },
                 });
@@ -1228,7 +1247,7 @@ impl GameNight {
             .is_some_and(|s| self.participation.get(&s.id) == Some(&true))
         {
             self.active_seats = self.seats_for(&self.active.as_ref().unwrap().game);
-            self.active_players = self.players.clone();
+            self.active_players = self.playing();
         }
     }
 
@@ -1287,9 +1306,12 @@ impl GameNight {
             return;
         };
         let controller = format!("ordinal:{ordinal}");
-        if self.seats.iter().any(|s| {
-            s.controller.as_deref() == Some(&controller) && s.occupant.player_id().is_some()
-        }) {
+        let holder = self
+            .seats
+            .iter()
+            .find(|s| s.controller.as_deref() == Some(&controller))
+            .and_then(|s| s.occupant.player_id());
+        if holder.is_some_and(|id| !self.breaks.contains(&id)) {
             return;
         }
         let can_join = self.active.as_ref().is_some_and(|s| {
@@ -1304,6 +1326,24 @@ impl GameNight {
                         .is_none_or(|max| self.seated_count() < max))
         });
         if !can_join {
+            return;
+        }
+        // Back from a break: A in the game steps back in. Also when their
+        // controller switched itself off meanwhile and comes back unknown.
+        let back = holder.or_else(|| {
+            self.breaks.iter().copied().find(|id| {
+                self.seats
+                    .iter()
+                    .any(|s| s.controller.is_none() && s.occupant.player_id() == Some(*id))
+            })
+        });
+        if let Some(id) = back {
+            for seat in &mut self.seats {
+                if seat.occupant.player_id() == Some(id) {
+                    seat.controller = Some(controller.clone());
+                }
+            }
+            self.on_set_break(id, false, fx);
             return;
         }
         let Some(index) = self
@@ -1411,6 +1451,7 @@ impl GameNight {
             phones: self.party_phones(),
             players: self.players.clone(),
             seats: self.seats.clone(),
+            on_break: self.breaks.clone(),
             playlist: self.playlist.snapshot(),
             active_session: self.active.as_ref().map(Session::info),
             warm_session: self.warm.as_ref().map(Session::info),
@@ -1511,6 +1552,7 @@ impl GameNight {
             player_settings: self.player_settings.clone(),
             player_data: self.player_data.clone(),
             seats: self.seats.clone(),
+            on_break: self.breaks.clone(),
             playlist: self.playlist.entries()[self
                 .playlist
                 .upcoming_start()
@@ -1543,6 +1585,9 @@ impl GameNight {
             self.seats = seats;
         }
         self.players = carry.players;
+        self.breaks = carry.on_break;
+        self.breaks
+            .retain(|id| self.players.iter().any(|p| p.id == *id));
         self.quiet = std::time::Duration::from_secs(carry.quiet_secs);
         self.arrange_couch(None);
         self.preferred_colors = carry.preferred_colors;
@@ -1602,6 +1647,7 @@ impl GameNight {
             .iter()
             .filter(|s| !self.phone_only(s))
             .filter_map(|s| s.occupant.player_id())
+            .filter(|id| !self.breaks.contains(id))
             .filter(|id| {
                 !self
                     .presence
@@ -1772,12 +1818,19 @@ impl GameNight {
             // as `party_updated` and keeps playing (Joep 2026-12-10: kicking
             // someone mid-race made Space Racer load from scratch). Only a
             // round that nobody can play any more ends. A legacy game cannot
-            // see roster changes, so it still gets a fresh round.
+            // see roster changes, so it still gets a fresh round, except
+            // over a break: the others play on (Joep, 24 December 2026).
             let stale = if self.participation.contains_key(&active.id) {
                 !self.active_roster_fits(&active.game)
             } else {
-                self.active_seats != self.seats_for(&active.game)
-                    || !same_people(&self.active_players, &self.players)
+                let people = |players: &[Player]| -> Vec<Player> {
+                    let mut players = players.to_vec();
+                    players.retain(|p| !self.excused.contains(&p.id));
+                    players
+                };
+                without(self.active_seats.clone(), &self.excused)
+                    != without(self.seats_for(&active.game), &self.excused)
+                    || !same_people(&people(&self.active_players), &people(&self.players))
             };
             if self.overlay_open && self.overlay_paused && stale {
                 let game = active.game.clone();
@@ -1873,8 +1926,65 @@ impl GameNight {
         fx.push(Effect::StateChanged);
     }
 
+    fn on_set_break(&mut self, player_id: PlayerId, on: bool, fx: &mut Vec<Effect>) {
+        if !self.players.iter().any(|p| p.id == player_id) {
+            fx.push(Effect::Reject {
+                reason: "unknown player".into(),
+            });
+            return;
+        }
+        if self.breaks.contains(&player_id) == on {
+            return;
+        }
+        if on {
+            self.breaks.push(player_id);
+            self.excused.insert(player_id);
+            // They may have been the lone holdout.
+            if let Some(decision) = self.vote.reevaluate(&self.voters()) {
+                self.apply_vote_decision(decision, fx);
+            }
+        } else {
+            self.breaks.retain(|id| *id != player_id);
+        }
+        fx.push(Effect::StateChanged);
+        self.rewarm_if_misfit(fx);
+    }
+
+    /// Who games leave out: everyone on a break. With the whole party on a
+    /// break the last one to sit down stays in, so the paused round is still
+    /// there when they get up.
+    fn away(&self) -> HashSet<PlayerId> {
+        let everyone = self.players.iter().all(|p| self.breaks.contains(&p.id));
+        let kept = usize::from(everyone && !self.breaks.is_empty());
+        self.breaks[..self.breaks.len() - kept]
+            .iter()
+            .copied()
+            .collect()
+    }
+
+    /// The party as games see it: without the people on a break.
+    fn playing(&self) -> Vec<Player> {
+        let away = self.away();
+        let mut players = self.players.clone();
+        players.retain(|p| !away.contains(&p.id));
+        players
+    }
+
+    fn playing_seats(&self) -> Vec<Seat> {
+        without(self.seats.clone(), &self.away())
+    }
+
+    fn playing_phones(&self) -> Vec<PlayerId> {
+        let away = self.away();
+        let mut phones = self.party_phones();
+        phones.retain(|id| !away.contains(id));
+        phones
+    }
+
     fn on_leave(&mut self, player_id: PlayerId, fx: &mut Vec<Effect>) {
         self.players.retain(|p| p.id != player_id);
+        self.breaks.retain(|id| *id != player_id);
+        self.excused.remove(&player_id);
         self.arrange_couch(None);
         self.preferred_colors.remove(&player_id);
         self.profiles.remove(&player_id);
@@ -3209,6 +3319,7 @@ impl GameNight {
         // otherwise silently fills up and locks new joins out forever.
         if self.lobby_game.as_ref() == Some(&game) && !self.preserve_lobby_party {
             self.players.clear();
+            self.breaks.clear();
             self.preferred_colors.clear();
             for seat in &mut self.seats {
                 seat.occupant = SeatOccupant::Empty;
@@ -3219,10 +3330,10 @@ impl GameNight {
 
     // -- warm sessions & transitions ----------------------------------------
 
-    /// How many seats are actually taken. This, not the number of seats the
-    /// couch has, is what a game has to fit.
+    /// How many seats are actually taken by someone who plays along. This,
+    /// not the number of seats the couch has, is what a game has to fit.
     pub fn seated_count(&self) -> u8 {
-        self.seats
+        self.playing_seats()
             .iter()
             .filter(|s| !s.occupant.is_empty())
             .count()
@@ -3233,11 +3344,11 @@ impl GameNight {
     /// Games the shelf knows nothing about fit anything — see
     /// `GameMeta::fits_players`.
     fn game_fits_party(&self, game: &GameId) -> bool {
-        let phones = self.party_phones();
+        let phones = self.playing_phones();
         self.library
             .iter()
             .find(|m| &m.id == game)
-            .is_none_or(|m| m.fits_party(&self.seats, &phones))
+            .is_none_or(|m| m.fits_party(&self.playing_seats(), &phones))
     }
 
     /// Linked phones of players still in the party.
@@ -3321,7 +3432,7 @@ impl GameNight {
             return;
         }
         if self.warm_seats != self.seats_for(&warm.game)
-            || !same_profiles(&self.warm_players, &self.players)
+            || !same_profiles(&self.warm_players, &self.playing())
         {
             self.dispose_warm(fx);
             self.maybe_warm(fx);
@@ -3331,16 +3442,17 @@ impl GameNight {
         // not a new roster: tell the warm game instead of preparing it again
         // (a big scene takes seconds to build). A new profile key does need
         // a fresh prepare: that is when a game loads someone's saves.
-        if self.warm_players != self.players {
+        let playing = self.playing();
+        if self.warm_players != playing {
             let warm = self.warm.as_ref().expect("checked");
             fx.push(Effect::ToGame {
                 game: warm.game.clone(),
                 session: warm.id,
                 command: GameCommand::PlayersUpdated {
-                    players: self.players.clone(),
+                    players: playing.clone(),
                 },
             });
-            self.warm_players = self.players.clone();
+            self.warm_players = playing;
         }
     }
 
@@ -3381,13 +3493,13 @@ impl GameNight {
             .expect("new session");
         let seats = self.seats_for(&game);
         self.warm_seats = seats.clone();
-        self.warm_players = self.players.clone();
+        self.warm_players = self.playing();
         fx.push(Effect::ToGame {
             game,
             session: session.id,
             command: GameCommand::Prepare {
                 seats,
-                players: self.players.clone(),
+                players: self.warm_players.clone(),
             },
         });
         self.warm = Some(session);
@@ -3397,7 +3509,7 @@ impl GameNight {
     /// not an AI capability: only the game knows whether it implements bots.
     /// Games advertising solo support accept one human and manage their AI.
     fn seats_for(&self, game: &GameId) -> Vec<Seat> {
-        let mut seats = self.seats.clone();
+        let mut seats = self.playing_seats();
         let meta = self.library.iter().find(|m| &m.id == game);
         // A game played with controllers gets no seat for someone on a phone
         // alone: that player has nothing to steer it with.
@@ -3443,7 +3555,7 @@ impl GameNight {
         if self.warm.as_ref().is_some_and(|warm| {
             !self.game_fits_party(&warm.game)
                 || self.warm_seats != self.seats_for(&warm.game)
-                || self.warm_players != self.players
+                || self.warm_players != self.playing()
         }) {
             // Refits a stale roster, and passes new names and faces on.
             self.rewarm_if_misfit(fx);
@@ -3455,6 +3567,7 @@ impl GameNight {
                 self.active_seats = std::mem::take(&mut self.warm_seats);
                 self.active_players = std::mem::take(&mut self.warm_players);
                 self.active_profiles = self.profiles_of(&self.active_players);
+                self.excused = self.breaks.iter().copied().collect();
                 next.advance(SessionPhase::Running)
                     .expect("ready -> running");
                 fx.push(Effect::ToGame {
@@ -3529,6 +3642,20 @@ impl GameNight {
             });
         }
     }
+}
+
+/// `seats` with these people's seats empty.
+fn without(mut seats: Vec<Seat>, people: &HashSet<PlayerId>) -> Vec<Seat> {
+    for seat in &mut seats {
+        if seat
+            .occupant
+            .player_id()
+            .is_some_and(|id| people.contains(&id))
+        {
+            seat.occupant = SeatOccupant::Empty;
+        }
+    }
+    seats
 }
 
 /// The same people, whatever they are called or look like now.

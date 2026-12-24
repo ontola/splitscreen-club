@@ -577,6 +577,11 @@ fn seated_player(party: &PartySnapshot, controller: &str) -> Option<PlayerId> {
         .and_then(|seat| seat.occupant.player_id())
 }
 
+/// Who plays along with this controller: nobody while its player is on a break.
+fn playing(party: &PartySnapshot, controller: &str) -> Option<PlayerId> {
+    seated_player(party, controller).filter(|id| !party.on_break.contains(id))
+}
+
 fn title(party: &PartySnapshot, game: &GameId) -> String {
     party
         .library
@@ -713,7 +718,7 @@ impl InputRouter {
             // else from the next game. Games show the hint themselves.
             if !lobby_active
                 && pressed & join_buttons(&controller.controller) != 0
-                && seated_player(&snapshot, &controller.controller).is_none()
+                && playing(&snapshot, &controller.controller).is_none()
             {
                 s.dispatch(
                     Command::ControllerJoin {
@@ -721,7 +726,7 @@ impl InputRouter {
                     },
                     None,
                 );
-                if seated_player(&s.night.snapshot(), &controller.controller).is_some() {
+                if playing(&s.night.snapshot(), &controller.controller).is_some() {
                     info!(controller = %controller.controller, "controller joined during a game");
                     consumed_join.insert(controller.controller.clone());
                 }
@@ -926,6 +931,23 @@ mod tests {
             .seats
             .iter()
             .any(|seat| seat.controller.as_deref() == Some("ordinal:7")));
+        // On a break (the couch in the room) only A steps back in.
+        let player_id = party.players[0].id;
+        s.dispatch(
+            Command::SetBreak {
+                player_id,
+                on: true,
+            },
+            None,
+        );
+        router.route(&mut s, frame(0));
+        router.route(&mut s, frame(2));
+        assert_eq!(s.night.snapshot().on_break, vec![player_id]);
+        router.route(&mut s, frame(0));
+        router.route(&mut s, frame(1));
+        let party = s.night.snapshot();
+        assert!(party.on_break.is_empty(), "A comes back");
+        assert_eq!(party.players.len(), 1, "as the same player");
     }
 
     fn frame(buttons: u32) -> Vec<ControllerState> {

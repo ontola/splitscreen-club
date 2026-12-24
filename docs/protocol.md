@@ -320,6 +320,7 @@ role; the runtime supplies its controller stream.
 | `join_party {name, seat?}` | new player; the requested seat if free, else the first empty one |
 | `join_phone_player {name, color?, avatar?}` | new player who plays on a phone and holds no controller; takes a free seat, or adds one past the controller seats (eight at most) |
 | `leave_party {player_id}` | player leaves; their seat empties |
+| `set_break {player_id, on}` | player leaves the games, the running one too, and stays in the room with seat, profile and controller (`on_break` in the snapshot); `on: false` or A in the game brings them back |
 | `rename_player {player_id, name}` | change a player's display name |
 | `set_player_color {player_id, color}` | game-controlled clothing/team colour (`#rrggbb`); independent of skin |
 | `set_player_skin_color {player_id, skin_color}` | saved personal skin preference (`#rrggbb`); exposed as `Player.skin_color` |

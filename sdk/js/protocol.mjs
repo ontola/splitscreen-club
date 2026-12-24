@@ -85,6 +85,7 @@ export const MSG = Object.freeze({
   "ROOM_LOG": "room_log",
   "RUMBLE": "rumble",
   "SAVE_PLAYER_DATA": "save_player_data",
+  "SET_BREAK": "set_break",
   "SET_COUCH_POSITION": "set_couch_position",
   "SET_GAME_VOLUME": "set_game_volume",
   "SET_PHONES": "set_phones",
@@ -228,6 +229,16 @@ export const CLIENT_MESSAGES = {
       "player_id"
     ],
     "required": [
+      "player_id"
+    ]
+  },
+  "set_break": {
+    "fields": [
+      "on",
+      "player_id"
+    ],
+    "required": [
+      "on",
       "player_id"
     ]
   },

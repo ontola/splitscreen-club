@@ -3638,7 +3638,7 @@ typedef enum {
 } gn_event_type;
 ```
 
-[Source: sdk/c/gamenight.h](https://github.com/ontola/gamepad-party/blob/main/sdk/c/gamenight.h#L282)
+[Source: sdk/c/gamenight.h](https://github.com/ontola/gamepad-party/blob/main/sdk/c/gamenight.h#L283)
 
 On Prepare, load your level while hidden, then call `gn_ready`. Start shows play. Pause freezes simulation and audio; Resume restores them. Dispose frees session resources. Keep the socket alive for the next Prepare.
 
@@ -3694,7 +3694,7 @@ pub struct ControllerState {
 }
 ```
 
-[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1291)
+[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1312)
 
 Treat player IDs and controller tokens as opaque values. See [Controllers & players](https://splitscreen.club/docs/controllers) for the matching rules and [Faces & colours](https://splitscreen.club/docs/faces) for rendering player artwork.
 
@@ -3724,7 +3724,7 @@ pub struct ControllerState {
 }
 ```
 
-[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1291)
+[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1312)
 
 Axes are left X/Y, right X/Y and left/right trigger. Divide signed axis values by 32767. The button bits are A, B, X, Y, LB, RB, Back, Start, LS, RS, Up, Down, Left and Right, beginning at bit zero.
 
@@ -5361,6 +5361,7 @@ role; the runtime supplies its controller stream.
 | `join_party {name, seat?}` | new player; the requested seat if free, else the first empty one |
 | `join_phone_player {name, color?, avatar?}` | new player who plays on a phone and holds no controller; takes a free seat, or adds one past the controller seats (eight at most) |
 | `leave_party {player_id}` | player leaves; their seat empties |
+| `set_break {player_id, on}` | player leaves the games, the running one too, and stays in the room with seat, profile and controller (`on_break` in the snapshot); `on: false` or A in the game brings them back |
 | `rename_player {player_id, name}` | change a player's display name |
 | `set_player_color {player_id, color}` | game-controlled clothing/team colour (`#rrggbb`); independent of skin |
 | `set_player_skin_color {player_id, skin_color}` | saved personal skin preference (`#rrggbb`); exposed as `Player.skin_color` |

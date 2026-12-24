@@ -122,6 +122,24 @@ mod pairing_tests {
         assert!(seat_idle(&[], false, &seats, &mut quiet, t(900)).is_empty());
     }
 
+    #[test]
+    fn a_break_keeps_the_profile_longer_but_not_forever() {
+        let id = PlayerId(uuid::Uuid::new_v4());
+        let seats = [Seat {
+            index: 2,
+            player: id.0.to_string(),
+            revision: 0,
+        }];
+        let idle = |secs: u64, on_break: &[PlayerId]| {
+            let mut idle = serde_json::json!(BTreeMap::from([(2u8, secs)]));
+            excuse_breaks(&mut idle, &seats, on_break);
+            idle["2"].as_u64().unwrap()
+        };
+        assert_eq!(idle(3600, &[]), 3600);
+        assert_eq!(idle(3600, &[id]), 0);
+        assert_eq!(idle(3 * 3600, &[id]), 5400);
+    }
+
     #[tokio::test]
     async fn cached_ticket_is_stable_but_expires_and_tracks_seat_identity() {
         let seat = Seat {
@@ -745,6 +763,7 @@ impl Bridge {
                 &mut quiet,
                 std::time::Instant::now(),
             )});
+            excuse_breaks(&mut body["idle"], &seats, &party.on_break);
             if let Some(agent) = &store_agent {
                 body["atomic_agent"] = serde_json::json!(agent);
             }
@@ -1099,6 +1118,25 @@ fn seat_idle(
             ))
         })
         .collect()
+}
+
+/// How much longer than anyone else someone on a break may be quiet: their
+/// seat waits for them, but not all night after they went home.
+const BREAK_SECONDS: u64 = 90 * 60;
+
+fn excuse_breaks(idle: &mut serde_json::Value, seats: &[Seat], on_break: &[PlayerId]) {
+    for seat in seats {
+        if !on_break.iter().any(|id| id.0.to_string() == seat.player) {
+            continue;
+        }
+        if let Some(secs) = idle.get_mut(seat.index.to_string()) {
+            *secs = secs
+                .as_u64()
+                .unwrap_or(0)
+                .saturating_sub(BREAK_SECONDS)
+                .into();
+        }
+    }
 }
 
 /// Controller players a profile left that nobody claimed since. Phone players

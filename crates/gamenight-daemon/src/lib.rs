@@ -4074,6 +4074,7 @@ fn message_to_command(
             library,
         },
         ClientMessage::LeaveParty { player_id } => Command::LeaveParty { player_id },
+        ClientMessage::SetBreak { player_id, on } => Command::SetBreak { player_id, on },
         ClientMessage::SetPhones { players } => Command::SetPhones { players },
         ClientMessage::JoinPhonePlayer {
             name,
