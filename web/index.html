@@ -29,17 +29,18 @@
       <a class="btn btn-main" href="/app/">Open the app</a>
       <p>Runs in your browser. The iPhone app is in testing: <a href="https://discord.gg/c8tyuajp4Q">ask for an invite on Discord</a>.</p>
     </div>
-    <p class="phone-host">Playing on a TV? Open splitscreen.club on its computer, or <a data-umami-event="play-in-browser" href="https://splitscreen.club/play/">host on this device</a>.</p>
+    <p class="phone-host">Hosting on the TV works best from a Windows PC or Mac: open splitscreen.club there. Or <a data-umami-event="play-in-browser" href="https://splitscreen.club/play/">host on this device</a>.</p>
 
-    <div class="get-host">
+    <div class="get-host" id="download" tabindex="-1">
       <div class="cta">
-        <a class="btn btn-main" data-umami-event="play-in-browser" href="https://splitscreen.club/play/">Host in your browser</a>
-        <a class="btn btn-strangers" data-umami-event="play-with-strangers" href="https://splitscreen.club/play/?strangers=1">Play with strangers</a>
+        <a class="btn btn-main" data-desktop-app="windows" data-umami-event="download-windows" href="/download/Splitscreen-Club-Setup.exe" download>Download for Windows</a>
+        <a class="btn btn-main" data-desktop-app="mac" data-umami-event="download-mac" href="/download/Splitscreen-Club.dmg" download>Download for Mac</a>
+        <a class="btn btn-browser" data-umami-event="play-in-browser" href="https://splitscreen.club/play/">Host in your browser</a>
       </div>
-      <p>No install. Plug in controllers, friends join with their phones.</p>
-      <p id="download" tabindex="-1">Want every game in the store? Get the early preview for
-        <a data-umami-event="download-windows" href="/download/Splitscreen-Club-Setup.exe" download>Windows</a> and
-        <a data-umami-event="download-mac" href="/download/Splitscreen-Club.dmg" download>macOS</a>.</p>
+      <p><strong>Best on Windows and Mac:</strong> the most games, running straight on your computer.
+        <span data-desktop-app="windows">Also for <a data-umami-event="download-mac" href="/download/Splitscreen-Club.dmg" download>Mac</a>.</span>
+        <span data-desktop-app="mac">Also for <a data-umami-event="download-windows" href="/download/Splitscreen-Club-Setup.exe" download>Windows</a>.</span></p>
+      <p>The browser needs no install but has fewer games. You can also <a data-umami-event="play-with-strangers" href="https://splitscreen.club/play/?strangers=1">play with strangers</a> there.</p>
     </div>
   </div>
 

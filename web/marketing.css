@@ -218,10 +218,16 @@ footer a { color: var(--dim); }
 .home .btn{font-weight:800}
 .home .btn-main{padding:16px 36px;font-size:20px;line-height:1.4;background:#ffb454;border-color:#ffb454;color:#0d1020}
 .home .btn-main:hover{background:#ffc576}
-.home .btn-strangers{padding:16px 28px;font-size:18px;line-height:28px}
+.home .btn-browser{padding:16px 28px;font-size:18px;line-height:28px}
+.home .hero strong{color:var(--text);font-weight:600}
+/* One download button: the visitor's own system. Elsewhere (Linux) neither
+   runs, so the browser leads and both downloads follow quietly. */
+html:not([data-desktop]) .home .get-host .btn-main{order:1;padding:16px 28px;font-size:18px;line-height:28px;background:var(--card);border-color:var(--line);color:var(--text)}
+html:not([data-desktop]) .home .btn-browser{background:#ffb454;border-color:#ffb454;color:#0d1020}
+html[data-desktop="windows"] [data-desktop-app="mac"],html[data-desktop="mac"] [data-desktop-app="windows"],html:not([data-desktop]) span[data-desktop-app]{display:none}
 .home .hero a:not(.btn){color:var(--text);text-underline-offset:3px}
 .home .hero :is(.get-app,.get-host) p,.phone-host{margin:16px auto 0;max-width:560px;font-size:15px;line-height:1.55;color:var(--muted);text-wrap:balance}
-.home .hero #download{margin-top:8px}
+.home .hero .get-host p+p{margin-top:8px}
 .get-app{margin-top:32px}
 .get-app,.phone-host{display:none}
 html[data-phone="android"] .get-app[data-app="android"],html[data-phone="ios"] .get-app[data-app="ios"],html[data-phone] .phone-host{display:block}
