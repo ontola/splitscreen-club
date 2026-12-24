@@ -591,7 +591,6 @@ mod night_tests {
         };
         assert_eq!(prepared(&fx), Some((vec![ids[0]], 1)));
         // Back before it started: they are in it.
-        let mut night = night;
         night.handle(Command::OverlayOpened);
         let fx = night.handle(set_break(ids[1], false));
         assert_eq!(prepared(&fx), Some((ids, 2)));
