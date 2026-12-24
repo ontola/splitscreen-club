@@ -4,6 +4,7 @@
 #include "GameNightCore.h"
 #include "GameNightProtocol.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -292,6 +293,19 @@ static void TestInput() {
 	EXPECT(sent[1]["weak"].integer() == 0);
 }
 
+static void TestMusicBeat() {
+	Client client = Running();
+	EXPECT(client.music_beats() == -1.0 && client.music_bpm() == 0.0);
+	// A beat a minute ago at 120 a minute: 120 beats on.
+	const std::chrono::duration<double, std::milli> now = std::chrono::system_clock::now().time_since_epoch();
+	Line(client, R"({"type":"music_beat","beat":{"bpm":120.0,"count":7,"at_ms":)" + std::to_string(now.count() - 60000.0) + "}}");
+	std::vector<Event> events = Events(client);
+	EXPECT(events.size() == 1 && events[0].kind == Event::Kind::MusicBeatChanged);
+	EXPECT(client.music_bpm() == 120.0 && client.music_beats() >= 126.9 && client.music_beats() < 128.0);
+	Line(client, R"({"type":"music_beat"})");
+	EXPECT(client.music_beats() == -1.0);
+}
+
 static void TestSettingsSavesPhones() {
 	Client client = Running();
 	Line(client, R"({"type":"setting_changed","game":"dash-derby","key":"orbs","value":9})");
@@ -430,6 +444,7 @@ int main() {
 	TestHelloAndWelcome();
 	TestLifecycle();
 	TestInput();
+	TestMusicBeat();
 	TestSettingsSavesPhones();
 	TestRoster();
 	TestPerformance();

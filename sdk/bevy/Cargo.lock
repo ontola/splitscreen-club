@@ -3406,6 +3406,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gamenight-beat"
+version = "0.1.0"
+dependencies = [
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+]
+
+[[package]]
 name = "gamenight-bevy"
 version = "0.1.0"
 dependencies = [
@@ -3457,6 +3465,7 @@ dependencies = [
  "ab_glyph",
  "base64 0.22.1",
  "futures-util",
+ "gamenight-beat",
  "gamenight-catalog",
  "gamenight-core",
  "gamenight-installer",

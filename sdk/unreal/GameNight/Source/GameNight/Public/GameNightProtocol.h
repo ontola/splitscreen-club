@@ -25,7 +25,7 @@ inline constexpr const char* ENV_OVERLAY_URL = "GAMENIGHT_OVERLAY_URL";
 inline constexpr const char* ENV_TOKEN = "GAMENIGHT_TOKEN";
 inline constexpr const char* DEFAULT_ADDR = "127.0.0.1:7912";
 inline constexpr int DEFAULT_WEB_PORT = 7913;
-inline constexpr int GODOT_SDK_VERSION = 8;
+inline constexpr int GODOT_SDK_VERSION = 9;
 inline constexpr int PROTOCOL_VERSION = 1;
 
 // Message "type" tags, both directions.
@@ -59,6 +59,7 @@ inline constexpr const char* MSG_LOBBY_PROGRESS = "lobby_progress";
 inline constexpr const char* MSG_LOBBY_READY = "lobby_ready";
 inline constexpr const char* MSG_MEDIA_CONTROL = "media_control";
 inline constexpr const char* MSG_MOVE_PLAYLIST_ENTRY = "move_playlist_entry";
+inline constexpr const char* MSG_MUSIC_BEAT = "music_beat";
 inline constexpr const char* MSG_NEXT = "next";
 inline constexpr const char* MSG_OPEN_OVERLAY = "open_overlay";
 inline constexpr const char* MSG_PARTICIPATION = "participation";

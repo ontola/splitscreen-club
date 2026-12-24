@@ -415,6 +415,10 @@
               ],
               "description": "For `Role::Game`: which title this process runs."
             },
+            "music_beat": {
+              "description": "This game or lobby knows `music_beat`. Hosts send it to nobody\nelse: Rust games built before it treat unknown messages as errors.",
+              "type": "boolean"
+            },
             "role": {
               "$ref": "#/$defs/Role"
             },
@@ -2130,6 +2134,33 @@
         }
       ]
     },
+    "MusicBeat": {
+      "description": "The beat of the music on the host machine: its tempo and when a beat falls.\n\nEvery program on the machine can count along from one message: at Unix\ntime `now` (milliseconds) the music is at beat\n`count + (now - at_ms) * bpm / 60000`, whole on every beat\n([`MusicBeat::beats`]).",
+      "properties": {
+        "at_ms": {
+          "description": "Unix time in milliseconds at which one of the beats fell.",
+          "format": "double",
+          "type": "number"
+        },
+        "bpm": {
+          "description": "Beats a minute, 70 to 180. It can be half or double of what a person\nwould tap, but keeps to one of them within a song.",
+          "format": "double",
+          "type": "number"
+        },
+        "count": {
+          "description": "Which beat that was. The host counts on through corrections and new\nsongs, so \"every fourth beat\" stays the same beat in every program.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bpm",
+        "at_ms",
+        "count"
+      ],
+      "type": "object"
+    },
     "NowPlaying": {
       "description": "Music playing on the host machine, from whatever the person who's hosting\nalready had on — Spotify, Apple Music — read straight off the OS.\n\nThe party's music is part of the evening, not part of any game: somebody\nputs a record on before the first match and it runs all night. Showing it\nin the lobby (and letting anyone with a controller skip a track they hate)\nmeans nobody has to walk to the host's laptop, which is the only reason\nthat laptop's owner ends up being the evening's DJ.\n\nAbsent from the snapshot entirely when nothing is on — see\n`PartySnapshot::now_playing`.",
       "properties": {
@@ -3127,6 +3158,29 @@
           "type": "object"
         },
         {
+          "description": "The beat of the music on the host machine, for games that move to it.\nSent to games and lobbies after `welcome` and whenever it changes;\nbetween messages the beat simply goes on. Without `beat` there is none:\nno music, or nothing steady in it. A host that cannot hear music never\nsends this message, which means the same.",
+          "properties": {
+            "beat": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MusicBeat"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "const": "music_beat",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
           "description": "Phone screen traffic. To a game: `player_id` is the phone that sent\n`data`. To overlays: `game` sent it, and `player_id` is the phone it is\nfor (absent means every phone showing that game).",
           "properties": {
             "data": true,
@@ -3691,7 +3745,7 @@
     "protocol": {
       "DEFAULT_ADDR": "127.0.0.1:7912",
       "DEFAULT_WEB_PORT": 7913,
-      "GODOT_SDK_VERSION": 8,
+      "GODOT_SDK_VERSION": 9,
       "PROTOCOL_VERSION": 1
     }
   },

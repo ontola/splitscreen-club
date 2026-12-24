@@ -26,7 +26,7 @@ pub const PROTOCOL_VERSION: u32 = 1;
 /// The current Godot addon (`sdk/godot/addons/gamenight`, `SDK_VERSION` in
 /// gamenight.gd). Bump both together when the addon gains a feature games
 /// rely on, so an older vendored copy warns at runtime.
-pub const GODOT_SDK_VERSION: u32 = 8;
+pub const GODOT_SDK_VERSION: u32 = 9;
 
 /// Largest `save_player_data` payload, as serialized JSON. Progress, not
 /// worlds: worlds are save directories the host manages.
@@ -451,6 +451,38 @@ pub struct NowPlaying {
     /// Which app it's coming from ("Spotify"), so a screen can say where to
     /// go when the party wants something this control surface can't do.
     pub source: String,
+}
+
+/// The beat of the music on the host machine: its tempo and when a beat falls.
+///
+/// Every program on the machine can count along from one message: at Unix
+/// time `now` (milliseconds) the music is at beat
+/// `count + (now - at_ms) * bpm / 60000`, whole on every beat
+/// ([`MusicBeat::beats`]).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct MusicBeat {
+    /// Beats a minute, 70 to 180. It can be half or double of what a person
+    /// would tap, but keeps to one of them within a song.
+    pub bpm: f64,
+    /// Unix time in milliseconds at which one of the beats fell.
+    pub at_ms: f64,
+    /// Which beat that was. The host counts on through corrections and new
+    /// songs, so "every fourth beat" stays the same beat in every program.
+    pub count: u64,
+}
+
+impl MusicBeat {
+    /// Beats so far; its whole part goes up on every beat.
+    pub fn beats(&self, unix_ms: f64) -> f64 {
+        self.count as f64 + (unix_ms - self.at_ms) * self.bpm / 60_000.0
+    }
+
+    /// [`Self::beats`] by this computer's clock.
+    pub fn beats_now(&self) -> f64 {
+        let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        self.beats(unix.map_or(0.0, |t| t.as_secs_f64() * 1000.0))
+    }
 }
 
 /// What a player can ask of the host's music. Deliberately the three things
@@ -1391,6 +1423,10 @@ pub enum ClientMessage {
         /// launched this process; omitted for manually started ones.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         token: Option<String>,
+        /// This game or lobby knows `music_beat`. Hosts send it to nobody
+        /// else: Rust games built before it treat unknown messages as errors.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        music_beat: bool,
     },
 
     // -- overlay commands ---------------------------------------------------
@@ -1743,7 +1779,7 @@ pub enum ClientMessage {
 // Messages: daemon → anything
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
@@ -1861,6 +1897,16 @@ pub enum ServerMessage {
     /// hang this off of.
     LobbyFocus {
         active: bool,
+    },
+
+    /// The beat of the music on the host machine, for games that move to it.
+    /// Sent to games and lobbies after `welcome` and whenever it changes;
+    /// between messages the beat simply goes on. Without `beat` there is none:
+    /// no music, or nothing steady in it. A host that cannot hear music never
+    /// sends this message, which means the same.
+    MusicBeat {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        beat: Option<MusicBeat>,
     },
 
     /// Phone screen traffic. To a game: `player_id` is the phone that sent
@@ -2016,6 +2062,7 @@ mod tests {
             role: Role::Game,
             game: Some(GameId::new("towerfall")),
             token: None,
+            music_beat: false,
         };
         let json = msg.to_json();
         assert!(json.contains("\"type\":\"hello\""));

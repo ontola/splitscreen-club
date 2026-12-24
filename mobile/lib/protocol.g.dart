@@ -20,7 +20,7 @@ const String envOverlayUrl = 'GAMENIGHT_OVERLAY_URL';
 const String envToken = 'GAMENIGHT_TOKEN';
 const String defaultAddr = '127.0.0.1:7912';
 const int defaultWebPort = 7913;
-const int godotSdkVersion = 8;
+const int godotSdkVersion = 9;
 const int protocolVersion = 1;
 
 /// Message "type" tags, both directions.
@@ -54,6 +54,7 @@ const String msgLobbyProgress = 'lobby_progress';
 const String msgLobbyReady = 'lobby_ready';
 const String msgMediaControl = 'media_control';
 const String msgMovePlaylistEntry = 'move_playlist_entry';
+const String msgMusicBeat = 'music_beat';
 const String msgNext = 'next';
 const String msgOpenOverlay = 'open_overlay';
 const String msgParticipation = 'participation';

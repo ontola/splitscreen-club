@@ -41,9 +41,9 @@ use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 use tracing::debug;
 
 use gamenight_protocol::{
-    ClientMessage, ControllerState, GameId, PartySnapshot, Player, Role, Seat, ServerMessage,
-    SessionId, SettingSpec, SettingValue, DEFAULT_ADDR, ENV_ADDR, ENV_GAMENIGHT, ENV_GAME_ID,
-    ENV_TOKEN, PROTOCOL_VERSION,
+    ClientMessage, ControllerState, GameId, MusicBeat, PartySnapshot, Player, Role, Seat,
+    ServerMessage, SessionId, SettingSpec, SettingValue, DEFAULT_ADDR, ENV_ADDR, ENV_GAMENIGHT,
+    ENV_GAME_ID, ENV_TOKEN, PROTOCOL_VERSION,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -137,6 +137,11 @@ pub enum GameEvent {
     PartyState {
         party: Box<PartySnapshot>,
     },
+    /// The beat of the host's music changed ([`GameNight::music_beat`] keeps
+    /// it): dance, pulse and spawn to it. None: no music, or no steady beat.
+    MusicBeat {
+        beat: Option<MusicBeat>,
+    },
     /// Only ever sent to the process registered as the persistent lobby
     /// (`GAMENIGHT_GAME_ID` matching what the daemon was told via
     /// `set_lobby_game`) — `active: false` the moment some other game
@@ -177,6 +182,7 @@ pub struct GameNight {
     ws: WebSocketStream<MaybeTlsStream<TcpStream>>,
     party: PartySnapshot,
     party_events: bool,
+    beat: Option<MusicBeat>,
 }
 
 impl GameNight {
@@ -211,6 +217,7 @@ impl GameNight {
             role: Role::Game,
             game: Some(GameId::new(game_id)),
             token: std::env::var(ENV_TOKEN).ok(),
+            music_beat: true,
         };
         ws.send(Message::Text(hello.to_json())).await?;
 
@@ -244,6 +251,7 @@ impl GameNight {
             ws,
             party,
             party_events: false,
+            beat: None,
         })
     }
 
@@ -258,13 +266,26 @@ impl GameNight {
         &self.party
     }
 
+    /// The beat of the host's music as last heard, with
+    /// [`MusicBeat::beats_now`] to count along. None: play as if there were no music.
+    pub fn music_beat(&self) -> Option<MusicBeat> {
+        self.beat
+    }
+
     /// Wait for the next game event, including host controller frames.
     /// `Ok(None)` means the daemon went away.
     pub async fn next_event(&mut self) -> Result<Option<GameEvent>, SdkError> {
         loop {
             match self.ws.next().await {
                 Some(Ok(Message::Text(text))) => {
-                    let event = match parse_server(&text)? {
+                    let message = match parse_server(&text) {
+                        Err(SdkError::Protocol(e)) if e.contains(NEWER) => {
+                            debug!("skipped a message of a newer host: {e}");
+                            continue;
+                        }
+                        message => message?,
+                    };
+                    let event = match message {
                         ServerMessage::PartyUpdated {
                             session,
                             seats,
@@ -322,6 +343,10 @@ impl GameNight {
                             revision,
                         },
                         ServerMessage::LobbyFocus { active } => GameEvent::LobbyFocus { active },
+                        ServerMessage::MusicBeat { beat } => {
+                            self.beat = beat;
+                            GameEvent::MusicBeat { beat }
+                        }
                         // Only lobbies draw it; keep the cached party in step.
                         ServerMessage::BackMenu { menu } => {
                             self.party.back_menu = menu;
@@ -661,6 +686,22 @@ impl GameNight {
     }
 }
 
+/// How serde words a message type (or value) this SDK's protocol lacks: a
+/// newer host may say things an older game does not know.
+const NEWER: &str = "unknown variant";
+
 fn parse_server(text: &str) -> Result<ServerMessage, SdkError> {
     serde_json::from_str(text).map_err(|e| SdkError::Protocol(format!("bad server message: {e}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_message_of_a_newer_host_is_told_apart_from_a_broken_one() {
+        let error = |text| parse_server(text).unwrap_err().to_string();
+        assert!(error(r#"{"type":"from_the_future"}"#).contains(NEWER));
+        assert!(!error(r#"{"type":"start"}"#).contains(NEWER));
+    }
 }

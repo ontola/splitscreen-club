@@ -86,6 +86,7 @@ impl Watcher {
                 role: Role::Overlay,
                 game: None,
                 token: None,
+                music_beat: false,
             }
             .to_json(),
         ))
@@ -962,6 +963,7 @@ async fn web_reorder_broadcasts_the_new_up_next_to_the_lobby() {
                     role: Role::Game,
                     game: Some(GameId::new(id)),
                     token: None,
+                    music_beat: false,
                 }
                 .to_json(),
             ))
@@ -1051,6 +1053,7 @@ async fn opted_in_game_receives_a_new_controller_without_a_new_session() {
                 role: Role::Game,
                 game: Some(GameId::new("arena")),
                 token: None,
+                music_beat: false,
             }
             .to_json(),
         ))

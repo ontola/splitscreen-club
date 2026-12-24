@@ -30,6 +30,7 @@ All pages in one file: https://splitscreen.club/docs/llms-full.txt
 - [Controllers & players](https://splitscreen.club/docs/controllers)
 - [Faces & colours](https://splitscreen.club/docs/faces)
 - [Phone screens](https://splitscreen.club/docs/phone-screens)
+- [Move to the music](https://splitscreen.club/docs/music)
 
 ## Ship your game
 

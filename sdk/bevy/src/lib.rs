@@ -62,8 +62,8 @@ use bevy::winit::{UpdateMode, WinitSettings};
 
 pub use gamenight_protocol::avatar::HeadLayout;
 pub use gamenight_protocol::{
-    Avatar, ClientMessage, CompanionApp, ControllerState, GameAction, PerformanceSample, Player,
-    PlayerId, PlayerPresence, Seat, SeatOccupant, SessionId, SettingKind, SettingScope,
+    Avatar, ClientMessage, CompanionApp, ControllerState, GameAction, MusicBeat, PerformanceSample,
+    Player, PlayerId, PlayerPresence, Seat, SeatOccupant, SessionId, SettingKind, SettingScope,
     SettingSpec, SettingValue,
 };
 pub use gamenight_sdk::GameEvent;
@@ -345,6 +345,7 @@ pub struct GameNight {
     pub players: Vec<Player>,
     pub presence: Vec<PlayerPresence>,
     host_music: bool,
+    music_beat: Option<MusicBeat>,
     frames: HashMap<String, ControllerState>,
     frame_at: Option<Instant>,
     buttons_now: HashMap<u8, u32>,
@@ -382,6 +383,7 @@ impl GameNight {
             players: Vec::new(),
             presence: Vec::new(),
             host_music: false,
+            music_beat: None,
             frames: HashMap::new(),
             frame_at: None,
             buttons_now: HashMap::new(),
@@ -415,6 +417,13 @@ impl GameNight {
     /// Host music is playing: mute your music (not your effects).
     pub fn host_music_playing(&self) -> bool {
         self.host_music
+    }
+
+    /// The beat of the host's music, to move to: `beats_now()` goes up by one
+    /// every beat and is whole right on it, `bpm` is the tempo. None without
+    /// music or a steady beat, standalone and on hosts that cannot hear it.
+    pub fn music_beat(&self) -> Option<MusicBeat> {
+        self.music_beat
     }
 
     /// The player in a seat, if a person sits there.
@@ -947,6 +956,7 @@ fn receive(
             }
             Incoming::Disconnected => {
                 gn.connected = false;
+                gn.music_beat = None;
                 gn.frames.clear();
                 out.write(GameNightEvent::Disconnected);
                 if gn.launched_by_daemon {
@@ -1099,6 +1109,7 @@ fn handle(gn: &mut GameNight, event: GameEvent, out: &mut MessageWriter<GameNigh
             });
         }
         GameEvent::PartyState { party } => set_music(gn, &party, out),
+        GameEvent::MusicBeat { beat } => gn.music_beat = beat,
         _ => {}
     }
 }

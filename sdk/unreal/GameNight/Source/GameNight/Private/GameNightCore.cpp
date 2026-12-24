@@ -4,6 +4,7 @@
 
 #include "GameNightProtocol.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -526,7 +527,7 @@ void Client::OnConnected() {
 	welcomed_ = false;
 	inbox_.clear();
 	Json hello = Json::MakeObject();
-	hello.set("type", protocol::MSG_HELLO).set("role", protocol::ROLE_GAME).set("game", config_.game_id);
+	hello.set("type", protocol::MSG_HELLO).set("role", protocol::ROLE_GAME).set("game", config_.game_id).set("music_beat", true);
 	if (!config_.token.empty()) hello.set("token", config_.token);
 	outgoing_.clear();
 	outgoing_.push_back(hello.dump());
@@ -535,6 +536,7 @@ void Client::OnConnected() {
 void Client::OnDisconnected() {
 	frames_.clear();
 	perf_running_ = false;
+	beat_bpm_ = 0.0;
 	inbox_.clear();
 	outgoing_.clear();
 	if (said_hello_) {
@@ -934,6 +936,12 @@ void Client::SamplePerformance(double now) {
 	Send(std::move(msg));
 }
 
+double Client::music_beats() const {
+	if (beat_bpm_ <= 0.0) return -1.0;
+	const std::chrono::duration<double, std::milli> now = std::chrono::system_clock::now().time_since_epoch();
+	return beat_count_ + (now.count() - beat_at_ms_) * beat_bpm_ / 60000.0;
+}
+
 // ---- incoming ------------------------------------------------------------------
 
 void Client::Handle(const Json& msg) {
@@ -1057,6 +1065,14 @@ void Client::Handle(const Json& msg) {
 		session_.clear();
 		phase_ = Phase::Idle;
 		frames_.clear();
+	} else if (kind == protocol::MSG_MUSIC_BEAT) {
+		const Json& beat = msg["beat"];
+		beat_bpm_ = beat["bpm"].number();
+		beat_at_ms_ = beat["at_ms"].number();
+		beat_count_ = beat["count"].number();
+		Event event;
+		event.kind = Event::Kind::MusicBeatChanged;
+		Emit(std::move(event));
 	} else if (kind == protocol::MSG_SETTING_CHANGED) {
 		Event event;
 		event.kind = Event::Kind::SettingChanged;

@@ -147,6 +147,7 @@ namespace OrbRush
             };
             gn.PlayerDataChanged += (_, __) => GoldUnlocked = gn.PartyUnion().Contains(GoldFloor);
             gn.RosterChanged += OnRoster;
+            gn.MusicBeatChanged += () => Trace($"music {gn.MusicBpm:0} bpm, beat {Math.Floor(gn.MusicBeats):0}");
             gn.PlayersUpdated += players =>
             {
                 // Same players, new name, colour or face: update in place, keep playing.

@@ -53,6 +53,11 @@ func run():
 	check(seen.size()==1 and seen[0][0]=="p1","player settings are announced")
 	check(sdk.player_setting("p1","sensitivity") is int and sdk.player_setting("p1","sensitivity")==150,"player numbers are ints")
 	check(sdk.player_setting("p1","character")=="cat" and sdk.player_setting("p2","character","frog")=="frog","player settings are per player with a fallback")
+	check(sdk.music_beats()==-1.0,"no music, no beats")
+	sdk._handle({"type":"music_beat","beat":{"bpm":120.0,"at_ms":Time.get_unix_time_from_system()*1000.0-250.0,"count":7}})
+	check(absf(sdk.music_beats()-7.5)<0.1 and sdk.music_bpm==120.0,"the beat counts along by the clock")
+	sdk._handle({"type":"music_beat"})
+	check(sdk.music_beats()==-1.0 and sdk.music_bpm==0.0,"the beat stops with the music")
 	var progress := []
 	sdk.player_data_changed.connect(func(id, data): progress.append([id, data]))
 	check(sdk.player_data("p1").is_empty(),"no saved progress is an empty dictionary")

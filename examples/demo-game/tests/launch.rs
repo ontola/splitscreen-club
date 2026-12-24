@@ -60,6 +60,7 @@ impl Overlay {
                 role: Role::Overlay,
                 game: None,
                 token: None,
+                music_beat: false,
             }
             .to_json(),
         ))
@@ -186,6 +187,7 @@ async fn hello_without_the_launch_token_is_rejected() {
             role: Role::Game,
             game: Some(GameId::new("guarded")),
             token: None,
+            music_beat: false,
         }
         .to_json(),
     ))

@@ -45,6 +45,7 @@ pub(crate) async fn open_overlay(addr: &str) -> Result<DaemonWs, DaemonError> {
             role: Role::Overlay,
             game: None,
             token: None,
+            music_beat: false,
         },
     )
     .await?;

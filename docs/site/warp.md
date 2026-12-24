@@ -25,6 +25,9 @@ You call `game.finish()` when a match is over, `game.log(text)` to write a
 line in the room log, and `players.rumble(id, strength, seconds)` to buzz a
 controller.
 
+`music.beat()` gives the beat of the music people play on the host, to dance
+or shoot to: see [Move to the music](/docs/music#warp-luau).
+
 Not yet available from Luau: match settings in the app, phone buttons and
 phone screens.
 

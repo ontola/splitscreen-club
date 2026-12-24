@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 gamenight-protocol = { workspace = true }
 gamenight-core = { workspace = true }
+gamenight-beat = { workspace = true }
 gamenight-catalog = { path = "../gamenight-catalog" }
 gamenight-installer = { path = "../gamenight-installer" }
 gamenight-local-web = { path = "../gamenight-local-web" }

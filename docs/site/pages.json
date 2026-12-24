@@ -200,6 +200,17 @@
     ]
   },
   {
+    "slug": "music",
+    "title": "Move to the music",
+    "group": "Integration",
+    "source": "docs/site/music.md",
+    "watch": [
+      "crates/gamenight-beat/src/lib.rs",
+      "sdk/godot/addons/gamenight/gamenight.gd",
+      "sdk/c/gamenight.h"
+    ]
+  },
+  {
     "slug": "performance",
     "title": "Performance",
     "group": "Ship your game",

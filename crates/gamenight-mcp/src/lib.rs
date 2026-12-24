@@ -66,6 +66,7 @@ impl DaemonClient {
                 role: Role::Overlay,
                 game: None,
                 token: None,
+                music_beat: false,
             }
             .to_json(),
         ))

@@ -19,6 +19,7 @@ pub fn page(slug: &str) -> Option<&'static str> {
         "controllers" => Some(include_str!("docs-controllers.html")),
         "faces" => Some(include_str!("docs-faces.html")),
         "phone-screens" => Some(include_str!("docs-phone-screens.html")),
+        "music" => Some(include_str!("docs-music.html")),
         "performance" => Some(include_str!("docs-performance.html")),
         "testing" => Some(include_str!("docs-testing.html")),
         "publishing" => Some(include_str!("docs-publishing.html")),

@@ -242,3 +242,6 @@ func _host_music(party: Dictionary):
 
 Use a dedicated `Music` bus. Growing Guns uses `MusicA` and `MusicB` for its two
 soundtrack layers. Do not mute `Master`: that also silences game effects.
+
+You can also let the game move to that music: `GameNight.music_beats()`, see
+[Move to the music](/docs/music#godot).

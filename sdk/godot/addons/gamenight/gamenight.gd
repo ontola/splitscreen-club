@@ -60,6 +60,9 @@ signal player_data_changed(player_id: String, data: Variant)
 ## A player pressed one of your [method declare_actions] buttons on their
 ## phone, like "New round". The host already wrote it in the room log.
 signal action_triggered(key: String, player_id: String)
+## The beat of the host's music was found, corrected or lost
+## ([method music_beats] counts along by itself, so most games need no signal).
+signal music_beat_changed(bpm: float)
 
 const PROTOCOL := preload("protocol.gd")
 const PROTOCOL_VERSION := PROTOCOL.PROTOCOL_VERSION
@@ -81,6 +84,11 @@ const RECONNECT_DELAY := 2.0
 @export var connect_standalone: bool = false
 
 var party: Dictionary = {}
+## Tempo of the music on the host in beats a minute; 0 without music, without
+## a steady beat, standalone, and on hosts that cannot hear it.
+var music_bpm := 0.0
+var _beat_at := 0.0
+var _beat_count := 0.0
 var session := ""
 var phase := "idle"
 var _frames: Dictionary = {}
@@ -196,7 +204,7 @@ func _process(_delta: float) -> void:
 			_sample_performance()
 			if not _said_hello:
 				_said_hello = true
-				var hello := {"type": PROTOCOL.MSG_HELLO, "role": PROTOCOL.ROLE_GAME, "game": game_id}
+				var hello := {"type": PROTOCOL.MSG_HELLO, "role": PROTOCOL.ROLE_GAME, "game": game_id, "music_beat": true}
 				if _launch_token != "":
 					hello["token"] = _launch_token
 				_send(hello)
@@ -206,6 +214,7 @@ func _process(_delta: float) -> void:
 		WebSocketPeer.STATE_CLOSED:
 			_frames.clear()
 			_performance_running = false
+			if music_bpm > 0.0: _set_beat(null)
 			if _said_hello:
 				daemon_disconnected.emit()
 			_socket = null
@@ -250,6 +259,20 @@ func add_room_log(text: String) -> void:
 ## once; with false, newcomers wait for your next round.
 func notify_participation(session_id: String, instant_join: bool) -> void:
 	_send({"type": PROTOCOL.MSG_PARTICIPATION, "session": session_id, "instant_join": instant_join})
+
+## Beats of the host's music so far: goes up by one every beat and is whole right
+## on it, so `fposmod(beats, 1.0)` is how far into the beat it is now. -1 when
+## [member music_bpm] is 0: move as if there were no music.
+func music_beats() -> float:
+	if music_bpm <= 0.0: return -1.0
+	return _beat_count + (Time.get_unix_time_from_system() * 1000.0 - _beat_at) * music_bpm / 60000.0
+
+func _set_beat(beat: Variant) -> void:
+	var b: Dictionary = beat if beat is Dictionary else {}
+	music_bpm = float(b.get("bpm", 0.0))
+	_beat_at = float(b.get("at_ms", 0.0))
+	_beat_count = float(b.get("count", 0.0))
+	music_beat_changed.emit(music_bpm)
 
 var _activity_at: Dictionary = {}
 ## Seat index -> player id of the people seated when this session was prepared.
@@ -824,6 +847,8 @@ func _handle(msg: Variant) -> void:
 			_player_data[player_id] = msg.get("data")
 			_player_data_revision[player_id] = int(msg.get("revision", 0))
 			player_data_changed.emit(player_id, msg.get("data"))
+		PROTOCOL.MSG_MUSIC_BEAT:
+			_set_beat(msg.get("beat"))
 		PROTOCOL.MSG_ACTION_TRIGGERED:
 			action_triggered.emit(str(msg.get("key", "")), str(msg.get("player_id", "")))
 		PROTOCOL.MSG_COMPANION_MESSAGE:

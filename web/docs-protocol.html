@@ -8,7 +8,7 @@
 <a class="docs-skip" href="#docs-article">Skip to article</a>
 <a class="docs-portal docs-portal-mobile" href="https://splitscreen.club/developers"><strong>Developer portal</strong><span>Add your game</span></a>
 <button class="docs-menu-toggle" type="button" aria-expanded="false" aria-controls="docs-nav-protocol">Documentation <span aria-hidden="true">☰</span></button>
-<nav class="docs-sidebar" id="docs-nav-protocol" aria-label="Documentation"><a class="docs-portal" href="https://splitscreen.club/developers"><strong>Developer portal</strong><span>Add your game</span></a><h2>Start here</h2><ul><li><a href="/docs">Get started</a></li><li><a href="/docs/share">Share your game</a></li><li><a href="/docs/playbook">Game playbook</a></li><li><a href="/docs/engines">Engine support</a></li><li><a href="/docs/lifecycle">Game lifecycle</a></li></ul><h2>Your engine</h2><ul><li><a href="/docs/warp">Warp / Luau</a></li><li><a href="/docs/love">LÖVE / Lua</a></li><li><a href="/docs/bevy">Bevy</a></li><li><a href="/docs/rust">Rust</a></li><li><a href="/docs/godot">Godot 4</a></li><li><a href="/docs/unity">Unity</a></li><li><a href="/docs/unreal">Unreal Engine</a></li><li><a href="/docs/lobbies">Build a lobby</a></li><li><a href="/docs/c">C / C++</a></li><li><a href="/docs/other-engines">Other engines</a></li></ul><h2>Integration</h2><ul><li><a href="/docs/controllers">Controllers &amp; players</a></li><li><a href="/docs/faces">Faces &amp; colours</a></li><li><a href="/docs/phone-screens">Phone screens</a></li></ul><h2>Ship your game</h2><ul><li><a href="/docs/performance">Performance</a></li><li><a href="/docs/testing">Test your integration</a></li><li><a href="/docs/publishing">Publish a game</a></li><li><a href="/docs/store-clip">Store clip</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/settings">Game settings</a></li><li><a href="/docs/protocol" aria-current="page">Protocol reference</a></li></ul></nav>
+<nav class="docs-sidebar" id="docs-nav-protocol" aria-label="Documentation"><a class="docs-portal" href="https://splitscreen.club/developers"><strong>Developer portal</strong><span>Add your game</span></a><h2>Start here</h2><ul><li><a href="/docs">Get started</a></li><li><a href="/docs/share">Share your game</a></li><li><a href="/docs/playbook">Game playbook</a></li><li><a href="/docs/engines">Engine support</a></li><li><a href="/docs/lifecycle">Game lifecycle</a></li></ul><h2>Your engine</h2><ul><li><a href="/docs/warp">Warp / Luau</a></li><li><a href="/docs/love">LÖVE / Lua</a></li><li><a href="/docs/bevy">Bevy</a></li><li><a href="/docs/rust">Rust</a></li><li><a href="/docs/godot">Godot 4</a></li><li><a href="/docs/unity">Unity</a></li><li><a href="/docs/unreal">Unreal Engine</a></li><li><a href="/docs/lobbies">Build a lobby</a></li><li><a href="/docs/c">C / C++</a></li><li><a href="/docs/other-engines">Other engines</a></li></ul><h2>Integration</h2><ul><li><a href="/docs/controllers">Controllers &amp; players</a></li><li><a href="/docs/faces">Faces &amp; colours</a></li><li><a href="/docs/phone-screens">Phone screens</a></li><li><a href="/docs/music">Move to the music</a></li></ul><h2>Ship your game</h2><ul><li><a href="/docs/performance">Performance</a></li><li><a href="/docs/testing">Test your integration</a></li><li><a href="/docs/publishing">Publish a game</a></li><li><a href="/docs/store-clip">Store clip</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/settings">Game settings</a></li><li><a href="/docs/protocol" aria-current="page">Protocol reference</a></li></ul></nav>
 <article class="docs-article" id="docs-article"><p class="docs-eyebrow">SPLITSCREEN CLUB / DOCUMENTATION</p><h1 id="the-splitscreen-club-protocol-v1">The Splitscreen Club Protocol (v1)</h1>
 <p>The protocol is the product. Engine plugins are convenience wrappers around
 what is written here. Anything that can open a WebSocket and speak JSON can be
@@ -127,6 +127,8 @@ restarts into another one the same way. See
 <div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-json">{ &quot;type&quot;: &quot;hello&quot;, &quot;role&quot;: &quot;game&quot;, &quot;game&quot;: &quot;my-game&quot;, &quot;token&quot;: &quot;&lt;GAMENIGHT_TOKEN&gt;&quot; }
 { &quot;type&quot;: &quot;hello&quot;, &quot;role&quot;: &quot;overlay&quot; }
 </code></pre></div>
+<p>Add <code>&quot;music_beat&quot;: true</code> if your game or lobby handles
+<a href="#the-beat-of-the-music">the beat of the music</a>.</p>
 <p>The daemon answers with a <code>welcome</code>:</p>
 <div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-json">{ &quot;type&quot;: &quot;welcome&quot;, &quot;protocol_version&quot;: 1, &quot;godot_sdk&quot;: 3, &quot;party&quot;: { ... } }
 </code></pre></div>
@@ -187,6 +189,11 @@ lobby. A later <code>lobby_ready</code> confirms readiness.</p>
 <td><code>action_triggered</code></td>
 <td>a player pressed one of your <a href="#phone-buttons">phone buttons</a></td>
 <td>do it, like starting a new round</td>
+</tr>
+<tr>
+<td><code>music_beat</code></td>
+<td>the <a href="#the-beat-of-the-music">beat of the host's music</a>, or none</td>
+<td>nothing, or move to it</td>
 </tr>
 <tr>
 <td><code>lobby_focus</code></td>
@@ -682,6 +689,26 @@ reaching that on macOS needs a private framework Apple gates behind an
 entitlement. Set <code>GAMENIGHT_NO_MUSIC=1</code> to switch the whole thing off — on
 macOS, talking to another app is something the OS asks the host to approve,
 and a host who'd rather not be asked should be able to say so.</p>
+<h3 id="the-beat-of-the-music">The beat of the music</h3>
+<p>A host that can hear the music tells its beat to every game and lobby whose
+<code>hello</code> has <code>&quot;music_beat&quot;: true</code>, right after <code>welcome</code> and again whenever it is
+found, corrected or lost:</p>
+<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-json">{&quot;type&quot;:&quot;music_beat&quot;,&quot;beat&quot;:{&quot;bpm&quot;:128.97,&quot;at_ms&quot;:1766578307123.4,&quot;count&quot;:41}}
+{&quot;type&quot;:&quot;music_beat&quot;}
+</code></pre></div>
+<p><code>at_ms</code> is when a beat fell (Unix time in milliseconds) and <code>count</code> which beat
+that was. So at any moment the count of beats is
+<code>count + (now_ms - at_ms) * bpm / 60000</code>, whole right on a beat. Without <code>beat</code>
+there is no music, or none with a steady beat: play as if the message did not
+exist. Hosts that cannot hear the music never send it. <code>at_ms</code> can lie a little
+in the past or the future, and overlays do not get this message.
+The SDKs ask for it by themselves. It is opt-in because older Rust and Bevy
+games stop at a message they do not know.</p>
+<p>The daemon listens to what Windows plays, except its own processes: the lobby
+and the games it launched. <code>GAMENIGHT_BEAT=120</code> is a metronome instead, on any system, and
+<code>GAMENIGHT_BEAT=off</code> or <code>GAMENIGHT_NO_MUSIC=1</code> switches it off. The sound is
+analysed in memory and never stored or sent. Every SDK counts along for you:
+see <a href="/docs/music">Move to the music</a>.</p>
 <h2 id="match-settings">Match settings</h2>
 <p>Games expose the knobs a party may turn — items on/off, stock count, arena —
 and <strong>the daemon owns the values</strong>: it validates every write, broadcasts them
@@ -1190,7 +1217,7 @@ fallback colours. When a colour becomes available, a player waiting for that
 preference receives it. Games can still use team colours when required by their
 rules. Older profiles without this field retain automatic colour selection.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="d9b0748b3b122ec3225e610c6b997685609ba547ad4ee02b13fcb336ab916ec2">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="99be0c278736fecd1353ebbb7faa65c2c8abab73a85c46fb90a4b3f131eb06d6">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/settings"><small>Previous</small>Game settings</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#transport">Transport</a><a href="#roles">Roles</a><a href="#session-lifecycle">Session lifecycle</a><a href="#party-commands-overlay-daemon">Party commands (overlay → daemon)</a><a href="#party-state-daemon-overlays">Party state (daemon → overlays)</a><a href="#room-log">Room log</a><a href="#phone-buttons">Phone buttons</a><a href="#the-hosts-music">The host&#x27;s music</a><a href="#match-settings">Match settings</a><a href="#phone-screens">Phone screens</a><a href="#plain-text-requests">Plain-text requests</a><a href="#the-night-end-to-end">The night, end to end</a><a href="#rules-the-daemon-enforces">Rules the daemon enforces</a><a href="#errors">Errors</a><a href="#future-kept-off-v1-on-purpose">Future (kept off v1 on purpose)</a><a href="#player-activity-sleep-and-joining-during-play">Player activity, sleep and joining during play</a><a href="#circular-player-faces">Circular player faces</a><a href="#session-diagnostics">Session diagnostics</a><a href="#preferred-player-colours">Preferred player colours</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

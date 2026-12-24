@@ -80,6 +80,9 @@ restarts into another one the same way. See
 { "type": "hello", "role": "overlay" }
 ```
 
+Add `"music_beat": true` if your game or lobby handles
+[the beat of the music](#the-beat-of-the-music).
+
 The daemon answers with a `welcome`:
 
 ```json
@@ -122,6 +125,7 @@ The daemon drives the lifecycle; games only ever *report* two facts.
 | `dispose` | session over, id never reused | tear down; a new `prepare` may follow |
 | `setting_changed` | the party turned one of your declared knobs | apply it live, or from the next match — whichever is sensible |
 | `action_triggered` | a player pressed one of your [phone buttons](#phone-buttons) | do it, like starting a new round |
+| `music_beat` | the [beat of the host's music](#the-beat-of-the-music), or none | nothing, or move to it |
 | `lobby_focus` | *(lobby games only)* some other game took the screen, or gave it back | mute and step out of the way on `active: false`; take over again on `true` |
 
 `lobby_focus` only ever reaches the game registered as the party's lobby
@@ -534,6 +538,32 @@ reaching that on macOS needs a private framework Apple gates behind an
 entitlement. Set `GAMENIGHT_NO_MUSIC=1` to switch the whole thing off — on
 macOS, talking to another app is something the OS asks the host to approve,
 and a host who'd rather not be asked should be able to say so.
+
+### The beat of the music
+
+A host that can hear the music tells its beat to every game and lobby whose
+`hello` has `"music_beat": true`, right after `welcome` and again whenever it is
+found, corrected or lost:
+
+```json
+{"type":"music_beat","beat":{"bpm":128.97,"at_ms":1766578307123.4,"count":41}}
+{"type":"music_beat"}
+```
+
+`at_ms` is when a beat fell (Unix time in milliseconds) and `count` which beat
+that was. So at any moment the count of beats is
+`count + (now_ms - at_ms) * bpm / 60000`, whole right on a beat. Without `beat`
+there is no music, or none with a steady beat: play as if the message did not
+exist. Hosts that cannot hear the music never send it. `at_ms` can lie a little
+in the past or the future, and overlays do not get this message.
+The SDKs ask for it by themselves. It is opt-in because older Rust and Bevy
+games stop at a message they do not know.
+
+The daemon listens to what Windows plays, except its own processes: the lobby
+and the games it launched. `GAMENIGHT_BEAT=120` is a metronome instead, on any system, and
+`GAMENIGHT_BEAT=off` or `GAMENIGHT_NO_MUSIC=1` switches it off. The sound is
+analysed in memory and never stored or sent. Every SDK counts along for you:
+see [Move to the music](site/music.md).
 
 ## Match settings
 

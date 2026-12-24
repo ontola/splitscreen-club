@@ -103,6 +103,12 @@ def lifecycle(binary: Path) -> None:
         assert host.expect("command_result", lambda m: m["id"] == "r-2")["ok"] is False
         print("ok: settings, phone buttons, room log, plain-text requests")
 
+        host.beat(60, count=41)
+        host.saw("music 60 bpm, beat 41")
+        host.beat(None)
+        host.saw("music 0 bpm, beat -1")
+        print("ok: the beat of the host's music")
+
         host.phone("ada", connected=True)
         view = host.expect("companion_message", lambda m: m.get("player_id") == "ada")
         assert view["data"]["name"] == "Ada", view

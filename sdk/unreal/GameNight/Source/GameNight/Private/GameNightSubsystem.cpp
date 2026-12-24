@@ -395,6 +395,9 @@ void UGameNightSubsystem::Dispatch(const gamenight::Event& Event)
 	case Kind::PlayersUpdated:
 		OnPlayersUpdated.Broadcast();
 		break;
+	case Kind::MusicBeatChanged:
+		OnMusicBeatChanged.Broadcast();
+		break;
 	case Kind::SettingChanged:
 		OnSettingChanged.Broadcast(FromUtf8(Event.key), FromUtf8(Event.value.dump()));
 		break;
@@ -490,6 +493,10 @@ TArray<FGameNightSeat> UGameNightSubsystem::GetCouchOrder() const
 	for (const gamenight::Json& Seat : Client->CouchOrder()) Out.Add(SeatFromJson(Seat));
 	return Out;
 }
+
+double UGameNightSubsystem::GetMusicBpm() const { return Client ? Client->music_bpm() : 0.0; }
+
+double UGameNightSubsystem::GetMusicBeats() const { return Client ? Client->music_beats() : -1.0; }
 
 int32 UGameNightSubsystem::LocalSeatCount() const { return Client ? Client->LocalSeatCount() : 0; }
 

@@ -42,6 +42,9 @@ The controller hint bar shows **X Play now · A Queue · LT Previous · RT Next*
 with Xbox-style face-button and trigger icons. These hints are not selectable;
 focus stays on the game cards and the other lobby controls.
 
+A lobby receives the beat of the host's music as games do
+([`music_beat`](/docs/protocol#the-beat-of-the-music)), so the room can dance.
+
 ## Talk to the assistant
 
 When `GAMENIGHT_ASSISTANT_URL` supplies an authenticated session entry, select

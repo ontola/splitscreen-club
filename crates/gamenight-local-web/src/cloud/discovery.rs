@@ -487,6 +487,7 @@ mod tests {
                 role: Role::Game,
                 game: Some(GameId::new("target")),
                 token: None,
+                music_beat: false,
             }
             .to_json(),
         ))

@@ -21,7 +21,7 @@ export const ENV_OVERLAY_URL = "GAMENIGHT_OVERLAY_URL";
 export const ENV_TOKEN = "GAMENIGHT_TOKEN";
 export const DEFAULT_ADDR = "127.0.0.1:7912";
 export const DEFAULT_WEB_PORT = 7913;
-export const GODOT_SDK_VERSION = 8;
+export const GODOT_SDK_VERSION = 9;
 export const PROTOCOL_VERSION = 1;
 
 /** Message "type" tags, both directions. */
@@ -56,6 +56,7 @@ export const MSG = Object.freeze({
   "LOBBY_READY": "lobby_ready",
   "MEDIA_CONTROL": "media_control",
   "MOVE_PLAYLIST_ENTRY": "move_playlist_entry",
+  "MUSIC_BEAT": "music_beat",
   "NEXT": "next",
   "OPEN_OVERLAY": "open_overlay",
   "PARTICIPATION": "participation",
@@ -195,6 +196,7 @@ export const CLIENT_MESSAGES = {
   "hello": {
     "fields": [
       "game",
+      "music_beat",
       "role",
       "token"
     ],
@@ -822,6 +824,12 @@ export const SERVER_MESSAGES = {
     "required": [
       "active"
     ]
+  },
+  "music_beat": {
+    "fields": [
+      "beat"
+    ],
+    "required": []
   },
   "companion_message": {
     "fields": [

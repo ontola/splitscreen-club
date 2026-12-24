@@ -88,6 +88,11 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "GameNight")
 	FGameNightEvent OnPlayersUpdated;
 
+	// The beat of the host's music was found, corrected or lost. Most games
+	// only read GetMusicBeats.
+	UPROPERTY(BlueprintAssignable, Category = "GameNight")
+	FGameNightEvent OnMusicBeatChanged;
+
 	// A declared setting changed (from a phone, an LLM or your own menu).
 	UPROPERTY(BlueprintAssignable, Category = "GameNight")
 	FGameNightSettingEvent OnSettingChanged;
@@ -150,6 +155,15 @@ public:
 
 	// How many seats hold a person on this machine. This, not the number of
 	// pads you can see, is your player count.
+	// Tempo of the host's music in beats a minute; 0 without a beat.
+	UFUNCTION(BlueprintPure, Category = "GameNight")
+	double GetMusicBpm() const;
+
+	// Beats of the host's music so far: goes up by one every beat and is whole
+	// right on it. -1 without a beat: move as if there were no music.
+	UFUNCTION(BlueprintPure, Category = "GameNight")
+	double GetMusicBeats() const;
+
 	UFUNCTION(BlueprintPure, Category = "GameNight")
 	int32 LocalSeatCount() const;
 

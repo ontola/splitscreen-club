@@ -24,7 +24,7 @@ namespace GameNightSdk
         public const string ENV_TOKEN = "GAMENIGHT_TOKEN";
         public const string DEFAULT_ADDR = "127.0.0.1:7912";
         public const int DEFAULT_WEB_PORT = 7913;
-        public const int GODOT_SDK_VERSION = 8;
+        public const int GODOT_SDK_VERSION = 9;
         public const int PROTOCOL_VERSION = 1;
 
         /// <summary>Message "type" tags, both directions.</summary>
@@ -60,6 +60,7 @@ namespace GameNightSdk
             public const string LobbyReady = "lobby_ready";
             public const string MediaControl = "media_control";
             public const string MovePlaylistEntry = "move_playlist_entry";
+            public const string MusicBeat = "music_beat";
             public const string Next = "next";
             public const string OpenOverlay = "open_overlay";
             public const string Participation = "participation";

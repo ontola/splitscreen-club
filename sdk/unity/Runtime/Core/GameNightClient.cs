@@ -64,6 +64,8 @@ namespace GameNightSdk
         public event Action<string, bool> CompanionPresence;
         /// <summary>A plain-text request ("10 orbs please"). Answer once with AnswerCommand.</summary>
         public event Action<GameCommand> CommandReceived;
+        /// <summary>The beat of the host's music was found, corrected or lost. Most games only read <see cref="MusicBeats"/>.</summary>
+        public event Action MusicBeatChanged;
         /// <summary>An error the host reported. Informational; the connection stays.</summary>
         public event Action<string> HostError;
 
@@ -82,6 +84,12 @@ namespace GameNightSdk
         public bool IsConnected => _transport != null && _transport.IsOpen && _saidHello;
         /// <summary>The raw party snapshot.</summary>
         public Dictionary<string, object> Party { get; private set; } = new Dictionary<string, object>();
+        /// <summary>Tempo of the host's music in beats a minute. 0 without music, without a steady beat,
+        /// standalone, and on hosts that cannot hear it.</summary>
+        public double MusicBpm { get; private set; }
+        /// <summary>Beats of the host's music so far: goes up by one every beat and is whole right on it.
+        /// -1 when <see cref="MusicBpm"/> is 0: move as if there were no music.</summary>
+        public double MusicBeats => MusicBpm > 0 ? _beatCount + (_clock.Elapsed.TotalMilliseconds - _beatAt) * MusicBpm / 60000.0 : -1.0;
         public IReadOnlyList<Seat> Seats => _seats;
         public IReadOnlyList<Player> Players => _players;
         /// <summary>Under GameNight, losing the host means the night is over for this process: quit.</summary>
@@ -110,6 +118,9 @@ namespace GameNightSdk
         List<Player> _players = new List<Player>();
         readonly Dictionary<string, ControllerFrame> _frames = new Dictionary<string, ControllerFrame>();
         long _frameAt = -100000;
+        // The beat on _clock, which runs smoother than the system time.
+        double _beatAt;
+        double _beatCount;
         readonly Dictionary<int, int> _buttonsNow = new Dictionary<int, int>();
         readonly Dictionary<int, int> _buttonsBefore = new Dictionary<int, int>();
         readonly Dictionary<string, long> _activityAt = new Dictionary<string, long>();
@@ -187,7 +198,7 @@ namespace GameNightSdk
                 if (!_saidHello)
                 {
                     _saidHello = true;
-                    var hello = new Dictionary<string, object> { ["type"] = Protocol.Msg.Hello, ["role"] = Protocol.Role.Game, ["game"] = GameId };
+                    var hello = new Dictionary<string, object> { ["type"] = Protocol.Msg.Hello, ["role"] = Protocol.Role.Game, ["game"] = GameId, ["music_beat"] = true };
                     if (!string.IsNullOrEmpty(_token)) hello["token"] = _token;
                     Send(hello);
                 }
@@ -202,6 +213,7 @@ namespace GameNightSdk
                     Log($"GameNight: cannot reach the host at {HostUrl} ({_transport.Failure})");
                 _frames.Clear();
                 _performanceRunning = false;
+                if (MusicBpm > 0) SetBeat(null);
                 var wasConnected = _saidHello;
                 _transport.Dispose();
                 _transport = null;
@@ -766,6 +778,9 @@ namespace GameNightSdk
                     Disposed?.Invoke(ended);
                     break;
                 }
+                case Protocol.Msg.MusicBeat:
+                    SetBeat(Json.Obj(Json.Get(msg, "beat")));
+                    break;
                 case Protocol.Msg.SettingChanged:
                 {
                     var key = Json.Str(msg, "key");
@@ -816,6 +831,15 @@ namespace GameNightSdk
         }
 
         /// <summary>Number settings are whole numbers: JSON 3.0 arrives as long 3.</summary>
+        void SetBeat(Dictionary<string, object> beat)
+        {
+            MusicBpm = Json.ToDouble(Json.Get(beat, "bpm"));
+            var unixMs = (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+            _beatAt = _clock.Elapsed.TotalMilliseconds - (unixMs - Json.ToDouble(Json.Get(beat, "at_ms")));
+            _beatCount = Json.ToDouble(Json.Get(beat, "count"));
+            MusicBeatChanged?.Invoke();
+        }
+
         static object Normalize(object value) => value is double d && d == Math.Floor(d) ? (object)(long)d : value;
 
         public void Dispose()

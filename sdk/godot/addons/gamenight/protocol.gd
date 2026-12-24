@@ -22,7 +22,7 @@ const ENV_OVERLAY_URL := "GAMENIGHT_OVERLAY_URL"
 const ENV_TOKEN := "GAMENIGHT_TOKEN"
 const DEFAULT_ADDR := "127.0.0.1:7912"
 const DEFAULT_WEB_PORT := 7913
-const GODOT_SDK_VERSION := 8
+const GODOT_SDK_VERSION := 9
 const PROTOCOL_VERSION := 1
 
 ## Message "type" tags, both directions.
@@ -56,6 +56,7 @@ const MSG_LOBBY_PROGRESS := "lobby_progress"
 const MSG_LOBBY_READY := "lobby_ready"
 const MSG_MEDIA_CONTROL := "media_control"
 const MSG_MOVE_PLAYLIST_ENTRY := "move_playlist_entry"
+const MSG_MUSIC_BEAT := "music_beat"
 const MSG_NEXT := "next"
 const MSG_OPEN_OVERLAY := "open_overlay"
 const MSG_PARTICIPATION := "participation"

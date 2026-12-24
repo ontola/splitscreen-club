@@ -8,6 +8,9 @@ signal focus_changed(active: bool)
 signal controllers_changed(controllers: Array)
 signal connection_changed(connected: bool)
 signal rejected(message: String)
+## The beat of the host's music (docs/protocol.md, music_beat): {bpm, at_ms,
+## count}, or empty without one.
+signal music_beat_changed(beat: Dictionary)
 
 var party: Dictionary = {}
 var active := false
@@ -44,7 +47,7 @@ func _process(_delta: float) -> void:
 		if not _hello:
 			_hello = true
 			_send({"type": PROTOCOL.MSG_HELLO, "role": PROTOCOL.ROLE_LOBBY, "game": lobby_id,
-				"token": OS.get_environment(PROTOCOL.ENV_TOKEN)})
+				"token": OS.get_environment(PROTOCOL.ENV_TOKEN), "music_beat": true})
 		while _socket.get_available_packet_count() > 0:
 			var message: Variant = JSON.parse_string(_socket.get_packet().get_string_from_utf8())
 			if message is Dictionary: _handle(message)
@@ -74,6 +77,9 @@ func _handle(message: Dictionary) -> void:
 			active = message.get("active", false)
 			focus_changed.emit(active)
 		PROTOCOL.MSG_CONTROLLER_FRAME: controllers_changed.emit(message.get("controllers", []))
+		PROTOCOL.MSG_MUSIC_BEAT:
+			var beat: Variant = message.get("beat")
+			music_beat_changed.emit(beat if beat is Dictionary else {})
 		PROTOCOL.MSG_ERROR: rejected.emit(message.get("message", "The request could not be completed."))
 
 func _send(message: Dictionary) -> void:

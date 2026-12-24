@@ -205,6 +205,7 @@ struct Event {
 		ActionTriggered,        // key, player_id: a phone button
 		CompanionMessage,       // player_id, value: untrusted JSON from a phone page
 		CompanionPresence,      // player_id, connected
+		MusicBeatChanged,       // music_bpm()/music_beats(): found, corrected or lost
 		Warning,                // text: something the developer should read
 	};
 	Kind kind = Kind::Warning;
@@ -268,6 +269,12 @@ public:
 	const Json& player(const std::string& id) const;
 	// The player sitting in this seat, or null for bots and empty seats.
 	const Json& player_for_seat(int seat_index) const;
+	// Tempo of the host's music; 0 without music, without a steady beat,
+	// standalone, and on hosts that cannot hear it.
+	double music_bpm() const { return beat_bpm_; }
+	// Beats of the host's music so far: goes up by one every beat and is whole
+	// right on it. -1 when music_bpm() is 0: move as if there were no music.
+	double music_beats() const;
 	int LocalSeatCount() const;
 	int AiSeatCount() const;
 	// Seats left to right as the players sit on the couch (players[].couch);
@@ -351,6 +358,10 @@ private:
 	Json party_ = Json::MakeObject();
 	std::string session_;
 	Phase phase_ = Phase::Idle;
+
+	double beat_bpm_ = 0.0;
+	double beat_at_ms_ = 0.0;
+	double beat_count_ = 0.0;
 
 	double now_ = 0.0;
 	double frame_at_ = -1000.0;

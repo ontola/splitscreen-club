@@ -41,6 +41,7 @@ impl Overlay {
                 role: Role::Overlay,
                 game: None,
                 token: None,
+                music_beat: false,
             }
             .to_json(),
         ))
@@ -404,6 +405,7 @@ async fn settings_flow_daemon_validates_and_pushes() {
             role: Role::Game,
             game: Some(GameId::new("raw-game")),
             token: None,
+            music_beat: false,
         }
         .to_json(),
     ))
@@ -733,6 +735,7 @@ async fn a_game_that_quits_is_not_respawned() {
                 role: Role::Game,
                 game: Some(GameId::new("crasher")),
                 token: Some(token),
+                music_beat: false,
             }
             .to_json(),
         ))
@@ -880,6 +883,7 @@ impl PlainGame {
             role: Role::Game,
             game: Some(GameId::new(game)),
             token: None,
+            music_beat: false,
         })
         .await;
         match me.recv().await {
@@ -1027,6 +1031,7 @@ async fn games_cannot_inject_controller_frames() {
                     role: Role::Game,
                     game: Some(GameId::new(id)),
                     token: None,
+                    music_beat: false,
                 }
                 .to_json(),
             ))

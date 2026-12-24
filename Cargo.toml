@@ -5,6 +5,7 @@ resolver = "2"
 exclude = ["mobile/rust", "sdk/bevy"]
 members = [
     "crates/gamenight-protocol",
+    "crates/gamenight-beat",
     "crates/gamenight-core",
     "crates/gamenight-daemon",
     "crates/gamenight-sdk",
@@ -26,6 +27,7 @@ repository = "https://github.com/ontola/gamepad-party"
 [workspace.dependencies]
 gamenight-protocol = { path = "crates/gamenight-protocol" }
 gamenight-core = { path = "crates/gamenight-core" }
+gamenight-beat = { path = "crates/gamenight-beat" }
 gamenight-sdk = { path = "crates/gamenight-sdk" }
 gamenight-store = { path = "crates/gamenight-store" }
 

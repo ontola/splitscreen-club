@@ -22,7 +22,7 @@ ENV_OVERLAY_URL = "GAMENIGHT_OVERLAY_URL"
 ENV_TOKEN = "GAMENIGHT_TOKEN"
 DEFAULT_ADDR = "127.0.0.1:7912"
 DEFAULT_WEB_PORT = 7913
-GODOT_SDK_VERSION = 8
+GODOT_SDK_VERSION = 9
 PROTOCOL_VERSION = 1
 
 # Message "type" tags, both directions.
@@ -56,6 +56,7 @@ MSG_LOBBY_PROGRESS = "lobby_progress"
 MSG_LOBBY_READY = "lobby_ready"
 MSG_MEDIA_CONTROL = "media_control"
 MSG_MOVE_PLAYLIST_ENTRY = "move_playlist_entry"
+MSG_MUSIC_BEAT = "music_beat"
 MSG_NEXT = "next"
 MSG_OPEN_OVERLAY = "open_overlay"
 MSG_PARTICIPATION = "participation"
@@ -295,6 +296,7 @@ CLIENT_MESSAGES = {
     "hello": {
         "fields": [
             "game",
+            "music_beat",
             "role",
             "token"
         ],
@@ -922,6 +924,12 @@ SERVER_MESSAGES = {
         "required": [
             "active"
         ]
+    },
+    "music_beat": {
+        "fields": [
+            "beat"
+        ],
+        "required": []
     },
     "companion_message": {
         "fields": [

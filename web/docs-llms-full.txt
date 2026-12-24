@@ -841,6 +841,9 @@ You call `game.finish()` when a match is over, `game.log(text)` to write a
 line in the room log, and `players.rumble(id, strength, seconds)` to buzz a
 controller.
 
+`music.beat()` gives the beat of the music people play on the host, to dance
+or shoot to: see [Move to the music](https://splitscreen.club/docs/music#warp-luau).
+
 Not yet available from Luau: match settings in the app, phone buttons and
 phone screens.
 
@@ -1919,7 +1922,7 @@ func notify_progress(session_id: String, percent: int, label: String = "") -> vo
 	_send(msg)
 ```
 
-[Source: sdk/godot/addons/gamenight/gamenight.gd](https://github.com/ontola/gamepad-party/blob/main/sdk/godot/addons/gamenight/gamenight.gd#L494)
+[Source: sdk/godot/addons/gamenight/gamenight.gd](https://github.com/ontola/gamepad-party/blob/main/sdk/godot/addons/gamenight/gamenight.gd#L517)
 
 Call `GameNight.notify_ready(session_id)` only after your level and first frame are prepared. `notify_finished` reports a round; your game still owns the results screen and next round.
 
@@ -2110,6 +2113,9 @@ func _host_music(party: Dictionary):
 Use a dedicated `Music` bus. Growing Guns uses `MusicA` and `MusicB` for its two
 soundtrack layers. Do not mute `Master`: that also silences game effects.
 
+You can also let the game move to that music: `GameNight.music_beats()`, see
+[Move to the music](https://splitscreen.club/docs/music#godot).
+
 <!-- https://splitscreen.club/docs/unity -->
 
 # Unity
@@ -2261,7 +2267,7 @@ void OnPrepared(string session, IReadOnlyList<Seat> seats, IReadOnlyList<Player>
 }
 ```
 
-[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L172)
+[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L173)
 
 Call `NotifyReady` only when the first frame can be drawn. `NotifyProgress`
 is optional: send it when loading takes more than a moment, so the lobby can
@@ -2308,7 +2314,7 @@ neutral while the session is not running and when the input is more than
 }
 ```
 
-[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L503)
+[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L504)
 
 `Pad` names every button and axis (`Pad.A` to `Pad.Right`). `Pad.Stick` and
 `Pad.Trigger` apply the deadzones our games settled on (0.15 and 0.06). On the
@@ -2374,7 +2380,7 @@ bool Menu()
 }
 ```
 
-[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L550)
+[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L551)
 
 A value changed in the menu goes through `SetSetting`, so the phones and the
 assistant show the same value.
@@ -2420,7 +2426,7 @@ public void OnSetting(string key, object value)
 }
 ```
 
-[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L244)
+[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L245)
 
 ## Phone buttons and requests in words
 
@@ -2468,7 +2474,7 @@ void OnCommand(GameCommand command)
 }
 ```
 
-[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L261)
+[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L262)
 
 ## Names, colours and faces
 
@@ -2510,7 +2516,7 @@ public List<Runner> CouchOrder()
 }
 ```
 
-[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L490)
+[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L491)
 
 ## Players joining and leaving
 
@@ -2541,7 +2547,7 @@ void OnRoster(IReadOnlyList<Seat> seats, IReadOnlyList<Player> players)
 }
 ```
 
-[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L221)
+[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L222)
 
 ## Saved progress
 
@@ -2573,7 +2579,7 @@ void EndRound()
 }
 ```
 
-[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L462)
+[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L463)
 
 `AddRoomLog(text)` adds a line to the room log players read back in the
 Splitscreen Club app, never on the TV. Use it for a round or a winner, not every frame.
@@ -2610,7 +2616,7 @@ void SendPhone(string playerId)
 }
 ```
 
-[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L287)
+[Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs](https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L288)
 
 See [Phone screens](https://splitscreen.club/docs/phone-screens) for the page side.
 
@@ -3199,6 +3205,9 @@ The controller hint bar shows **X Play now · A Queue · LT Previous · RT Next*
 with Xbox-style face-button and trigger icons. These hints are not selectable;
 focus stays on the game cards and the other lobby controls.
 
+A lobby receives the beat of the host's music as games do
+([`music_beat`](https://splitscreen.club/docs/protocol#the-beat-of-the-music)), so the room can dance.
+
 ## Talk to the assistant
 
 When `GAMENIGHT_ASSISTANT_URL` supplies an authenticated session entry, select
@@ -3634,11 +3643,12 @@ typedef enum {
     GN_DISPOSE,
     GN_SETTING_CHANGED,
     GN_ERROR,
-    GN_UNKNOWN /* a message type from a newer daemon: ignore it */
+    GN_UNKNOWN, /* a message type from a newer daemon: ignore it */
+    GN_MUSIC_BEAT /* the beat of the host's music: found, corrected or lost */
 } gn_event_type;
 ```
 
-[Source: sdk/c/gamenight.h](https://github.com/ontola/gamepad-party/blob/main/sdk/c/gamenight.h#L283)
+[Source: sdk/c/gamenight.h](https://github.com/ontola/gamepad-party/blob/main/sdk/c/gamenight.h#L284)
 
 On Prepare, load your level while hidden, then call `gn_ready`. Start shows play. Pause freezes simulation and audio; Resume restores them. Dispose frees session resources. Keep the socket alive for the next Prepare.
 
@@ -3694,7 +3704,7 @@ pub struct ControllerState {
 }
 ```
 
-[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1312)
+[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1344)
 
 Treat player IDs and controller tokens as opaque values. See [Controllers & players](https://splitscreen.club/docs/controllers) for the matching rules and [Faces & colours](https://splitscreen.club/docs/faces) for rendering player artwork.
 
@@ -3724,7 +3734,7 @@ pub struct ControllerState {
 }
 ```
 
-[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1312)
+[Source: crates/gamenight-protocol/src/lib.rs](https://github.com/ontola/gamepad-party/blob/main/crates/gamenight-protocol/src/lib.rs#L1344)
 
 Axes are left X/Y, right X/Y and left/right trigger. Divide signed axis values by 32767. The button bits are A, B, X, Y, LB, RB, Back, Start, LS, RS, Up, Down, Left and Right, beginning at bit zero.
 
@@ -4064,6 +4074,131 @@ speak the same protocol. iOS apps are only possible through the App Store.
 Two things that bit us: on macOS, binding a socket to `*` listens on IPv6
 only, so bind `0.0.0.0`; and a game with mouse capture needs a way to the
 "join as phone" option from a controller.
+
+<!-- https://splitscreen.club/docs/music -->
+
+# Move to the music
+
+People often have their own music on while they play. Splitscreen Club listens
+to it on the host, finds the beat and passes it to every running game and to
+the lobby. Your game can let characters dance, lamps pulse or attacks fall on
+the beat, without looking at any audio itself.
+
+## What you get
+
+- **Tempo** in beats a minute.
+- **A count of beats** that runs along with the clock. It goes up by one every
+  beat and is whole right on it: at 41.0 beat 41 falls, at 41.5 you are halfway
+  to the next one.
+
+The fraction tells you how far into the beat you are, and the whole number
+which beat it is, for moves that take turns.
+
+There is often no beat: no music, a quiet passage, or a host that cannot hear
+it (see [Where it works](https://splitscreen.club/docs/music#where-it-works)). **Without a beat, play exactly as
+you would otherwise.** Never wait for one.
+
+## Read it
+
+Ask every frame. The SDK counts along by itself, so you need no event.
+
+### Warp / Luau
+
+```lua
+function draw()
+    local beat = music.beat()
+    local bounce = 0
+    if beat then
+        bounce = (1 - beat.phase) ^ 2 -- 1 on the beat, 0 just before the next
+    end
+end
+```
+
+`music.beat()` returns nil without a beat. Otherwise it has `bpm`, `beats` (the
+count), `phase` (the fraction, 0 to 1) and `period` (seconds from one beat to
+the next). It needs a `warp` built from the engine of 24 December 2026 or later.
+
+### Godot
+
+```gdscript
+func _process(_delta):
+    var beats := GameNight.music_beats()  # -1 without a beat
+    var bounce := pow(1.0 - fposmod(beats, 1.0), 2.0) if beats >= 0.0 else 0.0
+    $Hero.scale.y = 1.0 - 0.1 * bounce
+```
+
+`GameNight.music_bpm` is the tempo, 0 without a beat.
+`GameNight.music_beat_changed(bpm)` fires when a beat is found, corrected or lost.
+
+### Unity
+
+```csharp
+double beats = GameNight.Client.MusicBeats; // -1 without a beat
+if (beats >= 0) Bounce((float)(1.0 - beats % 1.0));
+```
+
+The client also has `MusicBpm` and the event `MusicBeatChanged`.
+
+### Unreal Engine
+
+`GetMusicBeats()` and `GetMusicBpm()` on the Splitscreen Club subsystem, in C++
+and Blueprint: -1 and 0 without a beat. `OnMusicBeatChanged` fires when it changes.
+
+### Bevy and Rust
+
+```rust,ignore
+if let Some(beat) = game_night.music_beat() {
+    let phase = beat.beats_now().rem_euclid(1.0);
+}
+```
+
+### C / C++
+
+Keep `ev.beat` when a `GN_MUSIC_BEAT` event arrives, and call
+`gn_music_beats(&beat)` every frame: -1 without a beat.
+
+### Any other engine
+
+Say `"music_beat": true` in your `hello`, handle the
+[`music_beat`](https://splitscreen.club/docs/protocol#the-beat-of-the-music) message and count along yourself.
+
+## Make it feel right
+
+- **Land on the beat, do not start on it.** A foot, a hammer or a lamp should
+  hit at phase 0, so its movement begins before that.
+- **Ease in and out.** Blend the movement in over half a second when a beat
+  appears and out when it goes, so nobody jumps.
+- **Half or double tempo happens.** A 70 BPM song can arrive as 140. Movement
+  that looks good at both is safest.
+- **The count may jump** when another song starts or a tempo is corrected. Use
+  it to decide where things are now, not to count how many beats went by.
+- **Keep the game fair.** If you put shots on the beat, scale their damage by
+  the time between them so damage a second stays the same. Spellstorm only does
+  it for fast attacks; slow ones would feel late.
+- **Let players switch it off**, and offer an offset in milliseconds: a TV can
+  show the picture later than the speakers play the sound.
+- **Mute your own soundtrack** while the host's music plays. In Godot see
+  [Yield your soundtrack to host music](https://splitscreen.club/docs/godot#yield-your-soundtrack-to-host-music).
+- **Leave it out of a deterministic simulation**, or hand the beat in as an input
+  that is recorded and shared like a controller's. Two online couches do not
+  hear the same music.
+
+## Try it without music
+
+Start Splitscreen Club with `GAMENIGHT_BEAT=120` to get a steady metronome of
+120 beats a minute, on every system. `GAMENIGHT_BEAT=off` turns it off, and so
+does `GAMENIGHT_NO_MUSIC=1`.
+
+## Where it works
+
+- **Windows hosts only**, version 10 2004 and later. On macOS, Linux, Android
+  and in the browser there is no beat; the metronome works on macOS and Linux.
+- Any music app works. The host listens to what the computer plays, without
+  the games and the lobby that it started itself. Other programs that make noise, such
+  as a video call, are heard too.
+- It takes 5 to 7 seconds to find the beat of most songs. Music without steady
+  drums may never have one.
+- The sound is analysed in memory. It is never stored and never leaves the computer.
 
 <!-- https://splitscreen.club/docs/performance -->
 
@@ -5121,6 +5256,9 @@ restarts into another one the same way. See
 { "type": "hello", "role": "overlay" }
 ```
 
+Add `"music_beat": true` if your game or lobby handles
+[the beat of the music](https://splitscreen.club/docs/protocol#the-beat-of-the-music).
+
 The daemon answers with a `welcome`:
 
 ```json
@@ -5163,6 +5301,7 @@ The daemon drives the lifecycle; games only ever *report* two facts.
 | `dispose` | session over, id never reused | tear down; a new `prepare` may follow |
 | `setting_changed` | the party turned one of your declared knobs | apply it live, or from the next match — whichever is sensible |
 | `action_triggered` | a player pressed one of your [phone buttons](https://splitscreen.club/docs/protocol#phone-buttons) | do it, like starting a new round |
+| `music_beat` | the [beat of the host's music](https://splitscreen.club/docs/protocol#the-beat-of-the-music), or none | nothing, or move to it |
 | `lobby_focus` | *(lobby games only)* some other game took the screen, or gave it back | mute and step out of the way on `active: false`; take over again on `true` |
 
 `lobby_focus` only ever reaches the game registered as the party's lobby
@@ -5575,6 +5714,32 @@ reaching that on macOS needs a private framework Apple gates behind an
 entitlement. Set `GAMENIGHT_NO_MUSIC=1` to switch the whole thing off — on
 macOS, talking to another app is something the OS asks the host to approve,
 and a host who'd rather not be asked should be able to say so.
+
+### The beat of the music
+
+A host that can hear the music tells its beat to every game and lobby whose
+`hello` has `"music_beat": true`, right after `welcome` and again whenever it is
+found, corrected or lost:
+
+```json
+{"type":"music_beat","beat":{"bpm":128.97,"at_ms":1766578307123.4,"count":41}}
+{"type":"music_beat"}
+```
+
+`at_ms` is when a beat fell (Unix time in milliseconds) and `count` which beat
+that was. So at any moment the count of beats is
+`count + (now_ms - at_ms) * bpm / 60000`, whole right on a beat. Without `beat`
+there is no music, or none with a steady beat: play as if the message did not
+exist. Hosts that cannot hear the music never send it. `at_ms` can lie a little
+in the past or the future, and overlays do not get this message.
+The SDKs ask for it by themselves. It is opt-in because older Rust and Bevy
+games stop at a message they do not know.
+
+The daemon listens to what Windows plays, except its own processes: the lobby
+and the games it launched. `GAMENIGHT_BEAT=120` is a metronome instead, on any system, and
+`GAMENIGHT_BEAT=off` or `GAMENIGHT_NO_MUSIC=1` switches it off. The sound is
+analysed in memory and never stored or sent. Every SDK counts along for you:
+see [Move to the music](https://splitscreen.club/docs/music).
 
 ## Match settings
 

@@ -79,7 +79,7 @@ extern "C" {
 #define GN_ENV_TOKEN "GAMENIGHT_TOKEN"
 #define GN_DEFAULT_ADDR "127.0.0.1:7912"
 #define GN_DEFAULT_WEB_PORT 7913
-#define GN_GODOT_SDK_VERSION 8
+#define GN_GODOT_SDK_VERSION 9
 #define GN_PROTOCOL_VERSION 1
 
 /* Initialisers, e.g. static const char *colors[] = GN_GUEST_COLORS; */
@@ -117,6 +117,7 @@ extern "C" {
 #define GN_MSG_LOBBY_READY "lobby_ready"
 #define GN_MSG_MEDIA_CONTROL "media_control"
 #define GN_MSG_MOVE_PLAYLIST_ENTRY "move_playlist_entry"
+#define GN_MSG_MUSIC_BEAT "music_beat"
 #define GN_MSG_NEXT "next"
 #define GN_MSG_OPEN_OVERLAY "open_overlay"
 #define GN_MSG_PARTICIPATION "participation"
@@ -290,7 +291,8 @@ typedef enum {
     GN_DISPOSE,
     GN_SETTING_CHANGED,
     GN_ERROR,
-    GN_UNKNOWN /* a message type from a newer daemon: ignore it */
+    GN_UNKNOWN, /* a message type from a newer daemon: ignore it */
+    GN_MUSIC_BEAT /* the beat of the host's music: found, corrected or lost */
 } gn_event_type;
 
 typedef enum { GN_EMPTY = 0, GN_LOCAL, GN_REMOTE, GN_AI } gn_occupant;
@@ -306,6 +308,12 @@ typedef struct {
     char id[GN_ID_LEN];
     char name[GN_NAME_LEN];
 } gn_player;
+
+typedef struct {
+    double bpm;                   /* 0: no music, or no steady beat */
+    double at_ms;                 /* Unix milliseconds at which a beat fell */
+    double count;                 /* which beat that was */
+} gn_music_beat;
 
 typedef struct {
     gn_event_type type;
@@ -325,6 +333,9 @@ typedef struct {
     /* GN_ERROR / GN_WELCOME */
     char message[256];
     int protocol_version;
+
+    /* GN_MUSIC_BEAT: keep it and count along with gn_music_beats(). */
+    gn_music_beat beat;
 } gn_event;
 
 /* ---- client ----------------------------------------------------------- */
@@ -353,6 +364,10 @@ gn_result gn_connect(gn_client *c, const char *addr, const char *game_id,
 /* Non-blocking. Returns 1 and fills `ev` when a message arrived, 0 when
  * nothing is pending, -1 when the daemon is gone (exit: the night is over). */
 int gn_poll(gn_client *c, gn_event *ev);
+
+/* Beats of the host's music so far: goes up by one every beat and is whole
+ * right on it. -1 when there is no beat: move as if there were no music. */
+double gn_music_beats(const gn_music_beat *beat);
 
 /* "This session can start instantly." Send it only when that is true. */
 void gn_ready(gn_client *c, const char *session);
@@ -403,6 +418,7 @@ void gn_close(gn_client *c);
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 #define GN_CLOSE close
 #define GN_WOULDBLOCK (errno == EAGAIN || errno == EWOULDBLOCK)
@@ -672,12 +688,12 @@ gn_result gn_connect(gn_client *c, const char *addr, const char *game_id,
     if (token && *token)
         gn__sendf(c,
                   "{\"type\":\"" GN_MSG_HELLO "\",\"role\":\"" GN_ROLE_GAME
-                  "\",\"game\":\"%s\",\"token\":\"%s\"}",
+                  "\",\"game\":\"%s\",\"music_beat\":true,\"token\":\"%s\"}",
                   c->game_id, token);
     else
         gn__sendf(c,
                   "{\"type\":\"" GN_MSG_HELLO "\",\"role\":\"" GN_ROLE_GAME
-                  "\",\"game\":\"%s\"}",
+                  "\",\"game\":\"%s\",\"music_beat\":true}",
                   c->game_id);
 
     return c->connected ? GN_OK : GN_ERR_HANDSHAKE;
@@ -704,6 +720,33 @@ static gn_occupant gn__occupant(const gn_doc *d, int tok) {
     if (gn__streq(d, tok, GN_SEAT_OCCUPANT_REMOTE)) return GN_REMOTE;
     if (gn__streq(d, tok, GN_SEAT_OCCUPANT_AI)) return GN_AI;
     return GN_EMPTY;
+}
+
+static double gn__number(const gn_doc *d, int tok) {
+    char n[64];
+    if (tok < 0) return 0.0;
+    gn__str(d, tok, n, sizeof(n));
+    return strtod(n, NULL);
+}
+
+double gn_music_beats(const gn_music_beat *beat) {
+    double now;
+#ifdef _WIN32
+    FILETIME t;
+#if defined(_WIN32_WINNT) && _WIN32_WINNT >= 0x0602
+    GetSystemTimePreciseAsFileTime(&t);
+#else
+    GetSystemTimeAsFileTime(&t);
+#endif
+    /* 100 ns steps since 1601. */
+    now = ((double)t.dwHighDateTime * 4294967296.0 + (double)t.dwLowDateTime) / 1e4 - 11644473600000.0;
+#else
+    struct timeval t;
+    gettimeofday(&t, NULL);
+    now = (double)t.tv_sec * 1e3 + (double)t.tv_usec / 1e3;
+#endif
+    if (beat->bpm <= 0.0) return -1.0;
+    return beat->count + (now - beat->at_ms) * beat->bpm / 60000.0;
 }
 
 static void gn__decode(const char *line, gn_event *ev) {
@@ -736,6 +779,14 @@ static void gn__decode(const char *line, gn_event *ev) {
         ev->type = GN_ERROR;
         gn__str(&doc, gn__get(&doc, 0, "message"), ev->message,
                 sizeof(ev->message));
+    } else if (gn__streq(&doc, type, GN_MSG_MUSIC_BEAT)) {
+        int b = gn__get(&doc, 0, "beat");
+        ev->type = GN_MUSIC_BEAT;
+        if (b >= 0 && doc.toks[b].type == GN_T_OBJ) {
+            ev->beat.bpm = gn__number(&doc, gn__get(&doc, b, "bpm"));
+            ev->beat.at_ms = gn__number(&doc, gn__get(&doc, b, "at_ms"));
+            ev->beat.count = gn__number(&doc, gn__get(&doc, b, "count"));
+        }
     } else if (gn__streq(&doc, type, GN_MSG_SETTING_CHANGED)) {
         int v = gn__get(&doc, 0, "value");
         ev->type = GN_SETTING_CHANGED;

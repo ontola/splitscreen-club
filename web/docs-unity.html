@@ -8,7 +8,7 @@
 <a class="docs-skip" href="#docs-article">Skip to article</a>
 <a class="docs-portal docs-portal-mobile" href="https://splitscreen.club/developers"><strong>Developer portal</strong><span>Add your game</span></a>
 <button class="docs-menu-toggle" type="button" aria-expanded="false" aria-controls="docs-nav-unity">Documentation <span aria-hidden="true">☰</span></button>
-<nav class="docs-sidebar" id="docs-nav-unity" aria-label="Documentation"><a class="docs-portal" href="https://splitscreen.club/developers"><strong>Developer portal</strong><span>Add your game</span></a><h2>Start here</h2><ul><li><a href="/docs">Get started</a></li><li><a href="/docs/share">Share your game</a></li><li><a href="/docs/playbook">Game playbook</a></li><li><a href="/docs/engines">Engine support</a></li><li><a href="/docs/lifecycle">Game lifecycle</a></li></ul><h2>Your engine</h2><ul><li><a href="/docs/warp">Warp / Luau</a></li><li><a href="/docs/love">LÖVE / Lua</a></li><li><a href="/docs/bevy">Bevy</a></li><li><a href="/docs/rust">Rust</a></li><li><a href="/docs/godot">Godot 4</a></li><li><a href="/docs/unity" aria-current="page">Unity</a></li><li><a href="/docs/unreal">Unreal Engine</a></li><li><a href="/docs/lobbies">Build a lobby</a></li><li><a href="/docs/c">C / C++</a></li><li><a href="/docs/other-engines">Other engines</a></li></ul><h2>Integration</h2><ul><li><a href="/docs/controllers">Controllers &amp; players</a></li><li><a href="/docs/faces">Faces &amp; colours</a></li><li><a href="/docs/phone-screens">Phone screens</a></li></ul><h2>Ship your game</h2><ul><li><a href="/docs/performance">Performance</a></li><li><a href="/docs/testing">Test your integration</a></li><li><a href="/docs/publishing">Publish a game</a></li><li><a href="/docs/store-clip">Store clip</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/settings">Game settings</a></li><li><a href="/docs/protocol">Protocol reference</a></li></ul></nav>
+<nav class="docs-sidebar" id="docs-nav-unity" aria-label="Documentation"><a class="docs-portal" href="https://splitscreen.club/developers"><strong>Developer portal</strong><span>Add your game</span></a><h2>Start here</h2><ul><li><a href="/docs">Get started</a></li><li><a href="/docs/share">Share your game</a></li><li><a href="/docs/playbook">Game playbook</a></li><li><a href="/docs/engines">Engine support</a></li><li><a href="/docs/lifecycle">Game lifecycle</a></li></ul><h2>Your engine</h2><ul><li><a href="/docs/warp">Warp / Luau</a></li><li><a href="/docs/love">LÖVE / Lua</a></li><li><a href="/docs/bevy">Bevy</a></li><li><a href="/docs/rust">Rust</a></li><li><a href="/docs/godot">Godot 4</a></li><li><a href="/docs/unity" aria-current="page">Unity</a></li><li><a href="/docs/unreal">Unreal Engine</a></li><li><a href="/docs/lobbies">Build a lobby</a></li><li><a href="/docs/c">C / C++</a></li><li><a href="/docs/other-engines">Other engines</a></li></ul><h2>Integration</h2><ul><li><a href="/docs/controllers">Controllers &amp; players</a></li><li><a href="/docs/faces">Faces &amp; colours</a></li><li><a href="/docs/phone-screens">Phone screens</a></li><li><a href="/docs/music">Move to the music</a></li></ul><h2>Ship your game</h2><ul><li><a href="/docs/performance">Performance</a></li><li><a href="/docs/testing">Test your integration</a></li><li><a href="/docs/publishing">Publish a game</a></li><li><a href="/docs/store-clip">Store clip</a></li></ul><h2>Reference</h2><ul><li><a href="/docs/settings">Game settings</a></li><li><a href="/docs/protocol">Protocol reference</a></li></ul></nav>
 <article class="docs-article" id="docs-article"><p class="docs-eyebrow">SPLITSCREEN CLUB / DOCUMENTATION</p><h1 id="unity">Unity</h1>
 <p>The Unity package (<code>sdk/unity</code>, <code>com.ontola.gamenight</code>) handles the
 connection, the session lifecycle, every player's controller by seat, names,
@@ -126,7 +126,7 @@ follow later in the night, in the same process:</p>
     GameNight.NotifyReady(session);
 }
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L172">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L173">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
 <p>Call <code>NotifyReady</code> only when the first frame can be drawn. <code>NotifyProgress</code>
 is optional: send it when loading takes more than a moment, so the lobby can
 show a real bar. <code>NotifyParticipation</code> from Prepared opts into live roster
@@ -166,7 +166,7 @@ neutral while the session is not running and when the input is more than
     return length &gt; 1f ? (mx / length, my / length) : (mx, my);
 }
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L503">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L504">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
 <p><code>Pad</code> names every button and axis (<code>Pad.A</code> to <code>Pad.Right</code>). <code>Pad.Stick</code> and
 <code>Pad.Trigger</code> apply the deadzones our games settled on (0.15 and 0.06). On the
 wire, up on a stick is negative y; <code>GameNight.Stick(seat)</code> gives a <code>Vector2</code>
@@ -223,7 +223,7 @@ waits while it is open:</p>
     return true;
 }
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L550">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L551">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
 <p>A value changed in the menu goes through <code>SetSetting</code>, so the phones and the
 assistant show the same value.</p>
 <h2 id="settings">Settings</h2>
@@ -259,7 +259,7 @@ when that is safe, or at the next round, and say which in the label:</p>
     Trace($&quot;setting {key} = {Json.Write(value)}&quot;);
 }
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L244">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L245">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
 <h2 id="phone-buttons-and-requests-in-words">Phone buttons and requests in words</h2>
 <p>Phone buttons sit next to your settings on every player's phone, for things
 that happen once. Presses arrive through <code>ActionTriggered</code>, only while your
@@ -298,7 +298,7 @@ what the words mean and answers once:</p>
     Trace(&quot;command &quot; + command.Text);
 }
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L261">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L262">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
 <h2 id="names-colours-and-faces">Names, colours and faces</h2>
 <p>Every player arrives with a name, a clothing colour, a skin colour and their
 own pixel-art face. <code>GameNightFaces.Head(player, size)</code> paints the head every
@@ -330,7 +330,7 @@ lobby. <code>Couch.Order(seats, players)</code> sorts seats that way:</p>
     return result;
 }
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L490">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L491">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
 <h2 id="players-joining-and-leaving">Players joining and leaving</h2>
 <p>After <code>NotifyParticipation</code>, <code>RosterChanged</code> brings the new seats and players
 when someone joins or leaves during your session. Keep everyone else's score:</p>
@@ -356,7 +356,7 @@ when someone joins or leaves during your session. Keep everyone else's score:</p
     if (MenuOwner &gt;= Runners.Count) MenuOwner = -1;
 }
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L221">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L222">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
 <h2 id="saved-progress">Saved progress</h2>
 <p><code>SavePlayerData(playerId, data)</code> stores any JSON value up to 64 KB with a
 player's profile: unlocks, stats, a best score. It arrives back through
@@ -383,7 +383,7 @@ unlocked, for tonight only:</p>
     if (!string.IsNullOrEmpty(Session)) GameNight.NotifyFinished(Session);
 }
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L462">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L463">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
 <p><code>AddRoomLog(text)</code> adds a line to the room log players read back in the
 Splitscreen Club app, never on the TV. Use it for a round or a winner, not every frame.</p>
 <h2 id="phone-screens">Phone screens</h2>
@@ -414,7 +414,7 @@ void SendPhone(string playerId)
     }, playerId);
 }
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L287">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
+<p><a href="https://github.com/ontola/gamepad-party/blob/main/examples/unity-demo/Assets/OrbRush/OrbRushGame.cs#L288">Source: examples/unity-demo/Assets/OrbRush/OrbRushGame.cs</a></p>
 <p>See <a href="/docs/phone-screens">Phone screens</a> for the page side.</p>
 <h2 id="the-screen">The screen</h2>
 <p><code>GameNightScreen</code> comes with the package and needs no code. When Splitscreen Club
@@ -447,7 +447,7 @@ build.</p>
 a package installed from git needs a <code>.meta</code> file next to every file, and CI
 checks they are there.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/unity.md">Edit this page</a><span data-source-fingerprint="f50b5905571afa8ce61f25b0843bf6617d5081989dd930eb6494d732a8a91267">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/unity.md">Edit this page</a><span data-source-fingerprint="3d64f37455a9a95440a67a6c849ba228b6a1e96ab222dad092d7b4e764198c29">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/godot"><small>Previous</small>Godot 4</a><a href="/docs/unreal"><small>Next</small>Unreal Engine</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#install">Install</a><a href="#player-settings">Player settings</a><a href="#connect">Connect</a><a href="#lifecycle">Lifecycle</a><a href="#controllers">Controllers</a><a href="#the-start-menu">The Start menu</a><a href="#settings">Settings</a><a href="#phone-buttons-and-requests-in-words">Phone buttons and requests in words</a><a href="#names-colours-and-faces">Names, colours and faces</a><a href="#players-joining-and-leaving">Players joining and leaving</a><a href="#saved-progress">Saved progress</a><a href="#phone-screens">Phone screens</a><a href="#the-screen">The screen</a><a href="#test-without-unity">Test without Unity</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

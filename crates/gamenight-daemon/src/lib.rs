@@ -101,6 +101,11 @@ struct Shared {
     pending_launches: HashMap<GameId, PendingLaunch>,
     /// Spawned and connected; held so the party can kill them at quit time.
     running_children: HashMap<GameId, tokio::process::Child>,
+    /// The beat last told to games and lobbies: None while this host cannot
+    /// hear music at all, Some(None) while there is no beat.
+    music_beat: Option<Option<gamenight_protocol::MusicBeat>>,
+    /// The games and the lobby that said in their hello that they know it.
+    beat_games: std::collections::HashSet<GameId>,
     /// The crossfade between the host's music and the games.
     game_volume: Option<game_volume::GameVolume>,
     /// The title whose process just went away, for as long as we're
@@ -409,6 +414,8 @@ impl Shared {
             launch_specs,
             pending_launches: HashMap::new(),
             running_children: HashMap::new(),
+            music_beat: None,
+            beat_games: Default::default(),
             game_volume: None,
             quitting: None,
             quit_games: std::collections::HashSet::new(),
@@ -975,6 +982,15 @@ impl Shared {
             }
         }
         self.sync_prewarm_players();
+    }
+
+    fn tell_beat(&mut self, beat: Option<gamenight_protocol::MusicBeat>) {
+        self.music_beat = Some(beat);
+        for game in &self.beat_games {
+            if let Some(tx) = self.games.get(game) {
+                send(tx, &ServerMessage::MusicBeat { beat });
+            }
+        }
     }
 
     /// Remember a request to start a game and how ready it was, for the
@@ -2118,6 +2134,48 @@ fn spawn_now_playing_watch(shared: Arc<Mutex<Shared>>) {
     });
 }
 
+/// Hear the beat of the music on this computer and tell every game and lobby,
+/// so no game has to listen by itself (gamenight-beat). Says nothing where
+/// that is impossible: games then play as without music.
+fn spawn_beat_watch(shared: Arc<Mutex<Shared>>) {
+    let Some(ears) = gamenight_beat::Listener::from_env() else {
+        return;
+    };
+    tokio::spawn(async move {
+        shared.lock().await.tell_beat(None);
+        let mut teller = gamenight_beat::Teller::default();
+        let mut tempo: Option<f64> = None;
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            if let Some(error) = ears.take_error() {
+                warn!(%error, "cannot hear the beat of the music");
+            }
+            let Some(news) = teller.hear(ears.unix_beat()) else {
+                continue;
+            };
+            // One line per tempo, so a log tells what was heard.
+            match (tempo, news.map(|b| b.bpm)) {
+                (Some(old), Some(new)) if (old - new).abs() <= 2.0 => {}
+                (_, new) => {
+                    match new {
+                        Some(bpm) => info!(bpm = bpm.round(), "the music has a beat"),
+                        None => info!(reason = ears.lost(), "no beat in the music"),
+                    }
+                    tempo = new;
+                }
+            }
+            shared
+                .lock()
+                .await
+                .tell_beat(news.map(|b| gamenight_protocol::MusicBeat {
+                    bpm: b.bpm,
+                    at_ms: b.at_ms,
+                    count: b.count,
+                }));
+        }
+    });
+}
+
 /// Feed the background installer's progress into the party state, and put a
 /// finished install on the shelf the moment it lands.
 ///
@@ -3088,6 +3146,9 @@ async fn run_inner(
             s.night.load_game_volume(volume);
         }
         spawn_now_playing_watch(shared.clone());
+        if std::env::var_os("GAMENIGHT_NO_MUSIC").is_none() {
+            spawn_beat_watch(shared.clone());
+        }
     }
     if std::env::var("GAMENIGHT_OFFLINE").as_deref() != Ok("1") {
         spawn_store_screenshots(shared.clone());
@@ -3346,7 +3407,13 @@ async fn serve(
         Some(text) => serde_json::from_str::<ClientMessage>(&text)?,
         None => return Err("closed before hello".into()),
     };
-    let ClientMessage::Hello { role, game, token } = hello else {
+    let ClientMessage::Hello {
+        role,
+        game,
+        token,
+        music_beat,
+    } = hello
+    else {
         return Err("first message must be hello".into());
     };
 
@@ -3435,6 +3502,14 @@ async fn serve(
                     store_agent: None,
                 },
             );
+            if music_beat {
+                s.beat_games.insert(game_id.clone());
+                if let Some(beat) = s.music_beat {
+                    send(&tx, &ServerMessage::MusicBeat { beat });
+                }
+            } else {
+                s.beat_games.remove(&game_id);
+            }
             if role == Role::Lobby {
                 welcome::step(welcome::LOBBY_FROM, "Setting up the room\u{2026}");
                 s.lobby_connections.insert(game_id.clone());
@@ -4966,6 +5041,7 @@ mod replacement_lobby_tests {
                 role,
                 game: Some(GameId::new(id)),
                 token: Some(token.into()),
+                music_beat: false,
             }
             .to_json(),
         ))
@@ -5116,6 +5192,32 @@ mod replacement_lobby_tests {
             &web_tx,
         );
         assert!(matches!(next(&mut web_rx), ServerMessage::Error { .. }));
+    }
+
+    #[test]
+    fn the_beat_reaches_every_game_that_knows_it() {
+        let mut shared = Shared::new(vec![], "127.0.0.1:1".into(), None);
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        shared.games.insert(GameId::new("dancer"), tx);
+        shared.beat_games.insert(GameId::new("dancer"));
+        let (old, mut unasked) = mpsc::unbounded_channel();
+        shared.games.insert(GameId::new("older"), old);
+        let beat = gamenight_protocol::MusicBeat {
+            bpm: 128.97,
+            at_ms: 1_766_578_307_123.4,
+            count: 41,
+        };
+        for value in [Some(beat), None] {
+            shared.tell_beat(value);
+            let message: ServerMessage = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+            assert_eq!(message, ServerMessage::MusicBeat { beat: value });
+            assert_eq!(shared.music_beat, Some(value), "for games that join later");
+        }
+        assert!(
+            unasked.try_recv().is_err(),
+            "an older game may trip over it"
+        );
+        assert!((beat.beats(beat.at_ms + 60_000.0 / beat.bpm) - 42.0).abs() < 1e-3);
     }
 
     #[test]
