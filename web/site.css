@@ -242,6 +242,20 @@ body:has(.site-menu-dialog[open]){overflow:hidden}
   #site-shell .site-menu-dialog{margin:auto auto max(12px,env(safe-area-inset-bottom));}
 }
 @media(prefers-reduced-motion:no-preference){#site-shell .site-links a,#site-shell .site-menu-toggle{transition:background .15s ease,color .15s ease}}
+/* Outside a room the tabs are only Games and You: beside the logo on a tablet,
+   in the menu on a phone. In a room a phone keeps its own row of tabs. */
+#site-shell .site-menu-tab{display:none!important}
+@media(min-width:601px) and (max-width:900px){
+  #site-shell .site-nav{grid-template-columns:minmax(0,1fr) auto auto;padding-block:12px;column-gap:16px}
+  #site-shell .site-links{grid-column:2;grid-row:1;width:auto;padding:0;border:0;background:none}
+  #site-shell .site-links a{flex:none;padding-inline:14px;font-size:15px}
+  #site-shell .site-room-actions{grid-column:3}
+}
+@media(max-width:600px){
+  #site-shell .site-nav:not(.in-room){padding-bottom:12px}
+  #site-shell .site-nav:not(.in-room) .site-links{display:none}
+  #site-shell:has(.site-nav:not(.in-room)) .site-menu-tab{display:flex!important}
+}
 /* After a playtest: ask every phone at the table how it went. */
 #site-shell .playtest-dialog{margin:auto;padding:0;width:calc(100% - 32px);max-width:440px;max-height:calc(100dvh - 32px);box-sizing:border-box;border:1px solid #343b55;border-radius:18px;background:#191e30;color:#eef0fc;font:16px/1.5 Outfit,system-ui,sans-serif;box-shadow:0 24px 80px #0008}
 #site-shell .playtest-dialog::backdrop{background:#0009}

@@ -15,7 +15,7 @@
   const hostTitle=hostHref==='/play/'?'Host a room on this computer, right in your browser':'Host a room';
   // On an Android phone or tablet the menu leads with installing the app.
   const android=/Android/i.test(navigator.userAgent) && document.body.dataset.local!=='true';
-  const appApk='https://github.com/ontola/gamepad-party/releases/download/app-latest/gamenight.apk';
+  const appApk='https://github.com/ontola/splitscreen-club/releases/download/app-latest/gamenight.apk';
   let leaveDialog: HTMLDialogElement;
   let menuDialog: HTMLDialogElement;
   function openLeave() {
@@ -63,7 +63,7 @@
     if(button && dialog && !dialog.open)button.click();
   }
 </script>
-<nav class="site-nav" aria-label="Main navigation" aria-busy={$busy}>
+<nav class="site-nav" class:in-room={$room===true} aria-label="Main navigation" aria-busy={$busy}>
   <a class="site-logo" href="/"><img src="/web/icon.svg" alt="" width="32" height="32"><span><span class="brand-game">Splitscreen</span><span class="brand-night">.Club</span></span></a>
   <div class="site-links">
     <a href="/catalog" aria-current={($route.startsWith('/catalog') || $route.startsWith('/games/'))?'page':undefined}>Games</a>
@@ -90,6 +90,8 @@
   <div class="site-menu-heading"><h2 id="site-menu-title">Menu</h2><button aria-label="Close menu" onclick={()=>menuDialog.close()}>×</button></div>
   <nav aria-label="More navigation">
     {#if android}<a class="site-menu-app" href={appApk} onclick={()=>menuDialog.close()}>Install the app <span aria-hidden="true">↓</span></a>{/if}
+    <a class="site-menu-tab" href="/catalog" aria-current={($route.startsWith('/catalog') || $route.startsWith('/games/'))?'page':undefined} onclick={()=>menuDialog.close()}>Games <span aria-hidden="true">→</span></a>
+    <a class="site-menu-tab" href={local?'/studio':'/app/#/you'} onclick={()=>menuDialog.close()}>You <span aria-hidden="true">→</span></a>
     <a href="/docs" aria-current={$route==='/docs' || $route.startsWith('/docs/')?'page':undefined} onclick={()=>menuDialog.close()}>Docs <span aria-hidden="true">↗</span></a>
     <a href={document.body.dataset.local==='true'?'https://splitscreen.club/developers':'/developers'} aria-current={$route==='/developers' || $route.startsWith('/developers/')?'page':undefined} onclick={()=>menuDialog.close()}>Developer portal <span aria-hidden="true">→</span></a>
     <a href={hostHref} aria-current={$route==='/host'?'page':undefined} onclick={()=>menuDialog.close()}>Host a room <span aria-hidden="true">→</span></a>

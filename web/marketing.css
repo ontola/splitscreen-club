@@ -66,27 +66,6 @@ nav .gh {
 .btn:hover { background: var(--card-hi); }
 .btn.primary { background: var(--accent); border-color: var(--accent); }
 .btn.primary:hover { filter: brightness(1.12); }
-.btn.btn-host { padding: 18px 40px; font-size: 20px; font-weight: 800; background: #ffb454; border-color: #ffd08f; color: #1b1206; box-shadow: 0 10px 36px #ffb45455; }
-.host-note { margin-top: 12px; font-size: 15px; opacity: .8; }
-/* Phones and tablets (device.js): installing the app leads, hosting follows. */
-.cta-app, .app-note { display: none; }
-html[data-phone] .cta-app { display: flex; }
-html[data-phone="android"] .app-note[data-app="android"], html[data-phone="ios"] .app-note[data-app="ios"] { display: block; }
-html[data-phone="android"] [data-app="ios"], html[data-phone="ios"] [data-app="android"] { display: none; }
-.app-note { margin-top: 12px; font-size: 15px; opacity: .8; }
-.app-note a { color: inherit; }
-html[data-phone] .cta.cta-host { margin-top: 26px; }
-/* Play with strangers: follows a stranger's couch in the browser host, so not on phones. */
-.btn.btn-strangers { padding: 18px 28px; font-size: 18px; font-weight: 800; }
-html[data-phone] .cta-host .btn-strangers { display: none; }
-html[data-phone] .cta-host .btn-host { padding: 13px 26px; font-size: 16px; font-weight: 700; background: var(--card); border-color: var(--line); color: inherit; box-shadow: none; }
-html[data-phone] .host-note { font-size: 14px; opacity: .72; }
-html[data-phone] .cta-download, html[data-phone] .dl-note { display: none; }
-.cta.cta-download { margin-top: 26px; }
-.dl-note { margin-top: 14px; font-size: 14px; opacity: .72; line-height: 1.7; }
-.dl-other { font-size: 13px; opacity: .8; }
-.dl-other a { color: inherit; }
-
 /* Sections */
 section { padding: 48px 0; }
 .kicker {
@@ -232,32 +211,70 @@ footer a { color: var(--dim); }
 .site-inline-25{margin-bottom:6px}
 .site-inline-26{color:#b3a1ff}
 .site-inline-27{color:var(--dim)}
-/* A small gameplay showcase, with the full catalog one click away. */
-.featured-games{padding:28px 0 40px}
-.featured-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:22px}
-.featured-heading .big{font-size:clamp(25px,3vw,32px)}
-.featured-heading .btn{flex-shrink:0;padding:10px 16px;font-size:14px}
-.featured-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.featured-game{display:block;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--card);text-decoration:none;transition:border-color .15s,background .15s}
-.featured-game img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#080b13}
-.featured-game>div{padding:16px}.featured-game h3{font-size:19px;line-height:1.3;margin:0 0 7px}.featured-game p{font-size:14px;line-height:1.5;color:var(--dim);margin:0}
-.featured-game:hover{border-color:#9b86e2;background:var(--card-hi)}
-.featured-game:focus-visible{outline:3px solid #bcaaff;outline-offset:4px}
-@media(max-width:650px){.featured-grid{grid-template-columns:1fr}.featured-heading{align-items:flex-start;flex-wrap:wrap}.featured-games{padding-top:16px}.featured-heading .big{font-size:27px}}
-@media(prefers-reduced-motion:reduce){.featured-game{transition:none}}
+/* Homepage. On phones and tablets (device.js) the app leads; elsewhere hosting does. */
+.home .hero{padding:72px 0 48px}
+.home .hero h1{font-weight:800;text-wrap:balance}
+.home .hero .sub{max-width:560px;color:var(--muted);text-wrap:balance}
+.home .btn{font-weight:800}
+.home .btn-main{padding:16px 36px;font-size:20px;line-height:1.4;background:#ffb454;border-color:#ffb454;color:#0d1020}
+.home .btn-main:hover{background:#ffc576}
+.home .btn-strangers{padding:16px 28px;font-size:18px;line-height:28px}
+.home .hero a:not(.btn){color:var(--text);text-underline-offset:3px}
+.home .hero :is(.get-app,.get-host) p,.phone-host{margin:16px auto 0;max-width:560px;font-size:15px;line-height:1.55;color:var(--muted);text-wrap:balance}
+.home .hero #download{margin-top:8px}
+.get-app{margin-top:32px}
+.get-app,.phone-host{display:none}
+html[data-phone="android"] .get-app[data-app="android"],html[data-phone="ios"] .get-app[data-app="ios"],html[data-phone] .phone-host{display:block}
+html[data-phone] .get-host{display:none}
+.home a:focus-visible{outline:2px solid #a78bfa;outline-offset:4px;border-radius:12px}
 
-/* Explain the setup friction before introducing the games. */
-.setup-comparison{padding:24px 0 32px}.setup-comparison>.big{text-align:center;margin-bottom:24px}
-.comparison-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-.comparison-grid>div{padding:26px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
-.comparison-grid h3{font-size:18px;margin:0 0 20px}.comparison-grid ul{list-style:none;padding:0;margin:0;display:grid;gap:15px}
-.comparison-grid li{position:relative;padding-left:25px;font-size:15px;line-height:1.5}
-.comparison-before{color:var(--dim)}.comparison-before li:before{content:'−';position:absolute;left:0;color:#ae879c}
-.comparison-after{border-color:#5b5184!important;background:linear-gradient(140deg,#29213e,#182b2d)!important}
-.comparison-after li:before{content:'✓';position:absolute;left:0;color:#80e4ba}.comparison-after strong{display:block;font-size:15px;color:var(--text)}.comparison-after span{display:block;color:#b9bed0;font-size:14px;margin-top:3px}
-@media(max-width:650px){.comparison-grid{grid-template-columns:1fr;gap:14px}.comparison-grid>div{padding:22px}.setup-comparison>.big{text-align:left;font-size:28px}}
+/* Store covers, running off the edge of the screen like the lobby's shelf. */
+.home .shelf{padding:0 0 56px}
+.shelf-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px}
+.shelf-heading h2{font-size:22px;font-weight:800;line-height:1.3}
+.shelf-heading a{padding:8px 0;color:#a78bfa;font-weight:600;text-decoration:none}
+.shelf-heading a:hover{text-decoration:underline}
+.shelf-row{--edge:max(24px,calc((100vw - 1020px) / 2 + 24px));display:flex;gap:16px;min-height:267px;margin:0 calc(50% - 50vw);padding:4px var(--edge);scroll-padding:0 var(--edge);list-style:none;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
+.shelf-row::-webkit-scrollbar{display:none}
+.shelf-row li{flex:0 0 194px;scroll-snap-align:start}
+.shelf-row a{display:block;border-radius:12px}
+.shelf-row img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:var(--card-bg)}
+.shelf-row a:hover img{filter:brightness(1.1)}
+body:has(.home){overflow-x:clip}
 
-/* Intro video under the hero */
-.intro-video{margin:8px auto 56px}
-.intro-video video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:18px;background:#0b0b12;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px rgba(124,92,255,.18)}
-@media(max-width:650px){.intro-video{margin:0 -8px 36px}.intro-video video{border-radius:12px}}
+.home .intro-video{padding:0 0 64px}
+.intro-video video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:18px;background:#0d1020;border:1px solid var(--line)}
+
+/* What goes away, and what you get instead. */
+.home .swaps,.home .on-phone,.home .open{padding:0 0 88px}
+.swaps ul{list-style:none;padding:0;margin:24px 0 0}
+.swaps li{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 32px;align-items:baseline;padding:20px 0;border-top:1px solid var(--line)}
+.swaps del{color:var(--muted);font-size:17px;text-decoration-color:#a8adc480}
+.swaps h3{font-size:20px;font-weight:800;line-height:1.35}
+.swaps p{margin-top:4px;color:var(--muted)}
+
+.home .lead{color:var(--muted)}
+.home .lead a{color:#a78bfa}
+.on-phone{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:64px;align-items:center}
+.on-phone img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:18px}
+.home footer{margin-top:0}
+.home footer div{line-height:2.2}
+
+@media(max-width:650px){
+  .home{padding:0 16px}
+  .home .hero{padding:40px 0 40px}
+  .home .hero h1{font-size:clamp(34px,10.4vw,48px)}
+  .home .hero .sub{font-size:18px;line-height:1.5;margin-top:16px}
+  .home .hero .btn-main{display:block}
+  .get-app{margin-top:24px}
+  .home .shelf{padding-bottom:40px}
+  .shelf-row{--edge:16px;gap:12px;min-height:203px}
+  .shelf-row li{flex-basis:146px}
+  .home .intro-video{padding-bottom:56px}
+  .intro-video video{border-radius:12px}
+  .home .swaps,.home .on-phone,.home .open{padding-bottom:64px}
+  .swaps li{grid-template-columns:1fr;padding:16px 0}
+  .swaps del{font-size:15px}
+  .on-phone{grid-template-columns:1fr;gap:24px}
+  .on-phone img{order:1;max-width:320px;margin:auto}
+}

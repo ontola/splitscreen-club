@@ -12,33 +12,42 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://splitscreen.club/web/og-image.jpg">
 <link rel="icon" type="image/svg+xml" sizes="any" href="/web/icon.svg"><link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/web/marketing.css"><link rel="stylesheet" href="/web/site.css">
-<script src="/web/device.js"></script><script src="/web/shell.js" defer></script></head>
+<script src="/web/device.js"></script><script src="/web/shell.js" defer></script><script src="/web/home.js" defer></script></head>
 <body>
 <div id="site-shell"></div>
-<div class="wrap">
+<div class="wrap home">
 
   <div class="hero">
     <h1>Less setup.<br><span class="glow">More playing together.</span></h1>
-    <p class="sub">Splitscreen Club takes the friction out of couch multiplayer. Games load in the background,
-      controllers stay linked to players, and your group is ready for the next round.</p>
-    <div class="cta cta-app" role="group" aria-label="Get the Splitscreen Club app">
-      <a class="btn primary btn-host" data-app="android" data-umami-event="install-android-app" href="https://github.com/ontola/splitscreen-club/releases/download/app-latest/gamenight.apk">Install the app</a>
-      <a class="btn primary btn-host" data-app="ios" href="/app/">Open the app</a>
+    <p class="sub">One room on the TV for all your couch games. While you play, the next game is already loading.</p>
+
+    <div class="get-app" data-app="android">
+      <a class="btn btn-main" data-umami-event="install-android-app" href="https://github.com/ontola/splitscreen-club/releases/download/app-latest/gamenight.apk">Install the app</a>
+      <p>Free for Android. Rather not install? <a data-umami-event="open-web-app" href="/app/">Use the web app</a>.</p>
     </div>
-    <p class="app-note" data-app="android">Free Android app. Scan the QR on the TV to join, draw your player and pick the next game.</p>
-    <p class="app-note" data-app="ios">The iPhone app is in testing: ask for an invite on <a href="https://discord.gg/c8tyuajp4Q">Discord</a>. Until then it runs right here in Safari, no install needed.</p>
-    <div class="cta cta-host">
-      <a class="btn primary btn-host" data-umami-event="play-in-browser" href="https://splitscreen.club/play/">Host in your browser</a>
-      <a class="btn btn-strangers" data-umami-event="play-with-strangers" href="https://splitscreen.club/play/?strangers=1">Play with strangers</a>
+    <div class="get-app" data-app="ios">
+      <a class="btn btn-main" href="/app/">Open the app</a>
+      <p>Runs in your browser. The iPhone app is in testing: <a href="https://discord.gg/c8tyuajp4Q">ask for an invite on Discord</a>.</p>
     </div>
-    <p class="host-note">No install. Plug in controllers, open it on the computer at the TV, friends join with their phones.</p>
-    <div class="cta cta-download" id="download" tabindex="-1" role="group" aria-label="Download Splitscreen Club to host a room">
-      <a class="btn" data-umami-event="download-windows" href="/download/Splitscreen-Club-Setup.exe" download>Download for Windows</a>
-      <a class="btn" data-umami-event="download-mac" href="/download/Splitscreen-Club.dmg" download>Download for macOS</a>
+    <p class="phone-host">Playing on a TV? Open splitscreen.club on its computer, or <a data-umami-event="play-in-browser" href="https://splitscreen.club/play/">host on this device</a>.</p>
+
+    <div class="get-host">
+      <div class="cta">
+        <a class="btn btn-main" data-umami-event="play-in-browser" href="https://splitscreen.club/play/">Host in your browser</a>
+        <a class="btn btn-strangers" data-umami-event="play-with-strangers" href="https://splitscreen.club/play/?strangers=1">Play with strangers</a>
+      </div>
+      <p>No install. Plug in controllers, friends join with their phones.</p>
+      <p id="download" tabindex="-1">Want every game in the store? Get the early preview for
+        <a data-umami-event="download-windows" href="/download/Splitscreen-Club-Setup.exe" download>Windows</a> and
+        <a data-umami-event="download-mac" href="/download/Splitscreen-Club.dmg" download>macOS</a>.</p>
     </div>
-    <p class="dl-note">The download runs every game in the store. Early preview. Game support varies.
-      <a href="https://github.com/ontola/splitscreen-club#build-from-source">Build from source</a>.</p>
   </div>
+
+  <section class="shelf" aria-labelledby="shelf-title">
+    <div class="shelf-heading"><h2 id="shelf-title">Tonight on the couch</h2><a href="/catalog">All games</a></div>
+    <ul class="shelf-row" id="home-shelf"></ul>
+  </section>
+
   <section class="intro-video" aria-label="Splitscreen Club in one minute">
     <video poster="/web/intro.jpg" width="1920" height="1080" autoplay muted loop playsinline controls preload="metadata">
       <source src="/web/intro.webm" type="video/webm">
@@ -46,61 +55,30 @@
       Splitscreen Club in one minute: the lobby, fast game switching, phone companion, the open protocol and free open source games.
     </video>
   </section>
-  <section class="setup-comparison" aria-labelledby="setup-title">
+
+  <section class="swaps" aria-labelledby="setup-title">
     <h2 id="setup-title" class="big">Skip the setup. Stay in the game.</h2>
-    <div class="comparison-grid">
-      <div class="comparison-before">
-        <h3>Without Splitscreen Club</h3>
-        <ul>
-          <li>Waiting through loading screens</li>
-          <li>Finding a game everyone likes that fits your player count</li>
-          <li>Working through menus to set up each session</li>
-          <li>Connecting and assigning controllers again</li>
-          <li>Figuring out who’s Player 2</li>
-          <li>Sitting through video intros</li>
-        </ul>
-      </div>
-      <div class="comparison-after">
-        <h3>With Splitscreen Club</h3>
-        <ul>
-          <li><strong>Your next game is already loading.</strong><span>Games load in the background. When the next one is ready, switching is instant—without setup menus or video intros.</span></li>
-          <li><strong>Your controller stays yours.</strong><span>Controllers are linked to players across games, without assigning them again.</span></li>
-          <li><strong>Games fit your group.</strong><span>Choose from games that match your player count and preferences.</span></li>
-          <li><strong>Your character comes with you.</strong><span>Player profiles bring your own customized character into supported games.</span></li>
-        </ul>
-      </div>
+    <ul>
+      <li><del>Waiting through loading screens</del><div><h3>Your next game is ready</h3><p>It loads in the background, so switching skips the menus and video intros.</p></div></li>
+      <li><del>Figuring out who’s Player 2</del><div><h3>Your controller stays yours</h3><p>Controllers stay linked to players from one game to the next.</p></div></li>
+      <li><del>Finding a game that fits everyone</del><div><h3>Games fit your group</h3><p>Pick from games that match how many of you are playing.</p></div></li>
+      <li><del>Picking a character again</del><div><h3>Your character comes with you</h3><p>The face you drew shows up in every supported game.</p></div></li>
+    </ul>
+  </section>
+
+  <section id="studio" class="on-phone">
+    <img src="/web/app-player.webp" width="780" height="790" alt="The app showing a player called Comet with a drawn face and an Edit face button" loading="lazy" decoding="async">
+    <div>
+      <h2 class="big">Put your face in the game.</h2>
+      <p class="lead">Scan the QR code on the TV and draw a face or a hat for your character. Redraw it whenever you like.</p>
+      <p class="lead">Your phone also picks the next game, without taking over the screen.</p>
     </div>
   </section>
-  <section class="featured-games" aria-labelledby="featured-title">
-    <div class="featured-heading"><h2 id="featured-title" class="big">Your next game night.</h2><a class="btn" href="/catalog">More games →</a></div>
-    <div class="featured-grid">
-      <a class="featured-game" href="/catalog#game=ballkickers">
-        <img src="/games/previews/ballkickers-v0.1.1/ballkickers.jpg" width="960" height="540" alt="Ballkickers soccer gameplay" loading="lazy" decoding="async">
-        <div><h3>Ballkickers</h3><p>Party soccer. Charge your shot. Tackle your friends.</p></div>
-      </a>
-      <a class="featured-game" href="/catalog#game=spaceracer">
-        <img src="/games/previews/2026-09-28-v2/spaceracer.jpg" width="960" height="540" alt="SpaceRacer hover racing gameplay" loading="lazy" decoding="async">
-        <div><h3>SpaceRacer</h3><p>Boost, fly and battle your way to the finish.</p></div>
-      </a>
-      <a class="featured-game" href="/catalog#game=growing-guns">
-        <img src="/games/previews/2026-09-28-v2/growing-guns.jpg" width="960" height="540" alt="Growing Guns arena gameplay" loading="lazy" decoding="async">
-        <div><h3>Growing Guns</h3><p>Bigger weapons. Wilder rounds. Settle the score.</p></div>
-      </a>
-    </div>
-  </section>
-  <section id="studio">
-    <h2 class="big">Put your face in the game.</h2>
-    <p class="lead">Scan the lobby QR code with your phone. Draw a face or a hat for your character.
-      You can redraw it whenever you like.</p>
-    <p class="lead">You can change the playlist from your phone too. Pick the next
-      game without taking over the screen.</p>
-  </section>
-  <section>
+
+  <section class="open">
     <h2 class="big">Open protocol. Open source.</h2>
-    <p class="lead">Run Splitscreen Club locally without an account. Read the code, change
-      the lobby or connect a game you've made. The protocol is public, and games
-      can keep their own engine.</p>
-    <p class="lead"><a href="dev.html">Build for Splitscreen Club →</a></p>
+    <p class="lead">Run it locally without an account, change the lobby, or connect a game you made in any engine.</p>
+    <p class="lead"><a href="dev.html">Build for Splitscreen Club</a></p>
   </section>
   <footer><div>
     <a href="https://discord.gg/c8tyuajp4Q">Discord</a> ·
