@@ -104,6 +104,10 @@ Store profile, deleted afterwards. The App Store Connect app record for
 `io.ontola.gamenight` must exist (the API cannot create it). The build number
 is the workflow run number, the same as the APK's.
 
+For an App Store review build, run the *Mobile app* workflow by hand on `main` with
+`ios_version` set to the version of the editable App Store record (e.g. `1.0`).
+Left empty, the version is `0.1.<run number>`.
+
 Android allows plain HTTP for this app (`usesCleartextTraffic`), and iOS
 allows local networking (`NSAllowsLocalNetworking`), because the Splitscreen Club PC
 serves plain HTTP on the LAN.

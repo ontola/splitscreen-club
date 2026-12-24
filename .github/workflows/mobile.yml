@@ -13,6 +13,10 @@ on:
           when Apple answers 409; a failed run lists the team's certificates.
         required: false
         default: ''
+      ios_version:
+        description: 'App Store version of the iOS build, e.g. 1.0; empty for the usual TestFlight 0.1.<run number>'
+        required: false
+        default: ''
 concurrency:
   group: mobile-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -306,6 +310,13 @@ jobs:
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
+      - name: Choose the iOS version
+        env:
+          REQUESTED: ${{ inputs.ios_version }}
+        run: |
+          version="${REQUESTED:-0.1.${{ github.run_number }}}"
+          [[ "$version" =~ ^[0-9]+([.][0-9]+){1,2}$ ]] || { echo "::error::ios_version must look like 1.0 or 1.0.1"; exit 1; }
+          echo "IOS_VERSION=$version" >> "$GITHUB_ENV"
       - name: Use Xcode 27
         run: |
           sudo xcode-select -s /Applications/Xcode_27.1.app
@@ -343,7 +354,7 @@ jobs:
           if-no-files-found: ignore
       - name: Build unsigned
         if: env.APP_STORE_CONNECT_PRIVATE_KEY == '' || github.ref != 'refs/heads/main'
-        run: flutter build ios --release --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --no-codesign --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
+        run: flutter build ios --release --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --no-codesign --build-name="$IOS_VERSION" --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
       - name: Get the shared certificate and a profile for this run
         id: signing
         if: env.APP_STORE_CONNECT_PRIVATE_KEY != '' && github.ref == 'refs/heads/main'
@@ -365,7 +376,7 @@ jobs:
           cp "$RUNNER_TEMP/ios-signing"/*.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/
       - name: Build the signed IPA
         if: steps.signing.outcome == 'success'
-        run: flutter build ipa --release --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --export-options-plist="$RUNNER_TEMP/ios-signing/ExportOptions.plist" --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
+        run: flutter build ipa --release --dart-define=GAMENIGHT_PUSH=${GAMENIGHT_PUSH:-false} --export-options-plist="$RUNNER_TEMP/ios-signing/ExportOptions.plist" --build-name="$IOS_VERSION" --build-number=${{ github.run_number }} --dart-define=GAMENIGHT_BUILD=${{ github.run_number }}
       - name: Upload to TestFlight
         if: steps.signing.outcome == 'success'
         run: |
