@@ -151,11 +151,16 @@ jobs:
       - name: Create disk image
         run: |
           mkdir dmg-root
-          ditto "stage/Splitscreen Club.app" "dmg-root/Splitscreen Club.app"
+          mv "stage/Splitscreen Club.app" "dmg-root/Splitscreen Club.app"
           ln -s /Applications dmg-root/Applications
+          # hdiutil's own size estimate can be too small for the app ("No space
+          # left on device" while copying), so give the volume room to spare.
+          # Empty space compresses away. df tells a full runner disk apart.
+          df -h .
+          size=$(( $(du -sm dmg-root | cut -f1) * 3 / 2 + 100 ))
           # hdiutil on CI runners fails now and then with "Resource busy".
           for attempt in 1 2 3 4 5; do
-            hdiutil create -volname "Splitscreen Club" -srcfolder dmg-root -ov -format UDZO release/Splitscreen-Club.dmg && break
+            hdiutil create -volname "Splitscreen Club" -srcfolder dmg-root -size "${size}m" -ov -format UDZO release/Splitscreen-Club.dmg && break
             if [ $attempt = 5 ]; then exit 1; fi
             sleep $((attempt * 10))
           done
