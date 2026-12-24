@@ -29,7 +29,7 @@
 <li>After package verification, choose <strong>Use as preview</strong> and <a href="#playtests">playtest</a> the exact build at real tables, then <strong>Send for review</strong> in the <strong>Review</strong> tab. Once approved, choose <strong>Publish to players</strong>.</li>
 </ol>
 <p>Packages may be at most 512 MiB, with at most 2 GiB extracted from a ZIP. Use a ZIP for executables with DLLs, PCK files or other assets. LÖVE packages need a platform runtime registered by Splitscreen Club. Splitscreen Club copies URL imports into its own storage; gamers never depend on an expiring source URL.</p>
-<p>A version identifies immutable bytes for one game and platform. Retrying the same version and checksum returns the same build. Changed bytes require a new version. Interrupted uploads can be retried. Choosing an older ready build for stable rolls back that platform without uploading again.</p>
+<p>A version identifies immutable bytes for one game and platform. Retrying the same version and checksum returns the same build. Changed bytes require a new version. A game keeps up to 100 builds; when it is full, the oldest previews make room. The newest 20 per platform, builds in a channel, builds sent for review and every build that was ever public stay. Interrupted uploads can be retried. Choosing an older ready build for stable rolls back that platform without uploading again.</p>
 <p>Previews are private to the owner, their game-scoped keys and tables with a tester seated. Public releases remain downloadable after rollback so cached catalogs still work. The portal shows upload failures and publishing activity.</p>
 <h2 id="playtests">Playtests</h2>
 <p>Play your preview with real people before it reaches the store. In the portal, open your game's <strong>Playtest</strong> tab and create an invite link. Anyone who opens it and signs in with a Splitscreen Club account becomes a tester; you are always one yourself.</p>
@@ -176,7 +176,8 @@ releases):</p>
 <div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">GAMENIGHT_API_TOKEN=gn_pub_... python3 gamenight-publish.py store
 </code></pre></div>
 <p>Run it in your game's folder. It reads <code>gamenight.json</code> (title, tagline,
-developer, players, tags, round length, links) and uploads what it finds in
+developer, players and what they play with, tags, round length, open beta,
+links) and uploads what it finds in
 <code>assets/gamenight/</code>:</p>
 <table>
 <thead>
@@ -221,10 +222,11 @@ costs no media quota. Pricing is never changed from the command line.</p>
 contains <code>url</code> and <code>kind</code>. Invalid video returns <code>422</code> with an explanation.
 Uploading the same bytes again returns the same <code>url</code>.</li>
 <li><code>PUT /v1/developer/games/{game}/store</code> with any of <code>title</code>, <code>tagline</code>,
-<code>players_min</code>, <code>players_max</code>, <code>tags</code>, <code>match_minutes</code>, <code>homepage</code>, <code>source</code>,
+<code>players_min</code>, <code>players_max</code>, <code>keyboard</code>, <code>mouse</code>, <code>shared_keyboard</code>,
+<code>play_with</code>, <code>min_phones</code>, <code>tags</code>, <code>match_minutes</code>, <code>beta</code>, <code>homepage</code>, <code>source</code>,
 <code>cover</code>, <code>icon</code>, <code>screenshot</code>, <code>video</code>, <code>poster</code> and <code>images</code> (up to 9 URLs).
-Fields you leave out stay as they are; an empty string removes artwork or a
-link. <code>video</code> replaces the gameplay clip and <code>images</code> replaces the gallery
+Fields you leave out stay as they are, so end an open beta with
+<code>&quot;beta&quot;: false</code>; an empty string removes artwork or a link. <code>video</code> replaces the gameplay clip and <code>images</code> replaces the gallery
 images; YouTube trailers added in the portal are kept. The response says
 whether <code>preview_ready</code> is true.</li>
 </ol>
@@ -252,7 +254,7 @@ another game cannot satisfy this game's requirement.</p>
 <p>Run the <a href="/docs/testing">integration checks</a> against the package players will download. Evidence from a different operating system or build does not count for this release. Missing checks remain untested.</p>
 <p>The integration rating separates smooth play, player personalisation and optional extras. Faces are checked separately from colours and names. Staff review the build and distribution permission before publication; sending a message or submitting a build does not publish it automatically.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="0c786f0b7ae20a2b08fd106d8ed65b9add655a2a91885823f912fd8dbfb20370">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="2bb175a24bbb25816d00e575ce1b3f9b43b6e01ff3ec3957e8359b4f8b6540ca">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/testing"><small>Previous</small>Test your integration</a><a href="/docs/store-clip"><small>Next</small>Store clip</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#where-your-games-data-lives">Where your game&#x27;s data lives</a><a href="#prepare-a-release">Prepare a release</a><a href="#playtests">Playtests</a><a href="#connect-github-actions">Connect GitHub Actions</a><a href="#other-ci-systems-and-local-previews">Other CI systems and local previews</a><a href="#publishing-api">Publishing API</a><a href="#catalog-updates">Catalog updates</a><a href="#required-gameplay-video">Required gameplay video</a><a href="#optional-artwork">Optional artwork</a><a href="#review-the-exact-build">Review the exact build</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

@@ -4430,7 +4430,7 @@ For a new game, sign in to the [developer portal](https://splitscreen.club/devel
 
 Packages may be at most 512 MiB, with at most 2 GiB extracted from a ZIP. Use a ZIP for executables with DLLs, PCK files or other assets. LÖVE packages need a platform runtime registered by Splitscreen Club. Splitscreen Club copies URL imports into its own storage; gamers never depend on an expiring source URL.
 
-A version identifies immutable bytes for one game and platform. Retrying the same version and checksum returns the same build. Changed bytes require a new version. Interrupted uploads can be retried. Choosing an older ready build for stable rolls back that platform without uploading again.
+A version identifies immutable bytes for one game and platform. Retrying the same version and checksum returns the same build. Changed bytes require a new version. A game keeps up to 100 builds; when it is full, the oldest previews make room. The newest 20 per platform, builds in a channel, builds sent for review and every build that was ever public stay. Interrupted uploads can be retried. Choosing an older ready build for stable rolls back that platform without uploading again.
 
 Previews are private to the owner, their game-scoped keys and tables with a tester seated. Public releases remain downloadable after rollback so cached catalogs still work. The portal shows upload failures and publishing activity.
 
@@ -4594,7 +4594,8 @@ GAMENIGHT_API_TOKEN=gn_pub_... python3 gamenight-publish.py store
 ```
 
 Run it in your game's folder. It reads `gamenight.json` (title, tagline,
-developer, players, tags, round length, links) and uploads what it finds in
+developer, players and what they play with, tags, round length, open beta,
+links) and uploads what it finds in
 `assets/gamenight/`:
 
 | File | Becomes |
@@ -4616,10 +4617,11 @@ The script uses two endpoints, which accept a publish key or an owner session:
    contains `url` and `kind`. Invalid video returns `422` with an explanation.
    Uploading the same bytes again returns the same `url`.
 2. `PUT /v1/developer/games/{game}/store` with any of `title`, `tagline`,
-   `players_min`, `players_max`, `tags`, `match_minutes`, `homepage`, `source`,
+   `players_min`, `players_max`, `keyboard`, `mouse`, `shared_keyboard`,
+   `play_with`, `min_phones`, `tags`, `match_minutes`, `beta`, `homepage`, `source`,
    `cover`, `icon`, `screenshot`, `video`, `poster` and `images` (up to 9 URLs).
-   Fields you leave out stay as they are; an empty string removes artwork or a
-   link. `video` replaces the gameplay clip and `images` replaces the gallery
+   Fields you leave out stay as they are, so end an open beta with
+   `"beta": false`; an empty string removes artwork or a link. `video` replaces the gameplay clip and `images` replaces the gallery
    images; YouTube trailers added in the portal are kept. The response says
    whether `preview_ready` is true.
 
