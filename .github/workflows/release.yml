@@ -8,7 +8,9 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: automatic-preview
+  # A run after a red "Build and test" only skips. In the shared group it
+  # would still push out a release that is waiting there.
+  group: ${{ github.event.workflow_run.conclusion == 'success' && 'automatic-preview' || format('automatic-preview-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 jobs:
   select:

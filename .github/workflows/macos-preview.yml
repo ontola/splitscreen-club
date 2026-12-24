@@ -16,11 +16,11 @@ on:
         required: false
       MACOS_CERTIFICATE_PASSWORD:
         required: false
-      APPLE_API_KEY_P8:
+      APP_STORE_CONNECT_PRIVATE_KEY:
         required: false
-      APPLE_API_KEY_ID:
+      APP_STORE_CONNECT_KEY_ID:
         required: false
-      APPLE_API_ISSUER_ID:
+      APP_STORE_CONNECT_ISSUER_ID:
         required: false
   workflow_dispatch:
     inputs:
@@ -169,12 +169,12 @@ jobs:
         if: steps.signing.outputs.identity != '-'
         env:
           SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
-          API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
           if [ -z "$API_KEY_P8" ] || [ -z "$API_KEY_ID" ] || [ -z "$API_ISSUER_ID" ]; then
-            echo "::error::Signing is configured but APPLE_API_KEY_P8, APPLE_API_KEY_ID or APPLE_API_ISSUER_ID is missing"; exit 1
+            echo "::error::Signing is configured but APP_STORE_CONNECT_PRIVATE_KEY, APP_STORE_CONNECT_KEY_ID or APP_STORE_CONNECT_ISSUER_ID is missing"; exit 1
           fi
           codesign --force --sign "$SIGN_IDENTITY" --timestamp release/Splitscreen-Club.dmg
           key="$RUNNER_TEMP/AuthKey.p8"

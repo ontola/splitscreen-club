@@ -36,9 +36,9 @@ With these repository secrets, the workflow signs every executable inside out wi
 | --- | --- |
 | `MACOS_CERTIFICATE_P12` | Base64 of a **Developer ID Application** certificate with its private key, exported from Keychain Access as `.p12` (`base64 -i cert.p12 \| pbcopy`). |
 | `MACOS_CERTIFICATE_PASSWORD` | The export password of that `.p12`. |
-| `APPLE_API_KEY_P8` | Contents (or base64) of an App Store Connect API key `AuthKey_XXXX.p8` with the Developer role. |
-| `APPLE_API_KEY_ID` | That key's ID. |
-| `APPLE_API_ISSUER_ID` | The issuer ID shown above the keys list in App Store Connect > Users and Access > Integrations. |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | Contents (or base64) of an App Store Connect API key `AuthKey_XXXX.p8`. The same key as the iOS build in `mobile.yml`. |
+| `APP_STORE_CONNECT_KEY_ID` | That key's ID. |
+| `APP_STORE_CONNECT_ISSUER_ID` | The issuer ID shown above the keys list in App Store Connect > Users and Access > Integrations. |
 
 Once the certificate secret is present, a missing API key fails the build instead of silently shipping an unnotarized DMG. The automatic release workflow passes these secrets on with `secrets: inherit`.
 
