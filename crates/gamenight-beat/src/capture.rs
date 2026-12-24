@@ -156,7 +156,8 @@ mod windows_loopback {
                     let s = unsafe {
                         std::slice::from_raw_parts(data.cast::<f32>(), frames as usize * CHANNELS)
                     };
-                    mono.extend(s.chunks_exact(CHANNELS).map(|c| (c[0] + c[1]) * 0.5));
+                    let (pairs, _) = s.as_chunks::<CHANNELS>();
+                    mono.extend(pairs.iter().map(|c| (c[0] + c[1]) * 0.5));
                 }
                 unsafe { capture.ReleaseBuffer(frames) }.map_err(err)?;
             }
