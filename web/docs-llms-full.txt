@@ -4094,9 +4094,13 @@ the beat, without looking at any audio itself.
 The fraction tells you how far into the beat you are, and the whole number
 which beat it is, for moves that take turns.
 
-There is often no beat: no music, a quiet passage, or a host that cannot hear
+There is often no beat: no music, a breakdown where the drums stop, or a host that cannot hear
 it (see [Where it works](https://splitscreen.club/docs/music#where-it-works)). **Without a beat, play exactly as
 you would otherwise.** Never wait for one.
+
+So a dance stops and starts in the middle of a song: it ends within a bar or
+two of the drums, and starts again in time when they come back. Ease in and out
+of your dance so that this looks natural.
 
 ## Read it
 
@@ -5725,8 +5729,10 @@ found, corrected or lost:
 `at_ms` is when a beat fell (Unix time in milliseconds) and `count` which beat
 that was. So at any moment the count of beats is
 `count + (now_ms - at_ms) * bpm / 60000`, whole right on a beat. Without `beat`
-there is no music, or none with a steady beat: play as if the message did not
-exist. Hosts that cannot hear the music never send it. `at_ms` can lie a little
+there is no music, or no clear beat right now: play as if the message did not
+exist. That happens in the middle of a song too: in a breakdown, where the
+drums stop, the beat goes away within a bar or two, and it comes back in time
+with the drums. Hosts that cannot hear the music never send it. `at_ms` can lie a little
 in the past or the future, and overlays do not get this message.
 The SDKs ask for it by themselves. It is opt-in because older Rust and Bevy
 games stop at a message they do not know.

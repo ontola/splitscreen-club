@@ -2,6 +2,12 @@
 //! onsets), the spacing at which onsets repeat, then where in that spacing
 //! they fall, bass first. An answer counts once several looks agree, and a
 //! beat once found is held through fills and quiet bars.
+//!
+//! Holding it is not the same as telling it: in a breakdown the drums stop
+//! and nobody should dance. So every held beat is also weighed against how
+//! hard the beats of this music hit ([`Drive`]), and [`Tracker::beat`] is
+//! None while they do not. The count runs on underneath, so the first beats
+//! of the drop are enough to dance again, in time.
 use crate::Beat;
 use std::collections::VecDeque;
 use std::f64::consts::TAU;
@@ -33,6 +39,65 @@ const SLOTS: usize = 48;
 /// (measured on a kick drum, `it_finds_tempo_and_phase`).
 const LEAD: f64 = -0.006;
 
+/// Beats weighed together, and the last of them that make a bar.
+const PHRASE: usize = 8;
+const BAR: usize = 4;
+/// Of how hard this music's beats hit: when a whole bar stays below GONE the
+/// drums have stopped, when a phrase is below FAINT they have faded, and two
+/// beats of a bar above BACK bring the dance back.
+const GONE: f64 = 0.25;
+const FAINT: f64 = 0.4;
+const BACK: f64 = 0.6;
+/// Onsets this regular are a beat, however soft (0 to 1).
+const REGULAR: f64 = 0.4;
+
+/// Whether the beat can be heard now, not only counted.
+#[derive(Default)]
+struct Drive {
+    /// How hard the latest beats hit, oldest first.
+    hits: VecDeque<f64>,
+    /// How hard they do when this music is going.
+    full: f64,
+    /// The time of the last beat weighed.
+    at: f64,
+    on: bool,
+}
+
+impl Drive {
+    /// `clear`: how regular the last ten seconds were ([`Tracker::estimate`]).
+    fn beat(&mut self, hit: f64, clear: f64) {
+        self.hits.push_back(hit);
+        if self.hits.len() > PHRASE {
+            self.hits.pop_front();
+        }
+        // The harder half: many songs hit on every other beat only.
+        let phrase = self.hardest(PHRASE);
+        let half = phrase.len().div_ceil(2);
+        let strong = phrase[..half].iter().sum::<f64>() / half as f64;
+        let bar = self.hardest(BAR);
+        // Up within bars, down slowly, and slower still in a breakdown: that
+        // is measured against the drums before it, a softer song by itself.
+        let k = match (strong > self.full, self.on) {
+            (true, _) => 0.2,
+            (false, true) => 0.02,
+            (false, false) => 0.01,
+        };
+        self.full += (strong - self.full) * k;
+        self.on = if self.on {
+            bar[0] > GONE * self.full && (strong > FAINT * self.full || clear > REGULAR)
+        } else {
+            bar.get(1).is_some_and(|b| *b > BACK * self.full)
+        };
+    }
+
+    /// The last `n` hits, hardest first.
+    fn hardest(&self, n: usize) -> Vec<f64> {
+        let mut v: Vec<f64> = self.hits.iter().rev().take(n).copied().collect();
+        v.sort_by(|a, b| b.total_cmp(a));
+        v
+    }
+}
+
 pub struct Tracker {
     rate: f64,
     window: Vec<f64>,
@@ -51,6 +116,8 @@ pub struct Tracker {
     /// The latest answer that is not the held beat, and how often in a row.
     rival: Option<(Beat, u32)>,
     unclear: u32,
+    clear: f64,
+    drive: Drive,
     lost: &'static str,
 }
 
@@ -73,17 +140,29 @@ impl Tracker {
             beat: None,
             rival: None,
             unclear: 0,
+            clear: 0.0,
+            drive: Drive::default(),
             lost: "nothing heard yet",
         }
     }
 
+    /// The beat, while it can be heard clearly.
     pub fn beat(&self) -> Option<Beat> {
+        self.beat.filter(|_| self.drive.on)
+    }
+
+    /// The beat being counted, also through a breakdown.
+    pub fn counted(&self) -> Option<Beat> {
         self.beat
     }
 
     /// Why there is no beat, for a log.
     pub fn lost(&self) -> &'static str {
-        self.lost
+        if self.beat.is_some() {
+            "a part without a clear beat"
+        } else {
+            self.lost
+        }
     }
 
     /// `mono` was heard up to `now` (seconds). Call it with nothing in
@@ -121,6 +200,7 @@ impl Tracker {
             self.beat = None;
             self.rival = None;
             self.lost = "silence";
+            self.drive = Drive::default();
             self.full.clear();
             self.bass.clear();
         }
@@ -168,6 +248,7 @@ impl Tracker {
                 self.look_at = self.last + LOOK;
                 self.look();
             }
+            self.weigh();
         }
     }
 
@@ -211,11 +292,63 @@ impl Tracker {
         out
     }
 
+    /// Weighs the held beats that have passed since the last time.
+    fn weigh(&mut self) {
+        let Some(held) = self.beat else {
+            self.drive.on = false;
+            self.drive.hits.clear();
+            return;
+        };
+        let period = held.period();
+        // A beat just found was already playing: weigh what is still in view.
+        if self.drive.hits.is_empty() {
+            self.drive.at = self.last - PHRASE as f64 * period;
+        }
+        // Wait until all of a beat is in, its hit and half a beat around it.
+        let newest = self.last - 0.5 * period;
+        let mut at = held.at + held.beats(newest).floor() * period;
+        let mut due = vec![];
+        while at > self.drive.at + 0.5 * period {
+            due.push(at);
+            at -= period;
+        }
+        for at in due.into_iter().rev() {
+            self.drive.at = at;
+            if let Some(hit) = self.hit(at, period) {
+                self.drive.beat(hit, self.clear);
+            }
+        }
+    }
+
+    /// How far the onsets on a beat stand out from those around it.
+    fn hit(&self, at: f64, period: f64) -> Option<f64> {
+        let hz = self.hop_rate();
+        let n = self.full.len() as f64;
+        let index = |t: f64| n - 1.0 - (self.last - t) * hz;
+        let (from, to) = (index(at - 0.5 * period), index(at + 0.5 * period));
+        if from < 0.0 {
+            return None;
+        }
+        let near = (0.1 * period).max(0.04) * hz;
+        let (mut top, mut sum, mut count) = (0.0f64, 0.0, 0.0);
+        for i in from as usize..=(to as usize).min(self.full.len() - 1) {
+            let v = self.full[i] + 1.5 * self.bass[i];
+            if (i as f64 - index(at)).abs() <= near {
+                top = top.max(v);
+            }
+            sum += v;
+            count += 1.0;
+        }
+        Some((top - sum / count).max(0.0))
+    }
+
     /// One look at the last seconds.
     fn look(&mut self) {
         let Some((beat, clear)) = self.estimate() else {
+            self.clear = 0.0;
             return;
         };
+        self.clear = clear;
         // Half or double the held tempo is the same music counted otherwise.
         let beat = self
             .beat
@@ -573,9 +706,58 @@ mod tests {
         for c in s.chunks(480) {
             end += 0.01;
             t.push(end, c);
-            assert!(t.beat().is_some(), "let go at {end}");
+            assert!(t.counted().is_some(), "let go at {end}");
         }
         assert!(off(&t.beat().unwrap(), end, 120.0, 0.0).abs() < 0.02);
+    }
+
+    #[test]
+    fn a_breakdown_stops_the_dance_and_the_drop_starts_it_in_time() {
+        for bpm in [90.0, 124.0, 174.0] {
+            // Drums for 16 s, twelve seconds of pad and soft hats, drums.
+            let mut s = song(bpm, 0.0, 44.0);
+            let (stop, back) = (bar_at(bpm, 16.0), bar_at(bpm, 28.0));
+            let pad = song(bpm, 100.0, 44.0);
+            let mut noise = 9u32;
+            for i in (stop * RATE) as usize..(back * RATE) as usize {
+                noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let since = (i as f64 / RATE * bpm / 30.0).fract() * 30.0 / bpm;
+                let hat = 0.01 * (-since * 60.0).exp() * (noise as f64 / u32::MAX as f64 - 0.5);
+                s[i] = pad[i] + hat as f32;
+            }
+            let mut t = Tracker::new(RATE);
+            let (mut now, mut off_at, mut on_at) = (0.0, None, None);
+            for c in s.chunks(480) {
+                now += 0.01;
+                t.push(now, c);
+                let on = t.beat().is_some();
+                if now > 8.0 && now < stop {
+                    assert!(on, "{bpm}: stopped at {now} with the drums going");
+                }
+                if now > stop && !on && off_at.is_none() {
+                    off_at = Some(now - stop);
+                }
+                if off_at.is_some() && now < back {
+                    assert!(!on, "{bpm}: danced at {now} without drums");
+                }
+                if now > back && on && on_at.is_none() {
+                    on_at = Some(now - back);
+                    let ms = off(&t.beat().unwrap(), now, bpm, 0.0) * 1000.0;
+                    assert!(ms.abs() < 30.0, "{bpm}: {ms} ms off at the drop");
+                }
+            }
+            let bar = 4.0 * 60.0 / bpm;
+            let (off_at, on_at) = (off_at.expect("off"), on_at.expect("on"));
+            println!("{bpm}: off after {off_at:.2} s, on after {on_at:.2} s, a bar is {bar:.2} s");
+            assert!(off_at < 1.6 * bar, "{bpm}: still dancing {off_at} s in");
+            assert!(on_at < 1.1 * bar, "{bpm}: {on_at} s late at the drop");
+        }
+    }
+
+    /// The first whole bar at or after `t`.
+    fn bar_at(bpm: f64, t: f64) -> f64 {
+        let bar = 240.0 / bpm;
+        (t / bar).ceil() * bar
     }
 
     #[test]

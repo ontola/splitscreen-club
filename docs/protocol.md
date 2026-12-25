@@ -553,8 +553,10 @@ found, corrected or lost:
 `at_ms` is when a beat fell (Unix time in milliseconds) and `count` which beat
 that was. So at any moment the count of beats is
 `count + (now_ms - at_ms) * bpm / 60000`, whole right on a beat. Without `beat`
-there is no music, or none with a steady beat: play as if the message did not
-exist. Hosts that cannot hear the music never send it. `at_ms` can lie a little
+there is no music, or no clear beat right now: play as if the message did not
+exist. That happens in the middle of a song too: in a breakdown, where the
+drums stop, the beat goes away within a bar or two, and it comes back in time
+with the drums. Hosts that cannot hear the music never send it. `at_ms` can lie a little
 in the past or the future, and overlays do not get this message.
 The SDKs ask for it by themselves. It is opt-in because older Rust and Bevy
 games stop at a message they do not know.

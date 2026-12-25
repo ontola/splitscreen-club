@@ -15,9 +15,13 @@ the beat, without looking at any audio itself.
 The fraction tells you how far into the beat you are, and the whole number
 which beat it is, for moves that take turns.
 
-There is often no beat: no music, a quiet passage, or a host that cannot hear
+There is often no beat: no music, a breakdown where the drums stop, or a host that cannot hear
 it (see [Where it works](#where-it-works)). **Without a beat, play exactly as
 you would otherwise.** Never wait for one.
+
+So a dance stops and starts in the middle of a song: it ends within a bar or
+two of the drums, and starts again in time when they come back. Ease in and out
+of your dance so that this looks natural.
 
 ## Read it
 
