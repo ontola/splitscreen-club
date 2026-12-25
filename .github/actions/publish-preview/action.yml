@@ -1,0 +1,59 @@
+name: Publish preview release
+description: Assemble the installers this run has built so far and publish them, or add them to the release that is already out.
+# Needs the repository checked out, and GH_TOKEN, GH_REPO, REVISION and VERSION
+# in the job's environment.
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: release-catalog
+        path: catalog/games
+    - uses: actions/download-artifact@v4
+      with:
+        name: game-contract-windows
+        path: evidence
+    - uses: actions/download-artifact@v4
+      with:
+        name: gamenight-love-party
+        path: games
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: gamenight-*-installer
+        path: installers
+    - name: Require exact certified downloads
+      shell: bash
+      run: python scripts/game-contract.py --gate --platform windows --output evidence --pack games
+    - name: Assemble immutable release
+      shell: bash
+      run: |
+        mkdir release
+        cp games/*.love release/
+        cp installers/gamenight-windows-installer/* release/
+        only=--windows-only
+        if [ -d installers/gamenight-macos-installer ]; then cp installers/gamenight-macos-installer/* release/; only=; fi
+        tar -czf release/game-contract-windows.tar.gz -C evidence .
+        tar -czf release/catalog.tar.gz catalog/games
+        python scripts/release-manifest.py release --version "$VERSION" --revision "$REVISION" --run "$GITHUB_RUN_ID" $only
+    # A build takes about 45 minutes and main often moves meanwhile. Waiting
+    # for a commit that stays current would publish nothing on a busy day,
+    # so publish unless a newer preview is already out. Versions follow the
+    # CI run number, so newer commits always have higher versions.
+    - name: Publish unless a newer preview is already out
+      shell: bash
+      run: |
+        newest=$(gh release list --limit 100 --json tagName,isDraft \
+          --jq '[.[] | select(.isDraft | not) | .tagName | select(test("^v0[.]2[.][0-9]+$")) | ltrimstr("v0.2.") | tonumber] | max // 0')
+        if [ "${VERSION#0.2.}" -lt "$newest" ]; then
+          echo "Preview 0.2.$newest is already out; keeping it." >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
+        # Re-running a run whose macOS job failed adds the Mac installer to
+        # its own published release (same commit and run); release.json is
+        # replaced so the website promotes the Mac download too.
+        if ! gh release view "v$VERSION" --json isDraft > /dev/null 2>&1; then
+          gh release create "v$VERSION" --draft --prerelease --target "$REVISION" --title "Splitscreen Club $VERSION preview" --generate-notes
+        fi
+        gh release upload "v$VERSION" release/* --clobber
+        gh release edit "v$VERSION" --draft=false --prerelease
+        echo "Published https://github.com/$GH_REPO/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
