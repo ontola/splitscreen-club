@@ -7,11 +7,9 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency:
-  # A run after a red "Build and test" only skips. In the shared group it
-  # would still push out a release that is waiting there.
-  group: ${{ github.event.workflow_run.conclusion == 'success' && 'automatic-preview' || format('automatic-preview-skip-{0}', github.run_id) }}
-  cancel-in-progress: false
+# No shared queue here: a release that still waits for a Mac must not hold up
+# the next Windows one. The installer workflows each build one at a time, and a
+# newer release takes the place of one that waits there.
 jobs:
   select:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository

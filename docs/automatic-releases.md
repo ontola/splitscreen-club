@@ -7,7 +7,7 @@ cannot publish. A newer commit supersedes an older build before publication.
 The pipeline certifies the Windows game packages, builds the Windows installer
 and publishes it. It then builds and smoke-tests the universal macOS app and adds
 it to the same release: GitHub often has no Mac free, and Windows does not wait
-for one. **Retry Mac installer** starts a Mac job that never got a Mac again. Both installers use the same
+for one, nor does the next release. **Retry Mac installer** starts a Mac job that never got a Mac again. Both installers use the same
 release catalog, with immutable download URLs and checksums for the exact tested
 LÖVE files. Native game downloads keep their pinned URLs and are installed in the
 Windows packaging check.
