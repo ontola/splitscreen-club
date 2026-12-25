@@ -4590,7 +4590,7 @@ Add this step after packaging and testing:
 ```yaml
 - name: Upload Splitscreen Club preview
   id: gamenight
-  uses: ontola/gamepad-party@main
+  uses: ontola/splitscreen-club@main
   with:
     token: ${{ secrets.GAMENIGHT_API_TOKEN }}
     game: my-game
@@ -4605,7 +4605,7 @@ Pin the action to a reviewed commit SHA for reproducible CI. It calculates the c
 
 Use `channel: stable` for automated public releases. That requires a publish-scoped key and Splitscreen Club distribution approval. Never provide secrets to pull-request code from untrusted forks. Build/test PRs without publishing; publish from trusted main or version-tag workflows.
 
-Keys are restricted to one game. The portal lists expiry and last use. Create a replacement, update your CI secret, then revoke the old key. Revocation is immediate, including before an upload completes. Keys expire after 90 days by default; choose 30 days or up to one year. CI keys cannot create more keys or edit account details.
+Keys are restricted to one game. The portal lists expiry and last use. Create a replacement, update your CI secret, then revoke the old key. Revocation is immediate, including before an upload completes. Keys expire after a year by default; you can choose 30 or 90 days, or no expiry. CI keys cannot create more keys or edit account details.
 
 Games that build in one workflow and publish from a second `workflow_run` workflow can call the reusable workflow instead of copying these steps. It only uploads successful `main` or `v*` builds from your own repository:
 

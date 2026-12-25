@@ -40,7 +40,7 @@
 <p>Add this step after packaging and testing:</p>
 <div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-yaml">- name: Upload Splitscreen Club preview
   id: gamenight
-  uses: ontola/gamepad-party@main
+  uses: ontola/splitscreen-club@main
   with:
     token: ${{ secrets.GAMENIGHT_API_TOKEN }}
     game: my-game
@@ -52,7 +52,7 @@
 </code></pre></div>
 <p>Pin the action to a reviewed commit SHA for reproducible CI. It calculates the checksum, streams the upload, promotes the preview and adds a portal link to the Actions summary. Outputs are <code>build-id</code>, <code>sha256</code> and <code>portal-url</code>.</p>
 <p>Use <code>channel: stable</code> for automated public releases. That requires a publish-scoped key and Splitscreen Club distribution approval. Never provide secrets to pull-request code from untrusted forks. Build/test PRs without publishing; publish from trusted main or version-tag workflows.</p>
-<p>Keys are restricted to one game. The portal lists expiry and last use. Create a replacement, update your CI secret, then revoke the old key. Revocation is immediate, including before an upload completes. Keys expire after 90 days by default; choose 30 days or up to one year. CI keys cannot create more keys or edit account details.</p>
+<p>Keys are restricted to one game. The portal lists expiry and last use. Create a replacement, update your CI secret, then revoke the old key. Revocation is immediate, including before an upload completes. Keys expire after a year by default; you can choose 30 or 90 days, or no expiry. CI keys cannot create more keys or edit account details.</p>
 <p>Games that build in one workflow and publish from a second <code>workflow_run</code> workflow can call the reusable workflow instead of copying these steps. It only uploads successful <code>main</code> or <code>v*</code> builds from your own repository:</p>
 <div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-yaml">on:
   workflow_run:
@@ -254,7 +254,7 @@ another game cannot satisfy this game's requirement.</p>
 <p>Run the <a href="/docs/testing">integration checks</a> against the package players will download. Evidence from a different operating system or build does not count for this release. Missing checks remain untested.</p>
 <p>The integration rating separates smooth play, player personalisation and optional extras. Faces are checked separately from colours and names. Staff review the build and distribution permission before publication; sending a message or submitting a build does not publish it automatically.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="2dbb96be003304cc54b5da1a204513f3d726124295edad4f0ac87b744b503f43">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="b21831b2518119a4ff5a71c4530c44033f169b779ce7b5fadee5056ea98b1467">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/testing"><small>Previous</small>Test your integration</a><a href="/docs/store-clip"><small>Next</small>Store clip</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#where-your-games-data-lives">Where your game&#x27;s data lives</a><a href="#prepare-a-release">Prepare a release</a><a href="#playtests">Playtests</a><a href="#connect-github-actions">Connect GitHub Actions</a><a href="#other-ci-systems-and-local-previews">Other CI systems and local previews</a><a href="#publishing-api">Publishing API</a><a href="#catalog-updates">Catalog updates</a><a href="#required-gameplay-video">Required gameplay video</a><a href="#optional-artwork">Optional artwork</a><a href="#review-the-exact-build">Review the exact build</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>
