@@ -74,6 +74,9 @@ class FakeRoom {
     },
   };
 
+  /// The game on the TV; null in the lobby.
+  String? playing = 'ballkickers';
+
   late final client = MockClient((request) async {
     final key = '${request.method} ${request.url.path}';
     calls.add('$key ${request.url.query}'.trim());
@@ -119,7 +122,7 @@ class FakeRoom {
               'current': 0,
               'queued': 1,
             },
-            'playing': 'ballkickers',
+            'playing': playing,
             'next': 'neon-siege',
           }),
           200,
@@ -358,6 +361,29 @@ void main() {
         await close(tester);
       },
     );
+
+    testWidgets('in the lobby a game that fits starts in one tap',
+        (tester) async {
+      room.playing = null;
+      state.session = const SessionInfo(linked: true, playerId: 'p1');
+      await show(tester);
+      final row = find.byKey(const ValueKey('play-now'));
+      expect(find.descendant(of: row, matching: find.text('Ballkickers')),
+          findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('Stack Together')),
+          findsNothing,
+          reason: 'the host says it does not fit these players');
+      await tester.tap(find.descendant(of: row, matching: find.text('Play')));
+      await tester.pump();
+      await tester.pump();
+      expect(room.bodies['POST /api/playlist/next'], {
+        'profile': state.profileId,
+        'game': 'ballkickers',
+        'start': true,
+      });
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
 
     testWidgets('in an online room there is no Join a room button', (
       tester,

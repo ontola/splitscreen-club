@@ -725,6 +725,11 @@ class _NowAndNextState extends State<NowAndNext> {
   Timer? _timer;
   var _catalog = const <String, CatalogGame>{};
 
+  /// What this table can start now, while no game is on. The host counts who
+  /// has a controller and who only a phone, so these all really start.
+  var _playable = const <HostGame>[];
+  bool _starting = false;
+
   AppState get state => widget.state;
 
   @override
@@ -757,10 +762,85 @@ class _NowAndNextState extends State<NowAndNext> {
     try {
       final view = await api.playlist();
       if (mounted) setState(() => _view = view);
+      final playable = view.playing != null || _currentTitle != null
+          ? const <HostGame>[]
+          : [
+              for (final game in await api.games())
+                if (game.playable && !hostOnlyGames.contains(game.id)) game
+            ];
+      if (mounted) setState(() => _playable = playable);
     } on ApiError {
       // Keep what we showed; the next poll tries again.
     }
   }
+
+  /// The room's own idea of the game on the TV.
+  String? get _currentTitle => state.inHostedRoom
+      ? state.hostedRoom?.currentTitle
+      : state.session?.currentTitle;
+
+  /// One tap from the lobby to a game: nothing is on, so nothing to confirm.
+  Future<void> _startNow(HostGame game) async {
+    final controls = roomControlsFor(state);
+    if (controls == null || _starting) return;
+    setState(() => _starting = true);
+    try {
+      await controls.playNext(game.id, start: true);
+      if (mounted) toast(context, '${_title(game)} starts on the TV');
+    } on ApiError catch (e) {
+      if (mounted) toast(context, e.message);
+    } finally {
+      if (mounted) setState(() => _starting = false);
+      unawaited(_load());
+    }
+  }
+
+  /// The store's entry for a host's game; a local Warp build
+  /// ("sideways-warp") uses the game's own.
+  CatalogGame? _store(HostGame game) =>
+      _catalog[game.id] ??
+      (game.id.endsWith('-warp')
+          ? _catalog[game.id.substring(0, game.id.length - '-warp'.length)]
+          : null);
+
+  String _title(HostGame game) =>
+      _store(game)?.title ?? game.toCatalogGame(game.id).title;
+
+  Widget _playNowRow() => SizedBox(
+        height: 164,
+        child: ListView.separated(
+          key: const ValueKey('play-now'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          itemCount: _playable.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (context, i) {
+            final game = _playable[i];
+            final title = _title(game);
+            return SizedBox(
+              width: 96,
+              child: Column(children: [
+                GameThumbnail(game: _store(game), title: title, size: 72),
+                const SizedBox(height: 4),
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  height: 40,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: _starting ? null : () => _startNow(game),
+                    child: Text('Play', semanticsLabel: 'Play $title'),
+                  ),
+                ),
+              ]),
+            );
+          },
+        ),
+      );
 
   Future<void> _openAll() async {
     await PlaylistScreen.open(context, state);
@@ -857,11 +937,8 @@ class _NowAndNextState extends State<NowAndNext> {
     final shown = upcoming.take(3).toList();
     final more = upcoming.length - shown.length;
     // Before the first poll, the room's own idea of the current game.
-    final fallbackTitle = state.inHostedRoom
-        ? state.hostedRoom?.currentTitle
-        : state.session?.currentTitle;
     final nowTitle =
-        playing != null ? view!.entries[playing].title : fallbackTitle;
+        playing != null ? view!.entries[playing].title : _currentTitle;
     final nowGame = playing != null ? view!.entries[playing].game : null;
     return Card(
       key: const ValueKey('now-and-next'),
@@ -896,6 +973,7 @@ class _NowAndNextState extends State<NowAndNext> {
                     title: nowTitle,
                     playing: true),
           ),
+          if (nowTitle == null && _playable.isNotEmpty) _playNowRow(),
           const Divider(height: 8, indent: 16, endIndent: 16),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
