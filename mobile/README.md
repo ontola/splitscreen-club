@@ -23,7 +23,7 @@ from the game's download; on iOS it links to the App Store.
 
 The app joins centrally registered rooms as a guest by default. No email or
 installation is needed: the hosted website provides the same private phone
-screens. Signing in is optional, from **You → Save your player**.
+screens. Signing in is optional, from **You → Sign in or create an account**.
 Email sign-in uses a six-digit, single-use code tied to the app that requested
 it. The email link opens the Android app; pasting the code into the app also
 works. Browser and app sessions are separate. A code requested in the browser

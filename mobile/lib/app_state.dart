@@ -802,7 +802,7 @@ class AppState extends ChangeNotifier {
       }
       notifyListeners();
       return adopted
-          ? 'Signed in. Your saved player is on this phone now.'
+          ? 'Welcome back, $name. Your saved player is here.'
           : 'Signed in. Your player is saved to your account.';
     } on SignedOut {
       await _forgetAccount();

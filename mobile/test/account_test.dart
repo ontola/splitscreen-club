@@ -44,7 +44,10 @@ class FakeCloud {
         if (request.headers['Cookie'] != 'gn_email=$browser') {
           return http.Response('', 401);
         }
-        if (bodies[key]['code'] != '12345678') return http.Response('', 401);
+        // Six digits as mailed today, eight for older links.
+        if (!['123456', '12345678'].contains(bodies[key]['code'])) {
+          return http.Response('', 401);
+        }
         return http.Response('', 204, headers: {
           'set-cookie':
               'gn_session=$session; Path=/; HttpOnly; Secure; SameSite=Lax; '

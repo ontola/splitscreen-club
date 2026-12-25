@@ -32,6 +32,7 @@ import 'screens/game_screen.dart';
 import 'screens/host_screen.dart';
 import 'screens/player_screen.dart';
 import 'screens/room_screen.dart';
+import 'screens/sign_in_screen.dart';
 import 'storage/own_games.dart';
 import 'storage/phone_store.dart';
 import 'theme.dart';
@@ -281,6 +282,9 @@ class _GameNightAppState extends State<GameNightApp> {
   Future<void> _host() async =>
       _openPage('host', (_) => HostScreen(cloud: widget.state.cloud));
 
+  void _signIn() =>
+      _openPage('sign-in', (_) => SignInScreen(state: widget.state));
+
   void _getApp() => _openPage('get-app', (_) => const GetAppScreen());
 
   void _menu() {
@@ -315,6 +319,17 @@ class _GameNightAppState extends State<GameNightApp> {
                   onTap: () {
                     Navigator.pop(context);
                     _mods();
+                  },
+                ),
+              if (!widget.state.signedIn)
+                ListTile(
+                  key: const ValueKey('menu-sign-in'),
+                  leading: const Icon(Icons.login),
+                  title: const Text('Sign in'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _signIn();
                   },
                 ),
               ListTile(
@@ -431,6 +446,14 @@ class _GameNightAppState extends State<GameNightApp> {
           selected: _page == null && _selectedTab == 2,
           onTap: () => _selectDestination(2),
         ),
+        if (!widget.state.signedIn)
+          _SidebarItem(
+            key: const ValueKey('desktop-sign-in'),
+            label: 'Sign in',
+            icon: const Icon(Icons.login),
+            selected: _page == 'sign-in',
+            onTap: _signIn,
+          ),
         _SidebarItem(
           key: const ValueKey('desktop-host'),
           label: 'Host a room',

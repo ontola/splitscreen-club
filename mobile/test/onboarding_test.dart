@@ -177,7 +177,7 @@ void main() {
         find.byKey(const ValueKey('setup-account')), 200,
         scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('player-setup')), findsOneWidget);
-    expect(find.text('Register your account'), findsOneWidget);
+    expect(find.text('Sign in or create an account'), findsOneWidget);
     await _capture(tester, 'first-open');
     await tester.tap(find.text('Forget'));
     await tester.pump(const Duration(milliseconds: 400));

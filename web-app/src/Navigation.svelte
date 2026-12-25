@@ -1,13 +1,36 @@
 <script lang="ts">
   import { room, route, busy, assistantUrl, guestRoom, guestToken } from './state';
   import { navigate } from './router';
-  import { loadFace } from './avatar';
+  import { loadVisitor } from './avatar';
   const local=document.body.dataset.local==='true';
-  // The nav shows the player's face instead of a "You" label.
+  // The nav shows the player's face instead of a "You" label, and "Sign in"
+  // to visitors without a session. The last answer is remembered, so the bar
+  // does not change under the pointer while the server is asked again.
+  const SEEN='gamenight_signed_in';
+  const remembered=()=>{try{return localStorage.getItem(SEEN)==='1';}catch{return false;}};
   let face: string | null = null;
-  const refreshFace=async()=>{face=await loadFace(local);};
-  void refreshFace();
-  window.addEventListener('gamenight-profile-ready',()=>void refreshFace());
+  let account=local || remembered();
+  const refreshVisitor=async()=>{
+    const visitor=await loadVisitor(local);
+    face=visitor.face;
+    if(local || visitor.signedIn===null)return;
+    account=visitor.signedIn;
+    try{if(account)localStorage.setItem(SEEN,'1');else localStorage.removeItem(SEEN);}catch{ /* Private browsing. */ }
+  };
+  void refreshVisitor();
+  window.addEventListener('gamenight-profile-ready',()=>void refreshVisitor());
+  // Signing in or out may happen in another tab, such as the emailed link.
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshVisitor();});
+  window.addEventListener('pageshow',event=>{if(event.persisted)void refreshVisitor();});
+  // The sign-in page returns to the page it was opened from. From the
+  // homepage it goes on to the player instead (login.js, afterLogin).
+  function rememberPage(){
+    if(location.pathname.startsWith('/auth/'))return;
+    try{
+      if(location.pathname==='/' || location.pathname==='/index.html')localStorage.removeItem('gamenight_after_login');
+      else localStorage.setItem('gamenight_after_login',JSON.stringify({path:location.pathname+location.search,until:Date.now()+15*60*1000}));
+    }catch{ /* Private browsing: sign-in ends at the player. */ }
+  }
   // The website hosts in the browser (WebGPU) at /play/; without WebGPU, or in
   // the local desktop app, Host leads to the download page instead.
   const browserHost='gpu' in navigator;
@@ -69,9 +92,10 @@
     <a href="/catalog" aria-current={($route.startsWith('/catalog') || $route.startsWith('/games/'))?'page':undefined}>Games</a>
     <a class="site-desktop-link" href="/docs" aria-current={$route==='/docs' || $route.startsWith('/docs/')?'page':undefined}>Docs</a>
     <a class="site-desktop-link" href="https://discord.gg/c8tyuajp4Q" target="_blank" rel="noopener" title="Chat with players and developers on Discord">Discord</a>
-    <a class="site-you" href={local?'/studio':'/app/#/you'} aria-label="You" title="You" aria-current={$route.startsWith('/studio') && !$route.includes('#session')?'page':undefined}>
+    {#if !account}<a class="site-sign-in" href="/auth/login" onclick={rememberPage} aria-current={$route.startsWith('/auth/login')?'page':undefined}>Sign in</a>{/if}
+    {#if account || face}<a class="site-you" href={local?'/studio':'/app/#/you'} aria-label="You" title="You" aria-current={$route.startsWith('/studio') && !$route.includes('#session')?'page':undefined}>
       {#if face}<img src={face} alt="" width="34" height="34">{:else}<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9 15c1.7 1.3 4.3 1.3 6 0"/></svg>{/if}
-    </a>
+    </a>{/if}
     <a href="/app/#/room?section=playlist" hidden={$room!==true || $guestRoom} aria-current={$route==='/studio#session'?'page':undefined}>Playlist</a>
     {#if $room===true && $assistantUrl}
       <a href={$assistantUrl} aria-current={$route==='/agent'?'page':undefined}>Assistant</a>
@@ -90,6 +114,7 @@
   <div class="site-menu-heading"><h2 id="site-menu-title">Menu</h2><button aria-label="Close menu" onclick={()=>menuDialog.close()}>×</button></div>
   <nav aria-label="More navigation">
     {#if android}<a class="site-menu-app" href={appApk} onclick={()=>menuDialog.close()}>Install the app <span aria-hidden="true">↓</span></a>{/if}
+    {#if !account}<a href="/auth/login" onclick={()=>{rememberPage();menuDialog.close();}}>Sign in <span aria-hidden="true">→</span></a>{/if}
     <a class="site-menu-tab" href="/catalog" aria-current={($route.startsWith('/catalog') || $route.startsWith('/games/'))?'page':undefined} onclick={()=>menuDialog.close()}>Games <span aria-hidden="true">→</span></a>
     <a class="site-menu-tab" href={local?'/studio':'/app/#/you'} onclick={()=>menuDialog.close()}>You <span aria-hidden="true">→</span></a>
     <a href="/docs" aria-current={$route==='/docs' || $route.startsWith('/docs/')?'page':undefined} onclick={()=>menuDialog.close()}>Docs <span aria-hidden="true">↗</span></a>

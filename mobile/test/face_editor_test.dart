@@ -91,10 +91,10 @@ void main() {
     expect(name, lessThan(tester.getTopLeft(find.text('Edit face')).dy));
     // Signing in comes right under the player, before the faces.
     expect(tester.getTopLeft(find.text('Edit face')).dy,
-        lessThan(tester.getTopLeft(find.text('Save your player')).dy));
+        lessThan(tester.getTopLeft(find.text('Sign in or create an account')).dy));
     await tester.scrollUntilVisible(find.text('Your faces'), 200,
         scrollable: find.byType(Scrollable).first);
-    expect(tester.getTopLeft(find.text('Save your player')).dy,
+    expect(tester.getTopLeft(find.text('Sign in or create an account')).dy,
         lessThan(tester.getTopLeft(find.text('Your faces')).dy));
     expect(find.text('Backup'), findsNothing);
     expect(find.byType(ColorSwatches), findsNothing);
@@ -114,6 +114,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('New'), 200,
         scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(find.text('New'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New'));
     await tester.pumpAndSettle();
     expect(find.byType(FaceEditorScreen), findsOneWidget);
@@ -137,6 +138,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('New'), 200,
         scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(find.text('New'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New'));
     await tester.pumpAndSettle();
     await tester.pageBack();

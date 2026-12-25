@@ -213,10 +213,10 @@ class _Todos extends StatelessWidget {
       _Todo(
         key: const ValueKey('todo-email'),
         done: state.signedIn,
-        title: 'Save your player with your email',
+        title: 'Sign in or create an account',
         hint: state.signedIn
             ? 'Signed in${state.account?.email == null ? '' : ' as ${state.account!.email}'}.'
-            : 'Keep your faces and settings on every device.',
+            : 'Your player, faces and settings on every device.',
         action: 'Sign in',
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => SignInScreen(state: state)),

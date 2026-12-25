@@ -119,7 +119,7 @@ void main() {
     await tester.tap(find.text('You'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsWidgets);
-    await tester.scrollUntilVisible(find.text('Save your player'), 200,
+    await tester.scrollUntilVisible(find.text('Sign in or create an account'), 200,
         scrollable: find
             .descendant(
                 of: find.byType(PlayerScreen),

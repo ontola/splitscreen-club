@@ -6,13 +6,20 @@ import '../app_state.dart';
 import '../navigation/open_website.dart';
 import '../theme.dart';
 
-/// Sign in right where the player is: an email field, then the 8-digit code
+/// Sign in right where the player is: an email field, then the 6-digit code
 /// Splitscreen Club mails. The link in that email finishes it too.
 /// [onSignedIn] runs once the code is accepted.
 class EmailSignIn extends StatefulWidget {
   final AppState state;
   final VoidCallback? onSignedIn;
-  const EmailSignIn({super.key, required this.state, this.onSignedIn});
+
+  /// Puts the cursor in the email field, on a page that is only for this.
+  final bool autofocus;
+  const EmailSignIn(
+      {super.key,
+      required this.state,
+      this.onSignedIn,
+      this.autofocus = false});
 
   @override
   State<EmailSignIn> createState() => _EmailSignInState();
@@ -73,6 +80,7 @@ class _EmailSignInState extends State<EmailSignIn> {
           field: TextField(
             key: const ValueKey('sign-in-email'),
             controller: _email,
+            autofocus: widget.autofocus,
             enabled: !_busy,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.send,
@@ -112,7 +120,7 @@ class _EmailSignInState extends State<EmailSignIn> {
     } else {
       children.addAll([
         Hint(
-          'We sent an 8-digit code to ${_email.text.trim()}. '
+          'We sent a 6-digit code to ${_email.text.trim()}. '
           'Open the email link on this device, or type the code here. '
           'It expires in 10 minutes.',
         ),
@@ -129,7 +137,8 @@ class _EmailSignInState extends State<EmailSignIn> {
                 autofocus: true,
                 enabled: !_busy,
                 keyboardType: TextInputType.number,
-                maxLength: 8,
+                maxLength: 6,
+                autofillHints: const [AutofillHints.oneTimeCode],
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 22,
@@ -138,12 +147,12 @@ class _EmailSignInState extends State<EmailSignIn> {
                 ),
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: const InputDecoration(
-                  hintText: '········',
+                  hintText: '······',
                   counterText: '',
                   isDense: true,
                 ),
                 onChanged: (v) {
-                  if (v.length == 8) _verify();
+                  if (v.length == 6) _verify();
                 },
                 onSubmitted: (_) => _verify(),
               ),

@@ -145,11 +145,11 @@ class _AccountCardState extends State<AccountCard> {
         padding: const EdgeInsets.all(16),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Save your player',
+          const Text('Sign in or create an account',
               style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           const Hint(
-              'Enter your email to keep your name and faces on every device. You can play without an account.'),
+              'Played before? Your player comes back. New here? This player is saved to your account. Playing works without one too.'),
           const SizedBox(height: 14),
           EmailSignIn(state: state),
         ]),

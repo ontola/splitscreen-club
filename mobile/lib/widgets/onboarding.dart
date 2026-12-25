@@ -314,8 +314,8 @@ class PlayerSetup extends StatelessWidget {
         key: const ValueKey('setup-account'),
         done: state.signedIn,
         icon: Icons.mail_outline,
-        title: 'Register your account',
-        hint: 'Keep your player, faces and settings on every device.',
+        title: 'Sign in or create an account',
+        hint: 'Your player, faces and settings on every device.',
         below: EmailSignIn(state: state),
       ),
     ];

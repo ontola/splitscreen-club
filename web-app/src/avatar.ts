@@ -44,13 +44,18 @@ function savedProfile(): Profile | null {
   try { return JSON.parse(localStorage.getItem('gamenight_saved_profile') || 'null'); } catch { return null; }
 }
 
+/** Who is looking: `signedIn` is null when the server did not say. */
+export type Visitor = { face: string | null, signedIn: boolean | null };
+
 /** The signed-in account's face on the website, else the one saved on this device. */
-export async function loadFace(local: boolean): Promise<string | null> {
+export async function loadVisitor(local: boolean): Promise<Visitor> {
+  let signedIn: boolean | null = null;
   if (!local) {
     try {
       const response = await fetch('/v1/me', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
-      if (response.ok) return faceImage((await response.json()).profile);
+      if (response.ok) return { face: faceImage((await response.json()).profile), signedIn: true };
+      if (response.status === 401) signedIn = false;
     } catch {}
   }
-  return faceImage(savedProfile());
+  return { face: faceImage(savedProfile()), signedIn };
 }
