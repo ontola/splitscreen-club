@@ -8,6 +8,7 @@ import '../catalog.dart';
 import '../room_controls.dart';
 import '../theme.dart';
 import '../layout.dart';
+import '../navigation/browse_page.dart';
 import 'game_detail_screen.dart';
 import 'settings_panel.dart';
 import 'mods_section.dart';
@@ -25,6 +26,7 @@ class PlaylistScreen extends StatefulWidget {
   /// The whole playlist as its own page over the room.
   static Future<void> open(BuildContext context, AppState state) =>
       Navigator.of(context).push(MaterialPageRoute<void>(
+          settings: browsePage,
           builder: (context) => Scaffold(
               appBar: AppBar(),
               body: PlaylistScreen(
@@ -569,6 +571,7 @@ class _PlaylistGameSheetState extends State<PlaylistGameSheet> {
           : await controls.games().catchError((_) => const <HostGame>[]);
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(
+          settings: browsePage,
           builder: (_) => GameDetailScreen(
                 game: game,
                 games: games,

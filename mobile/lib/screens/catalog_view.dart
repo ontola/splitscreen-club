@@ -14,6 +14,7 @@ import '../catalog_filter_spec.dart';
 import '../room_controls.dart';
 import '../theme.dart';
 import 'game_detail_screen.dart';
+import '../navigation/browse_page.dart';
 import '../navigation/open_website.dart';
 import '../apps.dart';
 import '../link.dart' show apiOrigin;
@@ -338,6 +339,7 @@ class _CatalogSectionState extends State<CatalogSection> {
     FocusManager.instance.primaryFocus?.unfocus();
     Navigator.of(context).push(
       MaterialPageRoute(
+        settings: browsePage,
         builder: (_) => GameDetailScreen(
           game: game,
           games: _visible,
@@ -369,6 +371,7 @@ class _CatalogSectionState extends State<CatalogSection> {
   void _openDeveloper(String developer) {
     Navigator.of(context).push(
       MaterialPageRoute(
+        settings: browsePage,
         builder: (_) => Scaffold(
           appBar: AppBar(title: Text(developer)),
           body: SafeArea(

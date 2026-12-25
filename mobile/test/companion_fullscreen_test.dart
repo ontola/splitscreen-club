@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -10,6 +11,7 @@ import 'package:gamenight/account.dart';
 import 'package:gamenight/api.dart';
 import 'package:gamenight/app_state.dart';
 import 'package:gamenight/main.dart';
+import 'package:gamenight/navigation/browse_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -115,6 +117,11 @@ void main() {
         RepaintBoundary(key: boundaryKey, child: GameNightApp(state: state)));
     await tester.pumpAndSettle();
     expect(platform.loads, hasLength(1));
+    expect(state.companionFullscreen, isTrue,
+        reason: 'A game that is on opens full screen by itself');
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.tap(find.byTooltip('Exit full screen'));
+    await tester.pumpAndSettle();
     for (final size in [
       const Size(1280, 900),
       const Size(1920, 1080),
@@ -169,6 +176,116 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.companionFullscreen, isFalse);
     expect(find.byType(NavigationBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    state.dispose();
+  });
+
+  testWidgets('each new game opens full screen once, leaving it lasts',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'cloud_token': 'test-only', 'hosted_room': true});
+    Map<String, dynamic> room(String? game, [String? session]) => {
+          'status': 'connected',
+          'room_code': 'TEST42',
+          'players': 2,
+          'fresh': true,
+          'discovery': {
+            'current': game,
+            if (session != null)
+              'session': {'id': session, 'game': game, 'phase': 'running'},
+            'games': [],
+            'playlist': {'entries': []}
+          }
+        };
+    var status = room(null);
+    Map<String, dynamic> phone = {'game': null};
+    final state = AppState(await SharedPreferences.getInstance(),
+        cloud: CloudApi(
+            client: MockClient((request) async => http.Response(
+                jsonEncode(request.url.path == '/v1/rooms/companion'
+                    ? phone
+                    : status),
+                200))));
+    state.hostedRoom = HostedRoom(status);
+    WebViewPlatform.instance = PhonePlatform();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> show(Map<String, dynamic> next, String? game,
+        [String token = 'a']) async {
+      status = next;
+      phone = game == null
+          ? {'game': null}
+          : {
+              'game': game,
+              'title': game,
+              'url': '/v1/companion/$token/index.html'
+            };
+      await state.refreshHostedRoom();
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(GameNightApp(state: state));
+    await tester.pumpAndSettle();
+    expect(state.companionFullscreen, isFalse);
+
+    // A game starts while this player is elsewhere, on a store page.
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('Games')));
+    await tester.pumpAndSettle();
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(navigator.push(MaterialPageRoute<void>(
+        settings: browsePage,
+        builder: (_) => const Scaffold(body: Text('Store page')))));
+    await tester.pumpAndSettle();
+    await show(room('goose-trail', 's1'), 'goose-trail');
+    expect(find.text('Store page'), findsNothing);
+    expect(find.byTooltip('Exit full screen'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    // A new private address or a dropped page is still the same game.
+    await show(room('goose-trail', 's1'), 'goose-trail', 'b');
+    expect(state.companionFullscreen, isTrue);
+
+    // Leaving full screen holds, also through those.
+    await tester.tap(find.byTooltip('Exit full screen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('Games')));
+    await tester.pumpAndSettle();
+    await show(room('goose-trail', 's1'), null);
+    await show(room('goose-trail', 's1'), 'goose-trail', 'c');
+    expect(state.companionFullscreen, isFalse);
+    expect(
+        tester
+            .widget<NavigationBar>(find.byType(NavigationBar))
+            .selectedIndex,
+        1,
+        reason: 'Stays on the tab the player chose');
+
+    // The same game again, and another game, both open full screen.
+    await show(room('goose-trail', 's2'), 'goose-trail', 'd');
+    expect(find.byTooltip('Exit full screen'), findsOneWidget);
+    await tester.tap(find.byTooltip('Exit full screen'));
+    await tester.pumpAndSettle();
+    await show(room('pocket-aces', 's3'), 'pocket-aces', 'e');
+    expect(find.byTooltip('Exit full screen'), findsOneWidget);
+
+    // A game without a phone page shows the app.
+    await show(room('sideways', 's4'), null);
+    expect(state.companionFullscreen, isFalse);
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    // A page with work on it stays on top.
+    unawaited(navigator.push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Drawing')))));
+    await tester.pumpAndSettle();
+    await show(room('goose-trail', 's5'), 'goose-trail', 'f');
+    expect(find.text('Drawing'), findsOneWidget);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Exit full screen'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     state.dispose();

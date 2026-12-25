@@ -16,6 +16,7 @@ import 'room_notifications.dart';
 import 'link.dart';
 import 'layout.dart';
 import 'player_face.dart';
+import 'navigation/browse_page.dart';
 import 'navigation/browser_history.dart';
 import 'navigation/open_website.dart';
 import 'navigation/website_session.dart';
@@ -745,21 +746,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   /// Bring up a game's phone screen the moment that game starts, once per
-  /// game, so players never have to go looking for it.
+  /// play, so players never have to go looking for it. Store and playlist
+  /// pages close for it; a page with unsaved work stays open on top.
   void _followGame() {
+    final play = widget.state.currentPlay;
     if (_requestedGame != null &&
         (widget.state.hostedRoom?.connected == true ||
             widget.state.session?.linked == true)) {
-      _openedFor = widget.state.companion?.game;
+      // The game page they came for goes first, not the running game.
+      if (widget.state.companionFullscreen) {
+        widget.state.setCompanionFullscreen(false);
+      }
+      _openedFor = play?.key;
       _selectTab(1);
       return;
     }
-    final game = widget.state.companion?.game;
-    if (game != null && game != _openedFor) {
+    if (play == null) {
+      _openedFor = null;
+    } else if (widget.state.companion?.game == play.game &&
+        play.key != _openedFor) {
+      _openedFor = play.key;
       _selectTab(0);
       _roomKey.currentState?.showCurrentGame();
+      if (widget.state.companionFullscreen) {
+        Navigator.of(context).popUntil(
+          (route) => route.settings.name != browsePage.name,
+        );
+      }
     }
-    _openedFor = game;
   }
 
   @override

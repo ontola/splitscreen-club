@@ -131,7 +131,9 @@ open private phone controls. Enter the emailed code in the web app, or return
 to it after following the sign-in link. There is no service worker cache, so a
 reload fetches the current app. This web build does not produce a signed iOS IPA.
 
-Phone controls have a full-screen button. It hides the app navigation without
+A game's phone page opens full screen when the game starts. Leaving full
+screen lasts for the rest of that game; the next one opens full screen again.
+The full-screen button brings it back. It hides the app navigation without
 reloading the game's phone page; the exit button or Back restores navigation.
 Catalog game pages support sideways swipes without an extra counter bar.
 

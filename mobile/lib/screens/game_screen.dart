@@ -70,8 +70,19 @@ class GameScreen extends StatelessWidget {
         }
         if (companion != null && (state.inHostedRoom || state.api != null)) {
           final fullscreen = state.companionFullscreen;
+          // The exit button gets its own strip: games put your score or
+          // cards in the corners. Beside the page when the phone is on its
+          // side, where height is scarce.
+          final sideways =
+              MediaQuery.orientationOf(context) == Orientation.landscape;
           return Stack(children: [
-            Column(children: [
+            Padding(
+                padding: !fullscreen
+                    ? EdgeInsets.zero
+                    : sideways
+                        ? const EdgeInsets.only(right: 44)
+                        : const EdgeInsets.only(top: 40),
+                child: Column(children: [
               // A game's phone screen needs the room; the banner waits.
               if (above != null && companion.url == null)
                 Padding(
@@ -132,19 +143,18 @@ class GameScreen extends StatelessWidget {
                         ...below,
                       ]),
                 ),
-            ]),
+            ])),
             if (fullscreen)
               Positioned(
-                top: 8,
-                right: 8,
-                child: Material(
-                  color: GnColors.card,
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    tooltip: 'Exit full screen',
-                    icon: const Icon(Icons.fullscreen_exit),
-                    onPressed: () => state.setCompanionFullscreen(false),
-                  ),
+                top: 0,
+                right: 0,
+                child: IconButton(
+                  tooltip: 'Exit full screen',
+                  constraints:
+                      const BoxConstraints.tightFor(width: 44, height: 40),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.fullscreen_exit),
+                  onPressed: () => state.setCompanionFullscreen(false),
                 ),
               ),
           ]);

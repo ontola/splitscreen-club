@@ -38,6 +38,10 @@ const output=process.env.GAMENIGHT_TEST_SCREENSHOTS;
   await page.waitForTimeout(300);
   if(process.env.GAMENIGHT_DEBUG_SEMANTICS)console.log(await page.locator('body').ariaSnapshot());
   assert(!page.url().includes('room=ABC234'),'launch invitation removed from history');
+  // A running game opens full screen by itself; Exit goes back to the app.
+  await page.waitForURL(/fullscreen=1/);
+  await page.getByRole('button',{name:'Exit full screen',exact:true}).click();
+  await page.waitForURL(url=>!url.href.includes('fullscreen=1'));
   const rootURL=page.url();
   const tab=name=>page.getByRole('tab',{name:new RegExp(name)});
   await tab('Games').click();if(process.env.GAMENIGHT_DEBUG_SEMANTICS)console.log('Games click',page.url());

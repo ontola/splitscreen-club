@@ -154,12 +154,38 @@ class AppState extends ChangeNotifier {
 
   /// The current game's phone screen, while there is one.
   Companion? companion;
-  String? _fullscreenCompanion;
-  bool get companionFullscreen =>
-      _fullscreenCompanion != null && _fullscreenCompanion == companion?.url;
+
+  /// The game on the TV as the room reports it, and a key for this one play
+  /// of it. The key outlives a dropped or replaced phone page; an online
+  /// room also names the session, so a replay gets a new key.
+  ({String game, String key})? get currentPlay {
+    if (!inHostedRoom) {
+      final game = session?.currentGame;
+      return game == null ? null : (game: game, key: game);
+    }
+    final game = hostedRoom?.current;
+    if (game == null) return null;
+    final running = (hostedRoom!.raw['discovery'] as Map?)?['session'];
+    final id = running is Map && running['game'] == game ? running['id'] : null;
+    return (game: game, key: id == null ? game : '$game $id');
+  }
+
+  /// The play whose full screen this player left.
+  String? _leftFullscreen;
+
+  /// A game's phone page fills the screen from the moment the game starts,
+  /// until the player leaves full screen. That lasts for the rest of this
+  /// play; the next game opens full screen again.
+  bool get companionFullscreen {
+    final play = currentPlay;
+    return play != null &&
+        companion?.url != null &&
+        companion?.game == play.game &&
+        _leftFullscreen != play.key;
+  }
 
   void setCompanionFullscreen(bool enabled) {
-    _fullscreenCompanion = enabled ? companion?.url : null;
+    _leftFullscreen = enabled ? null : currentPlay?.key;
     notifyListeners();
   }
 
@@ -1396,7 +1422,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void notifyListeners() {
-    if (_fullscreenCompanion != companion?.url) _fullscreenCompanion = null;
+    if (_leftFullscreen != currentPlay?.key) _leftFullscreen = null;
     if (!_disposed) {
       _queueWantedOnJoin();
       super.notifyListeners();
