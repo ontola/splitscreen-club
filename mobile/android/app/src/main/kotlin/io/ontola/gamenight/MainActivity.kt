@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -54,6 +56,15 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "clearRooms") {
                     RoomNotifications.clear(this)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gamenight/haptics")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "vibrate") {
+                    vibrate(call.argument<List<Int>>("pattern")!!)
                     result.success(null)
                 } else {
                     result.notImplemented()
@@ -130,6 +141,20 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /// Milliseconds on, off, on, ... as navigator.vibrate takes them.
+    private fun vibrate(pattern: List<Int>) {
+        @Suppress("DEPRECATION")
+        val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
+        if (pattern.all { it == 0 }) return vibrator.cancel()
+        val timings = longArrayOf(0) + pattern.map { it.toLong() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(timings, -1)
+        }
     }
 
     private fun versionOf(pkg: String): String? = try {

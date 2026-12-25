@@ -21,6 +21,10 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 class PhonePlatform extends WebViewPlatform {
   final loads = <Uri>[];
   @override
+  PlatformNavigationDelegate createPlatformNavigationDelegate(
+          PlatformNavigationDelegateCreationParams params) =>
+      PhoneNavigation(params);
+  @override
   PlatformWebViewController createPlatformWebViewController(
           PlatformWebViewControllerCreationParams params) =>
       PhoneController(params, loads);
@@ -30,6 +34,12 @@ class PhonePlatform extends WebViewPlatform {
       PhoneWidget(params);
 }
 
+class PhoneNavigation extends PlatformNavigationDelegate {
+  PhoneNavigation(super.params) : super.implementation();
+  @override
+  Future<void> setOnPageFinished(PageEventCallback onPageFinished) async {}
+}
+
 class PhoneController extends PlatformWebViewController {
   PhoneController(super.params, this.loads) : super.implementation();
   final List<Uri> loads;
@@ -37,6 +47,12 @@ class PhoneController extends PlatformWebViewController {
   Future<void> setJavaScriptMode(JavaScriptMode mode) async {}
   @override
   Future<void> setBackgroundColor(Color color) async {}
+  @override
+  Future<void> addJavaScriptChannel(JavaScriptChannelParams params) async {}
+  @override
+  Future<void> setPlatformNavigationDelegate(
+    PlatformNavigationDelegate handler,
+  ) async {}
   @override
   Future<void> loadRequest(LoadRequestParams params) async {
     loads.add(params.uri);
