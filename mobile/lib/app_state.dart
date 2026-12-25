@@ -152,8 +152,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// The current game's phone screen, while there is one.
-  Companion? companion;
+  /// What the room gives this phone now: a game's screen or the lobby's pad.
+  Companion? _screen;
+
+  @visibleForTesting
+  set phoneScreen(Companion? screen) => _screen = screen;
+
+  /// The phone screen of the game being played.
+  Companion? get companion => (_screen?.lobby ?? false) ? null : _screen;
+
+  /// The lobby's pad, while the lobby is on the TV and this player has no
+  /// controller. It sits under the room page.
+  Companion? get roomPad => (_screen?.lobby ?? false) ? _screen : null;
 
   /// The game on the TV as the room reports it, and a key for this one play
   /// of it. The key outlives a dropped or replaced phone page; an online
@@ -368,7 +378,7 @@ class AppState extends ChangeNotifier {
     if (api == null || player == null) return;
     await api.unlink(player);
     _clearClaim();
-    companion = null;
+    _screen = null;
     await refreshSession();
   }
 
@@ -613,7 +623,7 @@ class AppState extends ChangeNotifier {
     _api?.close();
     _api = null;
     session = null;
-    companion = null;
+    _screen = null;
     sessionError = null;
     _clearClaim();
     await prefs.remove('host');
@@ -692,7 +702,7 @@ class AppState extends ChangeNotifier {
         // latest drawing so the character matches what is on screen.
         if (!wasLinked) unawaited(pushProfile());
       }
-      companion = next.linked ? await api.companion(profileId) : null;
+      _screen = next.linked ? await api.companion(profileId) : null;
     } on ApiError catch (e) {
       // A remembered GameNight PC off this Wi-Fi says nothing about a
       // hosted room that works over the internet.
@@ -1007,7 +1017,7 @@ class AppState extends ChangeNotifier {
     lastPlayed = const {};
     if (!isGuest) {
       hostedRoom = null;
-      companion = null;
+      _screen = null;
       companionError = null;
       inHostedRoom = false;
       await prefs.remove('hosted_room');
@@ -1165,7 +1175,7 @@ class AppState extends ChangeNotifier {
     await prefs.remove('hosted_room');
     inHostedRoom = false;
     hostedRoom = null;
-    companion = null;
+    _screen = null;
     completedRoomInvitation = null;
   }
 
@@ -1255,11 +1265,12 @@ class AppState extends ChangeNotifier {
           game: room.current);
       _checkSucceeded();
       companionError = null;
-      if (!room.connected || room.current == null) {
-        companion = null;
+      if (!room.connected) {
+        _screen = null;
       } else {
         try {
-          final response = await cloud.request('GET', '/v1/rooms/companion');
+          final response =
+              await cloud.request('GET', '/v1/rooms/companion?lobby=1');
           if (!inHostedRoom || token != cloud.roomIdentity || _disposed) return;
           final next = response is Map<String, dynamic>
               ? Companion.fromJson(response)
@@ -1271,7 +1282,7 @@ class AppState extends ChangeNotifier {
               throw const ApiError('Invalid phone screen address.', 422);
             }
           }
-          companion = next;
+          _screen = next;
         } on GuestRoomExpired catch (e) {
           await _forgetGuestRoom();
           sessionError = e.message;
@@ -1279,9 +1290,12 @@ class AppState extends ChangeNotifier {
           rethrow;
         } on ApiError catch (e) {
           // One dropped request keeps the phone screen that already works.
-          if (!_transient(e) || companion == null) {
-            companion = null;
-            companionError = 'Phone controls could not connect. Retrying…';
+          if (!_transient(e) || _screen == null) {
+            _screen = null;
+            // In the lobby the pad is an extra; a game needs its screen.
+            if (room.current != null) {
+              companionError = 'Phone controls could not connect. Retrying…';
+            }
           }
         }
       }
@@ -1325,7 +1339,7 @@ class AppState extends ChangeNotifier {
 
   void _forgetHostedRoom() {
     hostedRoom = null;
-    companion = null;
+    _screen = null;
     companionError = null;
     sessionError = null;
     inHostedRoom = false;

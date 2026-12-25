@@ -59,7 +59,7 @@ A connection announces itself with its first message, a `hello`:
 |---|---|---|---|
 | `game` | a game process (via an SDK) | `ready` (mandatory), `finished` + `declare_settings` + `set_setting` (its own) + `declare_companion` + `companion_message` (optional) | session lifecycle commands, `controller_frame`, `setting_changed`, `companion_message`, `companion_presence` |
 | `overlay` | party UI / controller surface / LLM (via `gamenight-mcp`) | party commands | `party_state` snapshots |
-| `lobby` | selected replacement lobby executable | party commands, `lobby_ready`, `lobby_progress` (optional), `quit_party`, `apply_update`, `switch_lobby` | full snapshots, `lobby_focus`, runtime controller frames |
+| `lobby` | selected replacement lobby executable | party commands, `lobby_ready`, `lobby_progress` + `declare_companion` + `companion_message` (optional), `quit_party`, `apply_update`, `switch_lobby` | full snapshots, `lobby_focus`, runtime controller frames |
 
 The replacement lobby role requires the configured lobby ID and launch token,
 including on reconnect. Declare `GAMENIGHT_LOBBY_API=1` in its launch environment
@@ -773,6 +773,12 @@ Declare it once after `welcome`, and again after every reconnect:
 `root` must be an absolute directory and `entry` a path inside it. LAN phones load
 `/play/<game>/<entry>?profile=…&game=<game>`, so relative links in the page
 resolve inside `root`, and nothing outside it is served.
+
+A lobby can declare a phone screen the same way if the host set
+`GAMENIGHT_LOBBY_PHONE=1`; its entry in `companions` carries `lobby: true`. It
+goes to seated players who have a phone and no controller, while no game runs or
+the game is paused: a small pad to walk around the room. Apps that show it ask
+for it with `lobby=1` (`GET /api/companion?…&lobby=1`, also online).
 
 With hosted Splitscreen Club rooms, the host forwards the current game's phone bundle
 and messages through an outbound encrypted connection. Phones do not need access

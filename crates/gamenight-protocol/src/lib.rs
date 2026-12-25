@@ -1254,6 +1254,10 @@ pub struct GameCommands {
 /// or both. Games that support asymmetric play (a hidden hand of cards, a
 /// god's-eye map) declare one with `declare_companion`; pages talk to the
 /// game with `companion_message`, native apps use their own connection.
+///
+/// A lobby can declare one too, when the host started it with
+/// `GAMENIGHT_LOBBY_PHONE=1`. Its page shows while the lobby has the screen,
+/// to players who have a phone and no controller.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CompanionScreen {
@@ -1267,6 +1271,9 @@ pub struct CompanionScreen {
     pub root: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app: Option<CompanionApp>,
+    /// This is the lobby's screen, not a game's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lobby: bool,
 }
 
 /// A native phone app for a game, for phone sides a web page can't carry

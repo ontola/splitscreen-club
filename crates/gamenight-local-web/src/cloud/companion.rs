@@ -99,22 +99,48 @@ fn bundle(screen: &CompanionScreen, session: &str, title: &str) -> Result<Value,
     if !files.contains_key(entry) {
         return Err("Phone bundle entry is missing".into());
     }
-    Ok(json!({"game":screen.game,"session":session,"title":title,"entry":entry,"files":files}))
+    let mut bundle =
+        json!({"game":screen.game,"session":session,"title":title,"entry":entry,"files":files});
+    if screen.lobby {
+        bundle["lobby"] = json!(true);
+    }
+    Ok(bundle)
+}
+
+/// The screen the room's phones should have now: the lobby's while it is on
+/// the TV and somebody needs it, else the running game's, with its session.
+fn wanted(hub: &crate::companion::Hub) -> Option<(CompanionScreen, String, Option<String>)> {
+    if !hub.phone_only().is_empty() {
+        if let Some(screen) = hub.room().filter(|s| s.entry.is_some()) {
+            return Some((screen, "Room".into(), None));
+        }
+    }
+    let (screen, title) = hub.active().filter(|(s, _)| s.entry.is_some())?;
+    Some((screen, title, Some(hub.active_session()?)))
+}
+
+fn players(ids: &[PlayerId]) -> Message {
+    let ids: Vec<String> = ids.iter().map(|p| p.0.to_string()).collect();
+    Message::Text(json!({"type":"players","players":ids}).to_string())
 }
 pub(super) async fn run(bridge: Bridge, state: SharedState) {
+    // A lobby has no session: its upload gets an id of its own.
+    let room_session = uuid::Uuid::new_v4().to_string();
+    // When one screen makes way for the next, that one goes up at once.
+    let mut switching = false;
     loop {
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        if !std::mem::take(&mut switching) {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
         let hub = state.lock().unwrap().companions.clone();
-        let Some((screen, title)) = hub.active().filter(|(s, _)| s.entry.is_some()) else {
+        let Some((screen, title, session)) = wanted(&hub) else {
             continue;
         };
-        let Some(session) = hub.active_session() else {
-            continue;
-        };
+        let upload = session.as_deref().unwrap_or(&room_session);
         let Some(token) = bridge.session.lock().unwrap().clone() else {
             continue;
         };
-        let Ok(bundle) = bundle(&screen, &session, &title) else {
+        let Ok(bundle) = bundle(&screen, upload, &title) else {
             continue;
         };
         // Explicit outbound opt-in follows the existing cloud bridge setting.
@@ -144,10 +170,15 @@ pub(super) async fn run(bridge: Bridge, state: SharedState) {
         {
             continue;
         }
+        // Only the players without a controller get the lobby's screen.
+        let mut allowed = hub.phone_only();
+        if screen.lobby && socket.send(players(&allowed)).await.is_err() {
+            continue;
+        }
         let (tx, mut rx) = tokio::sync::mpsc::channel::<Value>(128);
         let mut phones: HashMap<String, (u64, PlayerId, tokio::task::JoinHandle<()>)> =
             HashMap::new();
-        let mut tick = tokio::time::interval(Duration::from_secs(2));
+        let mut tick = tokio::time::interval(Duration::from_millis(500));
         loop {
             tokio::select! {
                 outbound = rx.recv() => {
@@ -189,7 +220,12 @@ pub(super) async fn run(bridge: Bridge, state: SharedState) {
                     }
                 }
                 _ = tick.tick() => {
-                    if hub.active_session().as_deref()!=Some(&session) || hub.active().is_none_or(|(s,_)| s.game!=screen.game) { break; }
+                    if wanted(&hub).is_none_or(|(s, _, id)| s != screen || id != session) { switching = true; break; }
+                    let now = hub.phone_only();
+                    if screen.lobby && now != allowed {
+                        if socket.send(players(&now)).await.is_err() { break; }
+                        allowed = now;
+                    }
                 }
             }
         }
@@ -252,6 +288,7 @@ mod tests {
             entry: Some("index.html".into()),
             root: Some(root.to_string_lossy().into()),
             app: None,
+            lobby: false,
         };
         let payload = bundle(&screen, "session", "title").unwrap();
         assert_eq!(payload["files"].as_object().unwrap().len(), 1);

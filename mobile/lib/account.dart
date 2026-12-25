@@ -237,7 +237,7 @@ class CloudApi {
       {Object? body, Map<String, String> headers = const {}}) async {
     final guestPath = path == '/v1/rooms/guest' ||
         path == '/v1/rooms/status' ||
-        path == '/v1/rooms/companion' ||
+        path.split('?').first == '/v1/rooms/companion' ||
         path == '/v1/rooms/next' ||
         path == '/v1/rooms/phone-seat' ||
         path.startsWith('/v1/rooms/bug-report') ||
@@ -315,7 +315,7 @@ class CloudApi {
     if (status == 401 &&
         guestToken != null &&
         (path == '/v1/rooms/status' ||
-            path == '/v1/rooms/companion' ||
+            path.split('?').first == '/v1/rooms/companion' ||
             path == '/v1/rooms/next' ||
             path.startsWith('/v1/rooms/guest/')) &&
         path != '/v1/rooms/guest/upgrade') {

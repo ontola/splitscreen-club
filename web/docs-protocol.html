@@ -106,7 +106,7 @@ untouched.</li>
 <tr>
 <td><code>lobby</code></td>
 <td>selected replacement lobby executable</td>
-<td>party commands, <code>lobby_ready</code>, <code>lobby_progress</code> (optional), <code>quit_party</code>, <code>apply_update</code>, <code>switch_lobby</code></td>
+<td>party commands, <code>lobby_ready</code>, <code>lobby_progress</code> + <code>declare_companion</code> + <code>companion_message</code> (optional), <code>quit_party</code>, <code>apply_update</code>, <code>switch_lobby</code></td>
 <td>full snapshots, <code>lobby_focus</code>, runtime controller frames</td>
 </tr>
 </tbody>
@@ -899,6 +899,11 @@ and the phone studio open it automatically.</p>
 <p><code>root</code> must be an absolute directory and <code>entry</code> a path inside it. LAN phones load
 <code>/play/&lt;game&gt;/&lt;entry&gt;?profile=…&amp;game=&lt;game&gt;</code>, so relative links in the page
 resolve inside <code>root</code>, and nothing outside it is served.</p>
+<p>A lobby can declare a phone screen the same way if the host set
+<code>GAMENIGHT_LOBBY_PHONE=1</code>; its entry in <code>companions</code> carries <code>lobby: true</code>. It
+goes to seated players who have a phone and no controller, while no game runs or
+the game is paused: a small pad to walk around the room. Apps that show it ask
+for it with <code>lobby=1</code> (<code>GET /api/companion?…&amp;lobby=1</code>, also online).</p>
 <p>With hosted Splitscreen Club rooms, the host forwards the current game's phone bundle
 and messages through an outbound encrypted connection. Phones do not need access
 to the PC's LAN address. The signed-in app obtains its screen from
@@ -1219,7 +1224,7 @@ fallback colours. When a colour becomes available, a player waiting for that
 preference receives it. Games can still use team colours when required by their
 rules. Older profiles without this field retain automatic colour selection.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="40a11bd0e10a58e1fe7faf5766d4090e69daf1c71eb97402e848c92ff8ef6713">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="fcccb9e2ce5164495a6bcd6bd919a7cae15d6432c5e81b9d0c59832d7ea4de03">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/settings"><small>Previous</small>Game settings</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#transport">Transport</a><a href="#roles">Roles</a><a href="#session-lifecycle">Session lifecycle</a><a href="#party-commands-overlay-daemon">Party commands (overlay → daemon)</a><a href="#party-state-daemon-overlays">Party state (daemon → overlays)</a><a href="#room-log">Room log</a><a href="#phone-buttons">Phone buttons</a><a href="#the-hosts-music">The host&#x27;s music</a><a href="#match-settings">Match settings</a><a href="#phone-screens">Phone screens</a><a href="#plain-text-requests">Plain-text requests</a><a href="#the-night-end-to-end">The night, end to end</a><a href="#rules-the-daemon-enforces">Rules the daemon enforces</a><a href="#errors">Errors</a><a href="#future-kept-off-v1-on-purpose">Future (kept off v1 on purpose)</a><a href="#player-activity-sleep-and-joining-during-play">Player activity, sleep and joining during play</a><a href="#circular-player-faces">Circular player faces</a><a href="#session-diagnostics">Session diagnostics</a><a href="#preferred-player-colours">Preferred player colours</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

@@ -1430,12 +1430,16 @@ impl Shared {
             )
         };
         match (msg, registration) {
-            (ClientMessage::DeclareCompanion { root, entry, app }, Registration::Game(game)) => {
+            (
+                ClientMessage::DeclareCompanion { root, entry, app },
+                Registration::Game(game) | Registration::Lobby(game),
+            ) => {
                 let screen = gamenight_protocol::CompanionScreen {
                     game: game.clone(),
                     entry,
                     root,
                     app,
+                    lobby: matches!(registration, Registration::Lobby(_)),
                 };
                 if let Err(reason) = valid_companion(&screen) {
                     return reject(reason);
@@ -1448,7 +1452,7 @@ impl Shared {
                 ClientMessage::CompanionMessage {
                     player_id, data, ..
                 },
-                Registration::Game(game),
+                Registration::Game(game) | Registration::Lobby(game),
             ) => {
                 let msg = ServerMessage::CompanionMessage {
                     game: game.clone(),
@@ -1497,7 +1501,7 @@ impl Shared {
                 }
             }
             (ClientMessage::DeclareCompanion { .. }, _) => {
-                reject("only games declare a phone screen")
+                reject("only games and lobbies declare a phone screen")
             }
             (ClientMessage::CompanionPresence { .. }, _) => {
                 reject("only the local web server reports phone screens")
@@ -1806,6 +1810,8 @@ impl Shared {
         if lobby {
             // This host understands `lobby_progress`.
             cmd.env("GAMENIGHT_LOBBY_PROGRESS", "1");
+            // And takes a phone screen from a lobby (`declare_companion`).
+            cmd.env("GAMENIGHT_LOBBY_PHONE", "1");
         }
         if let Some(cwd) = &spec.cwd {
             cmd.current_dir(cwd);
@@ -3928,6 +3934,7 @@ async fn serve(
             }
             Registration::Lobby(game_id) => {
                 s.games.remove(game_id);
+                s.companions.remove(game_id);
                 s.lobby_connections.remove(game_id);
                 s.dispatch(
                     Command::GameDisconnected {
@@ -5066,6 +5073,7 @@ mod replacement_lobby_tests {
                 root: root.map(Into::into),
                 entry: entry.map(Into::into),
                 app,
+                lobby: false,
             };
         assert!(valid_companion(&screen(
             None,
@@ -5172,6 +5180,41 @@ mod replacement_lobby_tests {
             next(&mut web_rx),
             ServerMessage::CompanionMessage { game: g, player_id: Some(p), .. } if g == game && p == player
         ));
+        // A lobby has a phone screen too, marked as such.
+        let room = GameId::new("game-room");
+        let (room_tx, mut room_rx) = mpsc::unbounded_channel();
+        shared.games.insert(room.clone(), room_tx.clone());
+        shared.companion(
+            ClientMessage::DeclareCompanion {
+                root: Some(root),
+                entry: Some("index.html".into()),
+                app: None,
+            },
+            &Registration::Lobby(room.clone()),
+            &room_tx,
+        );
+        let ServerMessage::PartyState { party } = next(&mut web_rx) else {
+            panic!("expected a party update");
+        };
+        let lobbies: Vec<_> = party.companions.iter().filter(|c| c.lobby).collect();
+        assert!(lobbies.len() == 1 && lobbies[0].game == room);
+        shared.companion(
+            ClientMessage::CompanionMessage {
+                game: Some(room),
+                player_id: Some(player),
+                data: serde_json::json!({"b": 1}),
+            },
+            &as_web,
+            &web_tx,
+        );
+        while let Ok(text) = room_rx.try_recv() {
+            if let ServerMessage::CompanionMessage { data, .. } =
+                serde_json::from_str(&text).unwrap()
+            {
+                assert_eq!(data["b"], 1);
+            }
+        }
+        while game_rx.try_recv().is_ok() {}
         // Games cannot impersonate a phone, and phones need an address.
         shared.companion(
             ClientMessage::CompanionPresence {

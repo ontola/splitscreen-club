@@ -128,8 +128,16 @@ class Companion {
   /// The phone page, when the game has one.
   final String? url;
   final CompanionApp? app;
+
+  /// The lobby's own page: a small pad to walk around the room, for a player
+  /// without a controller.
+  final bool lobby;
   const Companion(
-      {required this.game, required this.title, this.url, this.app});
+      {required this.game,
+      required this.title,
+      this.url,
+      this.app,
+      this.lobby = false});
 
   static Companion? fromJson(Map<String, dynamic> j) {
     final game = j['game'] as String?;
@@ -137,7 +145,11 @@ class Companion {
     final app = CompanionApp.fromJson(j['app']);
     if (game == null || (url == null && app == null)) return null;
     return Companion(
-        game: game, title: j['title'] as String? ?? game, url: url, app: app);
+        game: game,
+        title: j['title'] as String? ?? game,
+        url: url,
+        app: app,
+        lobby: j['lobby'] == true);
   }
 }
 
@@ -272,8 +284,8 @@ class GameNightApi {
   /// before phone screens answer 404, which reads as "none".
   Future<Companion?> companion(String profile) async {
     try {
-      final j = await _send(
-          'GET', '/api/companion?profile=${Uri.encodeQueryComponent(profile)}');
+      final j = await _send('GET',
+          '/api/companion?profile=${Uri.encodeQueryComponent(profile)}&lobby=1');
       return j is Map<String, dynamic> ? Companion.fromJson(j) : null;
     } on ApiError catch (e) {
       if (e.status == 404) return null;

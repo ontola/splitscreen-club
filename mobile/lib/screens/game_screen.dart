@@ -175,7 +175,7 @@ class GameScreen extends StatelessWidget {
         // In the room: the game on the TV and what comes next are one card,
         // each game with its own settings.
         if (linked) {
-          return ContentWidth(
+          final room = ContentWidth(
               child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   children: [
@@ -186,6 +186,13 @@ class GameScreen extends StatelessWidget {
                 if (state.companionError case final String error) Hint(error),
                 ...below,
               ]));
+          // Without a controller: a small pad to walk around the room on the
+          // TV, always in reach under the page.
+          final pad = state.roomPad?.url;
+          return Column(children: [
+            Expanded(child: room),
+            if (pad != null) RoomPad(url: resolve(pad)),
+          ]);
         }
         return ContentWidth(
             child: ListView(
@@ -371,4 +378,21 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
         ),
     ]);
   }
+}
+
+/// The lobby's pad under the room page (see [AppState.roomPad]).
+class RoomPad extends StatelessWidget {
+  final Uri url;
+  const RoomPad({super.key, required this.url});
+
+  static const height = 232.0;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey('room-pad'),
+        height: height,
+        decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: GnColors.border))),
+        child: CompanionView(key: ValueKey('pad:$url'), url: url),
+      );
 }

@@ -1618,7 +1618,7 @@
       "type": "object"
     },
     "CompanionScreen": {
-      "description": "A game's own phone screen: a small web page that GameNight serves to the\nphones of seated players while that game is active, a native phone app,\nor both. Games that support asymmetric play (a hidden hand of cards, a\ngod's-eye map) declare one with `declare_companion`; pages talk to the\ngame with `companion_message`, native apps use their own connection.",
+      "description": "A game's own phone screen: a small web page that GameNight serves to the\nphones of seated players while that game is active, a native phone app,\nor both. Games that support asymmetric play (a hidden hand of cards, a\ngod's-eye map) declare one with `declare_companion`; pages talk to the\ngame with `companion_message`, native apps use their own connection.\n\nA lobby can declare one too, when the host started it with\n`GAMENIGHT_LOBBY_PHONE=1`. Its page shows while the lobby has the screen,\nto players who have a phone and no controller.",
       "properties": {
         "app": {
           "anyOf": [
@@ -1639,6 +1639,10 @@
         },
         "game": {
           "$ref": "#/$defs/GameId"
+        },
+        "lobby": {
+          "description": "This is the lobby's screen, not a game's.",
+          "type": "boolean"
         },
         "root": {
           "description": "Absolute directory the local web server serves files from. Only\ntrusted local UIs see it; it is stripped from lobby snapshots.",

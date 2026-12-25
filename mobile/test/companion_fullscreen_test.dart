@@ -65,7 +65,7 @@ class PhoneWidget extends PlatformWebViewWidget {
   Widget build(BuildContext context) => const ColoredBox(
         color: Color(0xff163c32),
         child: Center(
-            child: Padding(
+            child: SingleChildScrollView(
                 padding: EdgeInsets.all(32),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -120,7 +120,7 @@ void main() {
             client:
                 MockClient((_) async => http.Response(jsonEncode(room), 200))));
     state.hostedRoom = HostedRoom(room);
-    state.companion = const Companion(
+    state.phoneScreen = const Companion(
         game: 'pocket-aces',
         title: 'Pocket Aces',
         url: '/v1/companion/test-only/index.html');
@@ -199,7 +199,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('app-brand')), findsOneWidget);
     state.setCompanionFullscreen(true);
-    state.companion = null;
+    state.phoneScreen = null;
     state.notifyListeners();
     await tester.pumpAndSettle();
     expect(state.companionFullscreen, isFalse);
@@ -231,9 +231,8 @@ void main() {
     final state = AppState(await SharedPreferences.getInstance(),
         cloud: CloudApi(
             client: MockClient((request) async => http.Response(
-                jsonEncode(request.url.path == '/v1/rooms/companion'
-                    ? phone
-                    : status),
+                jsonEncode(
+                    request.url.path == '/v1/rooms/companion' ? phone : status),
                 200))));
     state.hostedRoom = HostedRoom(status);
     WebViewPlatform.instance = PhonePlatform();
@@ -286,9 +285,7 @@ void main() {
     await show(room('goose-trail', 's1'), 'goose-trail', 'c');
     expect(state.companionFullscreen, isFalse);
     expect(
-        tester
-            .widget<NavigationBar>(find.byType(NavigationBar))
-            .selectedIndex,
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         1,
         reason: 'Stays on the tab the player chose');
 
@@ -314,6 +311,65 @@ void main() {
     navigator.pop();
     await tester.pumpAndSettle();
     expect(find.byTooltip('Exit full screen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    state.dispose();
+  });
+
+  testWidgets("the lobby's pad sits under the room page", (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'cloud_token': 'test-only', 'hosted_room': true});
+    final room = {
+      'status': 'connected',
+      'room_code': 'TEST42',
+      'players': 2,
+      'fresh': true,
+      'discovery': {
+        'games': [],
+        'playlist': {'entries': []}
+      }
+    };
+    final asked = <Uri>[];
+    final state = AppState(await SharedPreferences.getInstance(),
+        cloud: CloudApi(client: MockClient((request) async {
+      asked.add(request.url);
+      return http.Response(
+          jsonEncode(request.url.path == '/v1/rooms/companion'
+              ? {
+                  'game': 'game-room',
+                  'title': 'Room',
+                  'lobby': true,
+                  'url': '/v1/companion/test-only/index.html'
+                }
+              : room),
+          200);
+    })));
+    state.hostedRoom = HostedRoom(room);
+    final platform = PhonePlatform();
+    WebViewPlatform.instance = platform;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(GameNightApp(state: state));
+    await tester.pumpAndSettle();
+    await state.refreshHostedRoom();
+    await tester.pumpAndSettle();
+    expect(
+        asked.where((url) =>
+            url.path == '/v1/rooms/companion' &&
+            url.queryParameters['lobby'] == '1'),
+        isNotEmpty);
+    expect(state.companion, isNull, reason: 'the room is no game');
+    expect(find.byKey(const ValueKey('room-pad')), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(platform.loads, hasLength(1));
+    await state.refreshHostedRoom();
+    await tester.pumpAndSettle();
+    expect(platform.loads, hasLength(1), reason: 'the pad stays connected');
+    state.phoneScreen = null;
+    state.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('room-pad')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     state.dispose();

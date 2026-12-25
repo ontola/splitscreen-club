@@ -20,7 +20,8 @@ use axum::{
 };
 use futures_util::{SinkExt, StreamExt};
 use gamenight_protocol::{
-    ClientMessage, CompanionScreen, GameId, PartySnapshot, PlayerId, ServerMessage,
+    ClientMessage, CompanionScreen, GameId, PartySnapshot, PlayerId, SeatOccupant, ServerMessage,
+    SessionPhase,
 };
 use serde::Deserialize;
 use std::{
@@ -71,6 +72,40 @@ impl Hub {
             .map(|meta| meta.title.clone())
             .unwrap_or_else(|| game.0.clone());
         Some((screen, title))
+    }
+
+    /// The lobby's own screen, while the lobby is what the TV shows: no game
+    /// runs, or it is paused.
+    pub fn room(&self) -> Option<CompanionScreen> {
+        let inner = self.0.lock().unwrap();
+        let party = inner.party.as_ref()?;
+        if party
+            .active_session
+            .as_ref()
+            .is_some_and(|s| s.phase != SessionPhase::Paused)
+        {
+            return None;
+        }
+        party.companions.iter().find(|c| c.lobby).cloned()
+    }
+
+    /// Seated players with a phone and no controller: the lobby's screen is
+    /// for them, it is their only way around the room.
+    pub fn phone_only(&self) -> Vec<PlayerId> {
+        let inner = self.0.lock().unwrap();
+        let Some(party) = inner.party.as_ref() else {
+            return Vec::new();
+        };
+        party
+            .seats
+            .iter()
+            .filter(|seat| seat.controller.is_none())
+            .filter_map(|seat| match &seat.occupant {
+                SeatOccupant::Local { player_id } => Some(*player_id),
+                _ => None,
+            })
+            .filter(|player| party.phones.contains(player))
+            .collect()
     }
 
     fn screen(&self, game: &GameId) -> Option<CompanionScreen> {
@@ -237,6 +272,9 @@ pub struct ProfileQuery {
     profile: String,
     #[serde(default)]
     game: Option<String>,
+    /// `1`: this app can show the lobby's screen under its room page.
+    #[serde(default)]
+    lobby: Option<String>,
 }
 
 fn hub_and_player(state: &SharedState, profile: &str) -> (Hub, Option<PlayerId>) {
@@ -248,13 +286,19 @@ fn hub_and_player(state: &SharedState, profile: &str) -> (Hub, Option<PlayerId>)
 }
 
 /// `GET /api/companion?profile=…`: the phone screen this player should see
-/// now, or `{"game": null}` when the current game has none.
+/// now, or `{"game": null}` when the current game has none. With `lobby=1`
+/// also the lobby's screen (`"lobby": true`), for players without a
+/// controller while the lobby is on the TV.
 pub async fn current(
     State(state): State<SharedState>,
     Query(query): Query<ProfileQuery>,
 ) -> Json<serde_json::Value> {
     let (hub, player) = hub_and_player(&state, &query.profile);
-    match (player, hub.active()) {
+    let room = player
+        .filter(|p| query.lobby.as_deref() == Some("1") && hub.phone_only().contains(p))
+        .and_then(|_| hub.room())
+        .map(|screen| (screen, "Room".to_string()));
+    match (player, room.or_else(|| hub.active())) {
         (Some(player), Some((screen, title))) => {
             let profile = encode(&query.profile);
             let url = screen.entry.as_ref().map(|entry| {
@@ -281,6 +325,7 @@ pub async fn current(
                 "player_id": player,
                 "url": url,
                 "app": app,
+                "lobby": screen.lobby,
             }))
         }
         _ => Json(serde_json::json!({"game": null, "linked": player.is_some()})),
@@ -435,6 +480,34 @@ mod tests {
         assert!(resolve(&root, "/etc/passwd").is_none());
         assert!(resolve(&root, "missing.js").is_none());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_lobbys_screen_is_for_phones_without_a_controller() {
+        let (phone, pad) = (PlayerId::new(), PlayerId::new());
+        let party = |session: serde_json::Value| -> PartySnapshot {
+            serde_json::from_value(serde_json::json!({
+                "players": [], "phones": [phone, pad],
+                "seats": [
+                    {"index": 0, "occupant": {"kind": "local", "player_id": phone}},
+                    {"index": 1, "occupant": {"kind": "local", "player_id": pad}, "controller": "pad-a"},
+                ],
+                "playlist": {"entries": []}, "history": [], "vote": {"positions": [], "counts": []},
+                "active_session": session,
+                "companions": [{"game": "game-room", "entry": "index.html", "root": "/room", "lobby": true}],
+            }))
+            .unwrap()
+        };
+        let session = |phase: &str| serde_json::json!({"id": uuid::Uuid::new_v4(), "game": "goose-trail", "phase": phase});
+        let hub = Hub::default();
+        assert!(hub.room().is_none() && hub.phone_only().is_empty());
+        hub.update_party(party(serde_json::Value::Null));
+        assert_eq!(hub.phone_only(), [phone]);
+        assert!(hub.room().is_some());
+        hub.update_party(party(session("running")));
+        assert!(hub.room().is_none(), "the game has the TV");
+        hub.update_party(party(session("paused")));
+        assert!(hub.room().is_some());
     }
 
     #[test]
