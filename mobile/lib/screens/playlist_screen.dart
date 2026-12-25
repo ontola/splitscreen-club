@@ -12,6 +12,7 @@ import '../navigation/browse_page.dart';
 import 'game_detail_screen.dart';
 import 'settings_panel.dart';
 import 'mods_section.dart';
+import 'game_screen.dart';
 import 'mods_screen.dart';
 import '../storage/phone_store.dart';
 
@@ -28,7 +29,7 @@ class PlaylistScreen extends StatefulWidget {
       Navigator.of(context).push(MaterialPageRoute<void>(
           settings: browsePage,
           builder: (context) => Scaffold(
-              appBar: AppBar(),
+              appBar: AppBar(title: const Text('Tonight’s playlist')),
               body: PlaylistScreen(
                   state: state, onJoin: () => Navigator.of(context).pop()))));
 
@@ -106,7 +107,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       builder: (context, _) {
         if (!_linked) {
           return ListView(padding: const EdgeInsets.all(16), children: [
-            Section(title: 'Tonight’s playlist', children: [
+            Section(title: 'Not in a room', children: [
               const Hint('Join a room to see and change its playlist.'),
               const SizedBox(height: 12),
               FilledButton(
@@ -134,19 +135,16 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         Row(children: [
-          const Expanded(
-            child: Text('Tonight’s playlist',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          Expanded(
+            child: Hint(view.entries.isEmpty
+                ? 'No games queued yet.'
+                : 'Drag to reorder. Tap a game for options.'),
           ),
           if (_busy)
             const SizedBox.square(
                 dimension: 18,
                 child: CircularProgressIndicator(strokeWidth: 2)),
         ]),
-        const SizedBox(height: 4),
-        Hint(view.entries.isEmpty
-            ? 'No games queued yet.'
-            : 'Drag to reorder. Tap a game for options.'),
         const SizedBox(height: 8),
         ReorderableListView(
           shrinkWrap: true,
@@ -163,6 +161,13 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               _row(view, i, row, key: ValueKey('${view.entries[i].game}-$i')),
           ],
         ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _addFromStore,
+          icon: const Icon(Icons.add),
+          label: const Text('Add a game'),
+        ),
+        const SizedBox(height: 8),
         if (past.isNotEmpty)
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
@@ -171,6 +176,21 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           ),
       ],
     );
+  }
+
+  /// The store over the playlist: search it and queue games from its cards.
+  Future<void> _addFromStore() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        settings: browsePage,
+        builder: (context) => Scaffold(
+            appBar: AppBar(title: const Text('Add a game')),
+            body: ContentWidth(
+                maxWidth: 1440,
+                child: GameScreen(
+                    state: state,
+                    catalogOnly: true,
+                    onJoin: () => Navigator.of(context).pop())))));
+    unawaited(_load());
   }
 
   Widget _row(PlaylistView view, int i, int row, {required Key key}) {
@@ -694,10 +714,7 @@ class _PlaylistGameSheetState extends State<PlaylistGameSheet> {
 /// tap further.
 class NowAndNext extends StatefulWidget {
   final AppState state;
-
-  /// One line instead of a card, above a game's phone screen.
-  final bool compact;
-  const NowAndNext({super.key, required this.state, this.compact = false});
+  const NowAndNext({super.key, required this.state});
 
   @override
   State<NowAndNext> createState() => _NowAndNextState();
@@ -715,7 +732,7 @@ class _NowAndNextState extends State<NowAndNext> {
     super.initState();
     _load();
     _timer = Timer.periodic(const Duration(seconds: 4), (_) => _load());
-    if (!widget.compact) _loadCatalog();
+    _loadCatalog();
   }
 
   @override
@@ -839,28 +856,6 @@ class _NowAndNextState extends State<NowAndNext> {
         : [for (var i = start; i < view.entries.length; i++) i];
     final shown = upcoming.take(3).toList();
     final more = upcoming.length - shown.length;
-    if (widget.compact) {
-      final titles = [for (final i in shown) view!.entries[i].title];
-      return InkWell(
-        key: const ValueKey('playlist-peek'),
-        onTap: _openAll,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
-          child: Row(children: [
-            const Icon(Icons.queue_music, size: 18, color: GnColors.muted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                  titles.isEmpty ? 'Playlist' : 'Next: ${titles.join(' · ')}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: GnColors.muted, fontSize: 13)),
-            ),
-            const Icon(Icons.chevron_right, size: 18, color: GnColors.muted),
-          ]),
-        ),
-      );
-    }
     // Before the first poll, the room's own idea of the current game.
     final fallbackTitle = state.inHostedRoom
         ? state.hostedRoom?.currentTitle

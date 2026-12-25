@@ -103,6 +103,13 @@ class GameScreen extends StatelessWidget {
                       ),
                       if (companion.url != null)
                         IconButton(
+                          key: const ValueKey('playlist-peek'),
+                          tooltip: 'Playlist',
+                          icon: const Icon(Icons.queue_music),
+                          onPressed: () => PlaylistScreen.open(context, state),
+                        ),
+                      if (companion.url != null)
+                        IconButton(
                           tooltip: 'Full screen',
                           icon: const Icon(Icons.fullscreen),
                           onPressed: () => state.setCompanionFullscreen(true),
@@ -115,8 +122,6 @@ class GameScreen extends StatelessWidget {
                             playing: true),
                     ]),
                   )),
-              if (companion.url != null && !fullscreen)
-                NowAndNext(state: state, compact: true),
               if (companion.app != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

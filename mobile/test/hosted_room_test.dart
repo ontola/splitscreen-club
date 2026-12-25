@@ -278,6 +278,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text('Drag to reorder. Tap a game for options.'), findsOneWidget);
+    // The title sits next to the back arrow.
+    expect(tester.getCenter(find.text('Tonight’s playlist')).dy,
+        closeTo(tester.getCenter(find.byType(BackButton)).dy, 2));
+    if (Platform.environment['ROOM_PREVIEW_DIR'] case final directory?) {
+      await tester.runAsync(() async {
+        final boundary = preview.currentContext!.findRenderObject()!
+            as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 2);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        await Directory(directory).create(recursive: true);
+        await File('$directory/playlist.png')
+            .writeAsBytes(bytes!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
     await tester.pageBack();
     await tester.pumpAndSettle();
     final directory = Platform.environment['ROOM_PREVIEW_DIR'];

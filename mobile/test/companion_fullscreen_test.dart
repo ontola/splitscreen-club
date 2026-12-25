@@ -12,6 +12,7 @@ import 'package:gamenight/api.dart';
 import 'package:gamenight/app_state.dart';
 import 'package:gamenight/main.dart';
 import 'package:gamenight/navigation/browse_page.dart';
+import 'package:gamenight/screens/playlist_screen.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -138,6 +139,17 @@ void main() {
       expect(tester.takeException(), isNull);
     }
     expect(find.byType(NavigationBar), findsOneWidget);
+    // The game's name and its buttons share one line.
+    final line = tester.getCenter(find.byTooltip('Full screen')).dy;
+    expect(tester.getCenter(find.text('Pocket Aces')).dy, closeTo(line, 2));
+    expect(tester.getCenter(find.byTooltip('Playlist')).dy, line);
+    await tester.tap(find.byTooltip('Playlist'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlaylistScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(platform.loads, hasLength(1),
+        reason: 'The playlist opens over the private game');
     await tester.tap(find.byTooltip('Full screen'));
     await tester.pumpAndSettle();
     expect(state.companionFullscreen, isTrue);

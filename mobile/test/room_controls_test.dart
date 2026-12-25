@@ -470,6 +470,30 @@ void main() {
         });
         expect(find.text('Ballkickers is in the queue'), findsOneWidget);
 
+        // The playlist page adds games from the same store.
+        await show(tester);
+        room.bodies.remove('POST /api/playlist/queue');
+        final peek = find.byKey(const ValueKey('playlist-peek'));
+        await tester.ensureVisible(peek);
+        await tester.tap(peek);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add a game'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsOneWidget, reason: 'store search');
+        await tester.ensureVisible(find.text('Queue'));
+        await tester.tap(find.text('Queue'));
+        await tester.pump();
+        await tester.pump();
+        expect(room.bodies['POST /api/playlist/queue'], {
+          'profile': state.profileId,
+          'game': 'ballkickers',
+        });
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(PlaylistScreen), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
         await show(tester);
         await tester.tap(
           find.byKey(const ValueKey('settings-button-ballkickers')),
