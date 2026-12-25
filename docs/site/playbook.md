@@ -204,18 +204,15 @@ Add `cover.png` (portrait 360x480), `icon.png` (128x128) and `gameplay.png`
 
 ## Release and store page
 
-1. [Register the game](/developers) in the developer portal and create a
-   publish key. Save it as the `GAMENIGHT_API_TOKEN` secret of the repository.
-   The first stable release needs Splitscreen Club's distribution approval.
+1. Approve your GitHub account once at [Connect GitHub](/developers/connect)
+   and put the publisher name you chose there in the CI workflow, as
+   `GAMENIGHT_PUBLISHER`. There are no keys.
 2. Run the CI workflow by hand with `release` set to `v0.1.0`. It tests,
-   exports Windows, publishes the GitHub release and fills the store page.
-3. Or fill the store page from your machine:
+   exports Windows, publishes the GitHub release, adds the game to your account
+   if it is new, fills the store page and uploads the build. The first build
+   goes to review by itself; after approval every release goes live.
 
-```sh
-GAMENIGHT_API_TOKEN=gn_pub_... python3 gamenight-publish.py store
-```
-
-It reads `gamenight.json` and uploads what is in `assets/gamenight/`. See
+The store step reads `gamenight.json` and uploads what is in `assets/gamenight/`. See
 [Publish a game](/docs/publishing) for builds, channels and review.
 
 Everything players see lives in Splitscreen Club production, filled from your
@@ -232,7 +229,7 @@ hidden) is a Splitscreen Club staff setting.
 - Headless Godot hangs on a parse error; untyped values from arrays and
   dictionaries are the usual cause. Give them a type (`var c: Vector3 = ...`).
 - Agents often cannot push git tags. Release with the workflow input instead.
-- Never run a downloaded script with your publish key in CI. Check out a
+- Never run an unpinned download in a job that may publish. Check out a
   pinned copy of `ontola/gamepad-party` and run its `scripts/gamenight-publish.py`.
 - The first frames of a `--write-movie` take can show the engine warming up.
   Start cuts at frame 20 or later.

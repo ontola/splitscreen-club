@@ -100,7 +100,7 @@ variables.
 python3 gamenight-publish.py clip                        # render, cut, encode, check
 python3 gamenight-publish.py clip --render-size 480x270  # a quick draft
 python3 gamenight-publish.py clip --only boss            # redo one cut
-GAMENIGHT_API_TOKEN=gn_pub_... python3 gamenight-publish.py clip --reuse --publish
+GAMENIGHT_API_TOKEN=gn_pub_... python3 gamenight-publish.py clip --reuse --publish  # no key needed in a connected GitHub workflow
 ```
 
 `clip` works in `build/preview/` (keep it out of git). It encodes to the

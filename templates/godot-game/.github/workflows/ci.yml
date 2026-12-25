@@ -72,9 +72,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     env:
-      # A publish key from the GameNight portal; without it the store step is skipped.
-      GAMENIGHT_API_TOKEN: ${{ secrets.GAMENIGHT_API_TOKEN }}
+      # Your publisher name from https://splitscreen.club/developers/connect,
+      # where you approve this GitHub account once. Empty: no upload to the store.
+      GAMENIGHT_PUBLISHER: ''
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -92,12 +94,17 @@ jobs:
           gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" template-game-windows.zip release-sha256.txt $media --repo "$GITHUB_REPOSITORY" --title "Template Game $RELEASE_TAG" --generate-notes
       # Fills the store page from gamenight.json and assets/gamenight.
       - uses: actions/checkout@v4
-        if: env.GAMENIGHT_API_TOKEN != ''
+        if: env.GAMENIGHT_PUBLISHER != ''
         with:
-          repository: ontola/gamepad-party
+          repository: ontola/splitscreen-club
           path: .gamenight
           sparse-checkout: scripts/gamenight-publish.py
           sparse-checkout-cone-mode: false
-      - name: Update the GameNight store page
-        if: env.GAMENIGHT_API_TOKEN != ''
-        run: python3 .gamenight/scripts/gamenight-publish.py store
+      # Adds the game when it is new. Its first build goes to review by itself.
+      - name: Update the store page and publish the build
+        if: env.GAMENIGHT_PUBLISHER != ''
+        env:
+          RELEASE_TAG: ${{ inputs.release }}
+        run: |
+          python3 .gamenight/scripts/gamenight-publish.py store
+          python3 .gamenight/scripts/gamenight-publish.py push --game template-game --file release/template-game-windows.zip --platform windows --entrypoint TemplateGame.exe --version "$RELEASE_TAG" --channel stable

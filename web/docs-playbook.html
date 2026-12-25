@@ -216,16 +216,15 @@ the seeds and commit next to the clip, so anyone can make it again.</p>
 (16:9) to <code>assets/gamenight/</code>.</p>
 <h2 id="release-and-store-page">Release and store page</h2>
 <ol>
-<li><a href="/developers">Register the game</a> in the developer portal and create a
-publish key. Save it as the <code>GAMENIGHT_API_TOKEN</code> secret of the repository.
-The first stable release needs Splitscreen Club's distribution approval.</li>
+<li>Approve your GitHub account once at <a href="/developers/connect">Connect GitHub</a>
+and put the publisher name you chose there in the CI workflow, as
+<code>GAMENIGHT_PUBLISHER</code>. There are no keys.</li>
 <li>Run the CI workflow by hand with <code>release</code> set to <code>v0.1.0</code>. It tests,
-exports Windows, publishes the GitHub release and fills the store page.</li>
-<li>Or fill the store page from your machine:</li>
+exports Windows, publishes the GitHub release, adds the game to your account
+if it is new, fills the store page and uploads the build. The first build
+goes to review by itself; after approval every release goes live.</li>
 </ol>
-<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">GAMENIGHT_API_TOKEN=gn_pub_... python3 gamenight-publish.py store
-</code></pre></div>
-<p>It reads <code>gamenight.json</code> and uploads what is in <code>assets/gamenight/</code>. See
+<p>The store step reads <code>gamenight.json</code> and uploads what is in <code>assets/gamenight/</code>. See
 <a href="/docs/publishing">Publish a game</a> for builds, channels and review.</p>
 <p>Everything players see lives in Splitscreen Club production, filled from your
 repository by these commands. Do not add the game to <code>ontola/gamepad-party</code>'s
@@ -240,7 +239,7 @@ only, and let the publish commands carry them to production.</li>
 <li>Headless Godot hangs on a parse error; untyped values from arrays and
 dictionaries are the usual cause. Give them a type (<code>var c: Vector3 = ...</code>).</li>
 <li>Agents often cannot push git tags. Release with the workflow input instead.</li>
-<li>Never run a downloaded script with your publish key in CI. Check out a
+<li>Never run an unpinned download in a job that may publish. Check out a
 pinned copy of <code>ontola/gamepad-party</code> and run its <code>scripts/gamenight-publish.py</code>.</li>
 <li>The first frames of a <code>--write-movie</code> take can show the engine warming up.
 Start cuts at frame 20 or later.</li>
@@ -262,7 +261,7 @@ such as one with the CI run id.</li>
 first seconds of play don't stutter.</li>
 </ul>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/playbook.md">Edit this page</a><span data-source-fingerprint="23215d9a12a579cb183d5270c2c78ba8fe0a51ddc6b4dd7da6f50b5907b5e39e">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/playbook.md">Edit this page</a><span data-source-fingerprint="6d031c86f91f2b044e982e856749242ff3a09dc6cb2532d346f2df0058ca6182">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/share"><small>Previous</small>Share your game</a><a href="/docs/engines"><small>Next</small>Engine support</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#start-from-the-template">Start from the template</a><a href="#the-loop">The loop</a><a href="#make-it-deterministic-from-day-one">Make it deterministic from day one</a><a href="#see-the-game-without-a-person">See the game without a person</a><a href="#make-3d-models">Make 3D models</a><a href="#design-for-the-couch">Design for the couch</a><a href="#the-store-clip">The store clip</a><a href="#release-and-store-page">Release and store page</a><a href="#pitfalls-we-hit">Pitfalls we hit</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

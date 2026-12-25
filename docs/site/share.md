@@ -21,7 +21,14 @@ game first and add support later, or ask us to help (step 1).
 
 ## 1. Tell us about the game
 
-Sign in to the [developer portal](/developers) with your email and choose
+**On GitHub, let CI do it.** Approve your GitHub account once at
+[Connect GitHub](/developers/connect). From then on a workflow adds new games,
+fills their store pages, uploads builds and sends them for review, without the
+portal or any key: write `gamenight.json` (step 5) and use the
+[workflow](/docs/publishing#connect-github-actions). Steps 4 to 6 then happen on
+every push to `main`.
+
+Or by hand: sign in to the [developer portal](/developers) with your email and choose
 **Add your game**. A title, a one-line pitch and a player count are enough.
 
 From here you have two equal options:
@@ -108,8 +115,10 @@ went right.
 
 ## 4. Upload a preview build
 
-A preview is private: only you and your testers see it. In the portal, open
-your game, then **API keys**, and create a key. Store it as
+A preview is private: only you and your testers see it. From GitHub Actions you
+need no key: see [Connect GitHub Actions](/docs/publishing#connect-github-actions).
+From your own machine, open your game in the portal, then **Builds** and
+**Manage API keys**, and create a key. Store it as
 `GAMENIGHT_API_TOKEN` (in your shell, or as a CI secret). Then upload a ZIP of
 the exported game:
 
@@ -119,8 +128,7 @@ python3 gamenight-publish.py push --game my-game --platform windows --file dist/
 ```
 
 `--entrypoint` is the executable's path inside the ZIP. Every upload needs a
-new `--version`. To upload from GitHub Actions on every push instead, see
-[Connect GitHub Actions](/docs/publishing#connect-github-actions).
+new `--version`.
 
 **Done when** the portal's **Builds** tab shows the build as ready.
 
@@ -168,7 +176,8 @@ text or media anywhere else.
    to friends. When you or a tester joins a Splitscreen Club table with a
    phone, the table gets your preview. Afterwards every phone asks how it went;
    the answers appear in the tab.
-2. **Send for review.** In the **Review** tab. We play the exact build and
+2. **Send for review.** In the **Review** tab, or by itself when CI pushes with
+   `--channel stable`. We play the exact build and
    check that you may distribute it.
 3. **Publish.** Once approved, choose **Publish to players**. Every host
    picks it up from the catalog; nothing needs to change in any Splitscreen
@@ -189,5 +198,11 @@ choosing an older build. Details, the API and pricing:
   with commands and screenshots, before you report a step as finished.
 - Where [Engine support](/docs/engines) says "You" or "No", write that part
   against the [protocol](/docs/protocol). Do not invent SDK functions.
-- Never put the `GAMENIGHT_API_TOKEN` in the repository, a log or a pull
+- You can do the whole path yourself from GitHub Actions. A person does two
+  things: open the approval link once,
+  `https://splitscreen.club/developers/connect?github=OWNER&publisher=NAME`
+  (pick a NAME and use it as `publisher` in the workflow), and wait for our review.
+  Never ask for a key, and never handle one: a run that is not approved yet
+  prints that link.
+- Never put a `GAMENIGHT_API_TOKEN` in the repository, a log or a pull
   request. Publishing to players (step 6) is for the game's owner to approve.

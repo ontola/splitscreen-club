@@ -5,28 +5,33 @@
 #     workflow_run:
 #       workflows: [Build and release]
 #       types: [completed]
+#   permissions:
+#     contents: read
+#     actions: read
+#     id-token: write
 #   jobs:
 #     upload:
 #       if: vars.GAMENIGHT_PUBLISH_ENABLED == 'true'
 #       uses: ontola/gamepad-party/.github/workflows/publish-game.yml@main
-#       secrets:
-#         GAMENIGHT_API_TOKEN: ${{ secrets.GAMENIGHT_API_TOKEN }}
 #       with:
+#         publisher: my-studio
 #         artifact: mygame-windows
 #         game: mygame
 #         file: mygame-windows.zip
 #         entrypoint: MyGame.exe
 #
 # Only successful main or v* builds from the repository itself are uploaded.
-# GAMENIGHT_API_TOKEN comes from the caller's `gamenight` environment, or from
-# its repository secrets. Pass this secret explicitly, including across owners.
+# Connect GitHub once in the developer portal (/developers/connect). Callers that
+# still use a key pass GAMENIGHT_API_TOKEN explicitly, from their `gamenight`
+# environment or repository secrets. The permissions are the caller's: asking for
+# id-token here would break callers that do not grant it.
 name: Publish to GameNight
 on:
   workflow_call:
     secrets:
       GAMENIGHT_API_TOKEN:
-        description: Game-scoped publishing key from the caller environment or repository
-        required: true
+        description: Game-scoped publishing key. Not needed when GitHub is connected in the developer portal.
+        required: false
     inputs:
       artifact:
         description: Name of the build artifact uploaded by the triggering run
@@ -50,9 +55,10 @@ on:
       channel:
         type: string
         default: preview
-permissions:
-  contents: read
-  actions: read
+      publisher:
+        description: Your publisher name from the developer portal
+        type: string
+        default: ''
 concurrency:
   group: gamenight-publish-${{ inputs.game }}
   cancel-in-progress: false
@@ -76,6 +82,7 @@ jobs:
         uses: ontola/gamepad-party@main
         with:
           token: ${{ secrets.GAMENIGHT_API_TOKEN }}
+          publisher: ${{ inputs.publisher }}
           game: ${{ inputs.game }}
           file: package/${{ inputs.file }}
           platform: ${{ inputs.platform }}

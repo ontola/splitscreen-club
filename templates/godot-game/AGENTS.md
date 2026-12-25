@@ -40,7 +40,9 @@ store clip stay reproducible.
 ## Ship it
 
 Push to main. A manual run of the CI workflow with a `release` tag such as
-`v0.1.0` publishes a GitHub release; with the `GAMENIGHT_API_TOKEN` secret
-it also fills the store page from `gamenight.json` and `assets/gamenight`.
+`v0.1.0` publishes a GitHub release. With `GAMENIGHT_PUBLISHER` set in that
+workflow it also adds the game to Splitscreen Club, fills the store page from
+`gamenight.json` and `assets/gamenight` and uploads the build. A person approves
+the GitHub account once at https://splitscreen.club/developers/connect.
 Those two are the only home of the game's metadata and store media: never copy
 them into another repository.

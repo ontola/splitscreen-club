@@ -31,8 +31,6 @@ class Client:
     def __init__(self, base, token):
         self.base = origin(base)
         self.token = token
-        if not token.startswith('gn_pub_'):
-            raise ValueError('Set GAMENIGHT_API_TOKEN to a publishing key from the portal')
 
     def request(self, method, path, body=None, file=None):
         u = urllib.parse.urlsplit(self.base)
@@ -83,6 +81,42 @@ class Client:
                     raise ValueError('Artifact exceeds 512 MiB')
                 target.write(chunk)
 
+def connect(args, game, manifest=None):
+    """A client that may publish this game: with a key, or as the GitHub workflow it runs in."""
+    if token := os.environ.get('GAMENIGHT_API_TOKEN'):
+        if not token.startswith('gn_pub_'):
+            raise ValueError('GAMENIGHT_API_TOKEN is not a publishing key from the portal')
+        return Client(args.server, token)
+    ask, secret = os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL'), os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
+    if not ask or not secret:
+        if os.environ.get('GITHUB_ACTIONS'):
+            raise ValueError('Give the workflow "permissions: id-token: write", so GitHub can say which repository this is')
+        raise ValueError('Set GAMENIGHT_API_TOKEN to a publishing key from the portal, or run this in GitHub Actions')
+    # GitHub signs who we are; Splitscreen Club trades that for a key that
+    # works for this game and an hour. A game that does not exist yet is added.
+    separator = '&' if '?' in ask else '?'
+    request = urllib.request.Request(ask + separator + urllib.parse.urlencode({'audience': 'https://splitscreen.club'}),
+                                     headers={'Authorization': 'Bearer ' + secret})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        identity = json.load(response)['value']
+    body = {'game': game}
+    if publisher := args.publisher or os.environ.get('GAMENIGHT_PUBLISHER'):
+        body['publisher'] = publisher
+    if manifest and all(manifest.get(k) for k in ('title', 'tagline', 'developer', 'players')):
+        players = manifest['players']
+        body['register'] = {**{k: manifest[k] for k in ('title', 'tagline', 'developer')},
+                            'players_min': players['min'], 'players_max': players['max'],
+                            'homepage': manifest.get('links', {}).get('homepage', '')}
+    key = Client(args.server, identity).request('POST', '/v1/developer/github/key', body)
+    if os.environ.get('GITHUB_ACTIONS'):
+        print('::add-mask::' + key['token'], file=sys.stderr)
+    if key['registered']:
+        print(f'Added {game} to your games.', file=sys.stderr)
+    return Client(args.server, key['token'])
+
+def read_manifest(path):
+    return json.loads(path.read_text()) if path.is_file() else {}
+
 def sha256(path):
     with path.open('rb') as file:
         return hashlib.file_digest(file, 'sha256').hexdigest()
@@ -103,10 +137,12 @@ def unpack(artifact, destination):
                 raise ValueError('Archive exceeds extracted size limit')
         archive.extractall(destination)
 
-def push(client, args):
+def push(args):
     path = args.file.resolve()
     if not path.is_file() or path.stat().st_size > MAX_BYTES:
         raise ValueError('Provide a package no larger than 512 MiB')
+    manifest = read_manifest(args.manifest)
+    client = connect(args, args.game, manifest if manifest.get('id') == args.game else None)
     game = urllib.parse.quote(args.game, safe='')
     data = {'version': args.version, 'platform': args.platform, 'filename': path.name,
             'entrypoint': args.entrypoint, 'sha256': sha256(path),
@@ -114,9 +150,22 @@ def push(client, args):
     build = client.request('POST', f'/v1/developer/games/{game}/builds', data)
     if build['state'] != 'ready':
         build = client.request('PUT', f"/v1/developer/builds/{build['id']}/content", file=path)
-    release = client.request('POST', f'/v1/developer/games/{game}/releases', {'build': build['id'], 'channel': args.channel})
+    def release_to(channel):
+        return client.request('POST', f'/v1/developer/games/{game}/releases', {'build': build['id'], 'channel': channel})
+    try:
+        release = release_to(args.channel)
+    except HTTPError as e:
+        if e.status != 403 or args.channel != 'stable':
+            raise
+        # A new game: players get it once Splitscreen Club has looked at it.
+        release = release_to('preview')
+        review = client.request('POST', f'/v1/developer/games/{game}/review', {'build': build['id']})['status']
+        release['state'] = {'submitted': 'waiting_for_review', 'under_review': 'waiting_for_review'}.get(review, review)
+        print(f'{args.game} is not approved for players yet; this build is a preview. Review: {review}.', file=sys.stderr)
+        if release['state'] == 'approved':
+            raise ValueError('This key may upload builds but not publish them')
     result = {'build_id': build['id'], 'sha256': build['sha256'], 'state': release['state'],
-              'portal_url': client.base + '/developers#game/' + game}
+              'portal_url': client.base + '/developers/games/' + game}
     print(json.dumps(result, indent=2))
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
@@ -126,7 +175,8 @@ def push(client, args):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
             summary.write(f"Splitscreen Club build `{build['id']}`: **{release['state']}**. [Open publishing portal]({result['portal_url']})\n")
 
-def preview(client, args):
+def preview(args):
+    client = connect(args, args.game)
     feed = client.request('GET', f'/v1/developer/games/{urllib.parse.quote(args.game, safe="")}/preview-catalog')
     platform = args.platform or {'win32': 'windows', 'darwin': 'mac', 'linux': 'linux'}[sys.platform]
     output = args.output.resolve()
@@ -194,11 +244,12 @@ MEDIA = {'video': ['preview.mp4', 'preview.webm'], 'poster': ['preview.jpg', 'pr
          'cover': ['cover.png', 'cover.jpg'], 'icon': ['icon.png'],
          'screenshot': ['gameplay.png', 'screenshot.png', 'gameplay.jpg', 'screenshot.jpg']}
 
-def store(client, args):
-    manifest = json.loads(args.manifest.read_text()) if args.manifest.is_file() else {}
+def store(args):
+    manifest = read_manifest(args.manifest)
     game = args.game or manifest.get('id')
     if not game:
         raise ValueError('Pass --game or run next to a gamenight.json with an "id"')
+    client = connect(args, game, manifest)
     body = {k: manifest[k] for k in ('title', 'tagline', 'developer', 'tags', 'match_minutes', 'beta') if k in manifest}
     players = manifest.get('players', {})
     body.update({f'players_{k}': players[k] for k in ('min', 'max') if k in players})
@@ -328,7 +379,7 @@ def clip(args):
     game = args.game or (json.loads(manifest_path.read_text()).get('id') if manifest_path.is_file() else None)
     if not game:
         raise ValueError('Pass --game or keep the recipe next to a gamenight.json with an "id"')
-    client = Client(args.server, os.environ.get('GAMENIGHT_API_TOKEN', ''))
+    client = connect(args, game)
     path = f'/v1/developer/games/{urllib.parse.quote(game, safe="")}'
     body = {field: client.request('POST', path + '/uploads', file=file)['url'] for field, file in (('video', video), ('poster', poster))}
     result = client.request('PUT', path + '/store', body)
@@ -345,21 +396,23 @@ def save_schema(client, game, file):
     print(f'Save schema published: {", ".join(sorted(result["fields"]))}. Commit {lock.name}.', file=sys.stderr)
     return result
 
-def schema(client, args):
-    manifest = json.loads(args.manifest.read_text()) if args.manifest.is_file() else {}
+def schema(args):
+    manifest = read_manifest(args.manifest)
     game = args.game or manifest.get('id')
     if not game:
         raise ValueError('Pass --game or run next to a gamenight.json with an "id"')
     if not args.schema.is_file():
         raise ValueError(f'No {args.schema}: describe the data your game saves with save_player_data there')
-    print(json.dumps(save_schema(client, game, args.schema)['fields'], indent=2))
+    print(json.dumps(save_schema(connect(args, game, manifest), game, args.schema)['fields'], indent=2))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--server', default='https://splitscreen.club')
+    parser.add_argument('--publisher', help='In GitHub Actions: your publisher name from the portal, so a new game is added to your account')
     commands = parser.add_subparsers(dest='command', required=True)
     p = commands.add_parser('push')
     p.add_argument('--game', required=True)
+    p.add_argument('--manifest', type=Path, default=Path('gamenight.json'), help='Used to add a game that does not exist yet')
     p.add_argument('--file', type=Path, required=True)
     p.add_argument('--platform', choices=['windows', 'mac', 'linux'], required=True)
     p.add_argument('--entrypoint', required=True)
@@ -390,13 +443,10 @@ def main():
     p.add_argument('--render-size', help='WxH for {w} and {h}, e.g. 480x270 for a quick draft')
     p.add_argument('--only', action='append', help='Render only this cut again and keep the others; repeat for more')
     p.add_argument('--reuse', action='store_true', help="Keep cuts that already have their frames")
-    p.add_argument('--publish', action='store_true', help='Upload the clip and poster to the store (needs GAMENIGHT_API_TOKEN)')
+    p.add_argument('--publish', action='store_true', help='Upload the clip and poster to the store (needs GAMENIGHT_API_TOKEN or GitHub Actions)')
     p.add_argument('--game', help='Defaults to the id in the gamenight.json next to the recipe')
     args = parser.parse_args()
-    if args.command == 'clip':
-        return clip(args)
-    client = Client(args.server, os.environ.get('GAMENIGHT_API_TOKEN', ''))
-    {'push': push, 'preview': preview, 'store': store, 'schema': schema}[args.command](client, args)
+    {'push': push, 'preview': preview, 'store': store, 'schema': schema, 'clip': clip}[args.command](args)
 
 if __name__ == '__main__':
     try:

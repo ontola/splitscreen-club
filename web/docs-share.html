@@ -27,7 +27,13 @@ command line. An agent can read all docs at once in
 <p>You do not need Splitscreen Club support in your game to start. You can send a
 game first and add support later, or ask us to help (step 1).</p>
 <h2 id="1-tell-us-about-the-game">1. Tell us about the game</h2>
-<p>Sign in to the <a href="/developers">developer portal</a> with your email and choose
+<p><strong>On GitHub, let CI do it.</strong> Approve your GitHub account once at
+<a href="/developers/connect">Connect GitHub</a>. From then on a workflow adds new games,
+fills their store pages, uploads builds and sends them for review, without the
+portal or any key: write <code>gamenight.json</code> (step 5) and use the
+<a href="/docs/publishing#connect-github-actions">workflow</a>. Steps 4 to 6 then happen on
+every push to <code>main</code>.</p>
+<p>Or by hand: sign in to the <a href="/developers">developer portal</a> with your email and choose
 <strong>Add your game</strong>. A title, a one-line pitch and a player count are enough.</p>
 <p>From here you have two equal options:</p>
 <ul>
@@ -142,16 +148,17 @@ the menu controls?</p>
 <p><strong>Done when</strong> the certifier reports no failures and the real-controller round
 went right.</p>
 <h2 id="4-upload-a-preview-build">4. Upload a preview build</h2>
-<p>A preview is private: only you and your testers see it. In the portal, open
-your game, then <strong>API keys</strong>, and create a key. Store it as
+<p>A preview is private: only you and your testers see it. From GitHub Actions you
+need no key: see <a href="/docs/publishing#connect-github-actions">Connect GitHub Actions</a>.
+From your own machine, open your game in the portal, then <strong>Builds</strong> and
+<strong>Manage API keys</strong>, and create a key. Store it as
 <code>GAMENIGHT_API_TOKEN</code> (in your shell, or as a CI secret). Then upload a ZIP of
 the exported game:</p>
 <div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">curl -O https://splitscreen.club/developers/gamenight-publish.py
 python3 gamenight-publish.py push --game my-game --platform windows --file dist/my-game-windows.zip --entrypoint MyGame.exe --version 0.1.0
 </code></pre></div>
 <p><code>--entrypoint</code> is the executable's path inside the ZIP. Every upload needs a
-new <code>--version</code>. To upload from GitHub Actions on every push instead, see
-<a href="/docs/publishing#connect-github-actions">Connect GitHub Actions</a>.</p>
+new <code>--version</code>.</p>
 <p><strong>Done when</strong> the portal's <strong>Builds</strong> tab shows the build as ready.</p>
 <h2 id="5-fill-the-store-page">5. Fill the store page</h2>
 <p>Put two things in your repository:</p>
@@ -193,7 +200,8 @@ text or media anywhere else.</p>
 to friends. When you or a tester joins a Splitscreen Club table with a
 phone, the table gets your preview. Afterwards every phone asks how it went;
 the answers appear in the tab.</li>
-<li><strong>Send for review.</strong> In the <strong>Review</strong> tab. We play the exact build and
+<li><strong>Send for review.</strong> In the <strong>Review</strong> tab, or by itself when CI pushes with
+<code>--channel stable</code>. We play the exact build and
 check that you may distribute it.</li>
 <li><strong>Publish.</strong> Once approved, choose <strong>Publish to players</strong>. Every host
 picks it up from the catalog; nothing needs to change in any Splitscreen
@@ -212,11 +220,17 @@ choosing an older build. Details, the API and pricing:
 with commands and screenshots, before you report a step as finished.</li>
 <li>Where <a href="/docs/engines">Engine support</a> says &quot;You&quot; or &quot;No&quot;, write that part
 against the <a href="/docs/protocol">protocol</a>. Do not invent SDK functions.</li>
-<li>Never put the <code>GAMENIGHT_API_TOKEN</code> in the repository, a log or a pull
+<li>You can do the whole path yourself from GitHub Actions. A person does two
+things: open the approval link once,
+<code>https://splitscreen.club/developers/connect?github=OWNER&amp;publisher=NAME</code>
+(pick a NAME and use it as <code>publisher</code> in the workflow), and wait for our review.
+Never ask for a key, and never handle one: a run that is not approved yet
+prints that link.</li>
+<li>Never put a <code>GAMENIGHT_API_TOKEN</code> in the repository, a log or a pull
 request. Publishing to players (step 6) is for the game's owner to approve.</li>
 </ul>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/share.md">Edit this page</a><span data-source-fingerprint="da97764c8ea3734cacb7639cf09019fe785abe943a2c295d3acd2b08177abda7">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/share.md">Edit this page</a><span data-source-fingerprint="fca94a1c3dce45ada4eae97bacbd861b127a8be8ab957be1536c6e8ba399b727">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs"><small>Previous</small>Get started</a><a href="/docs/playbook"><small>Next</small>Game playbook</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#what-you-need">What you need</a><a href="#1-tell-us-about-the-game">1. Tell us about the game</a><a href="#2-connect-your-engine">2. Connect your engine</a><a href="#3-test-it">3. Test it</a><a href="#4-upload-a-preview-build">4. Upload a preview build</a><a href="#5-fill-the-store-page">5. Fill the store page</a><a href="#6-playtest-review-publish">6. Playtest, review, publish</a><a href="#for-ai-agents">For AI agents</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

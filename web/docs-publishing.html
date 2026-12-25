@@ -21,7 +21,7 @@
 </ul>
 <p>Builds, the store page, ownership and visibility live in production. <code>gamenight-publish.py push</code> (or the GitHub Action) sends builds and <code>gamenight-publish.py store</code> sends <code>gamenight.json</code> and the media. Do not put store text or media anywhere else. Hosts pick up a stable release from the hosted catalog; a new game needs no entry in the Splitscreen Club repository.</p>
 <h2 id="prepare-a-release">Prepare a release</h2>
-<p>For a new game, sign in to the <a href="/developers">developer portal</a> and choose <strong>Add your game</strong>. Free games can upload builds right away; ask for integration help from the game's <strong>Help</strong> tab. Existing catalog games need Splitscreen Club to register the correct owner once; matching a game name does not establish ownership.</p>
+<p>From GitHub Actions a new game adds itself: see <a href="#connect-github-actions">Connect GitHub Actions</a>. By hand, sign in to the <a href="/developers">developer portal</a> and choose <strong>Add your game</strong>. Free games can upload builds right away; ask for integration help from the game's <strong>Help</strong> tab. Existing catalog games need Splitscreen Club to register the correct owner once; matching a game name does not establish ownership.</p>
 <ol>
 <li>Choose your game, then <strong>Builds</strong>.</li>
 <li>Enter a version and platform. Upload a ZIP containing your exported executable and assets, or a standalone executable. Alternatively, import a direct HTTPS URL from S3 or another host. URL imports require the filename; signed URLs must remain valid throughout the import and must not redirect.</li>
@@ -36,23 +36,42 @@
 <p>When you or a tester join a Splitscreen Club table with your phone, the host downloads the current preview build and shows it in the lobby under its own title, with &quot;Test build&quot; in its description. Everyone at that table can play it, testers or not. After the game, every phone at the table asks how it went: a thumbs up or down and an optional comment. Answers appear in the <strong>Playtest</strong> tab with the version and the player's name.</p>
 <p>Every new preview, from CI or by hand, becomes the playtest build. A new invite link stops the old one from working; testers who joined stay until you remove them. A playtest build stays on a host's shelf until Splitscreen Club restarts, even after the tester leaves. When tables like it, send the build for review.</p>
 <h2 id="connect-github-actions">Connect GitHub Actions</h2>
-<p>In <strong>API keys</strong>, create a named key for your game. Every key can upload builds and publish stable releases for that game, so keep it secret and revoke it when you no longer need it. Copy the secret immediately: it is shown once. Store it as <code>GAMENIGHT_API_TOKEN</code> in repository Actions secrets, or an environment secret when using a protected environment.</p>
-<p>Add this step after packaging and testing:</p>
-<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-yaml">- name: Upload Splitscreen Club preview
+<p>GitHub Actions publishes without keys or secrets. GitHub signs which repository a
+workflow runs in; Splitscreen Club trades that for access to one game, for one hour.</p>
+<p><strong>Approve it once.</strong> Open <a href="/developers/connect">Connect GitHub</a>, signed in to the
+developer portal, and approve your GitHub account (<code>my-studio</code>) or a single repository
+(<code>my-studio/my-game</code>). Choose a publisher name there. It is not a secret: the workflow
+says it, so a new game is added to your account. An approval covers all your games,
+new ones too, until you disconnect it.</p>
+<p><strong>Add the step</strong> after packaging and testing, and give the workflow the
+<code>id-token: write</code> permission:</p>
+<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-yaml">permissions:
+  contents: read
+  id-token: write
+
+# ...
+- name: Upload to Splitscreen Club
   id: gamenight
   uses: ontola/splitscreen-club@main
   with:
-    token: ${{ secrets.GAMENIGHT_API_TOKEN }}
+    publisher: my-studio
     game: my-game
     file: dist/my-game-windows.zip
     platform: windows
     entrypoint: Game.exe
-    version: ${{ github.sha }}
+    version: ci-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
     channel: preview
 </code></pre></div>
-<p>Pin the action to a reviewed commit SHA for reproducible CI. It calculates the checksum, streams the upload, promotes the preview and adds a portal link to the Actions summary. Outputs are <code>build-id</code>, <code>sha256</code> and <code>portal-url</code>.</p>
-<p>Use <code>channel: stable</code> for automated public releases. That requires a publish-scoped key and Splitscreen Club distribution approval. Never provide secrets to pull-request code from untrusted forks. Build/test PRs without publishing; publish from trusted main or version-tag workflows.</p>
-<p>Keys are restricted to one game. The portal lists expiry and last use. Create a replacement, update your CI secret, then revoke the old key. Revocation is immediate, including before an upload completes. Keys expire after a year by default; you can choose 30 or 90 days, or no expiry. CI keys cannot create more keys or edit account details.</p>
+<p>A game that does not exist yet is added from the <code>gamenight.json</code> in the workflow's
+folder (<code>manifest:</code> for another path). A repository that is not approved gets a
+message with a link that opens the approval, filled in.</p>
+<p>Use <code>channel: stable</code> for automated public releases. Until Splitscreen Club has approved
+the game, such a build becomes a preview and goes to review by itself; a newer build
+takes its place while it waits. After approval every stable run goes live.</p>
+<p>Only runs on <code>main</code>, <code>master</code> or a tag can publish, started by a push, release, schedule,
+<code>workflow_run</code> or by hand. Pull requests never can. Everyone who can push to those
+branches can publish, so protect them like you protect a release.</p>
+<p>Pin the action to a reviewed commit SHA for reproducible CI. It calculates the checksum, streams the upload, promotes the build and adds a portal link to the Actions summary. Outputs are <code>build-id</code>, <code>sha256</code> and <code>portal-url</code>.</p>
 <p>Games that build in one workflow and publish from a second <code>workflow_run</code> workflow can call the reusable workflow instead of copying these steps. It only uploads successful <code>main</code> or <code>v*</code> builds from your own repository:</p>
 <div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-yaml">on:
   workflow_run:
@@ -61,27 +80,25 @@
 permissions:
   contents: read
   actions: read
+  id-token: write
 jobs:
   upload:
-    if: vars.GAMENIGHT_PUBLISH_ENABLED == 'true'
-    uses: ontola/gamepad-party/.github/workflows/publish-game.yml@main
-    secrets:
-      GAMENIGHT_API_TOKEN: ${{ secrets.GAMENIGHT_API_TOKEN }}
+    uses: ontola/splitscreen-club/.github/workflows/publish-game.yml@main
     with:
+      publisher: my-studio
       artifact: my-game-windows   # artifact uploaded by the build
       game: my-game
       file: my-game-windows.zip   # path inside that artifact
       entrypoint: Game.exe
 </code></pre></div>
-<p>Pass the named secret explicitly when calling across repository owners:
-<code>secrets: inherit</code> does not reach a reusable workflow in another organization. The reusable job selects your <code>gamenight</code> environment, where you can store the key.</p>
-<p>The shared first-party pack uses a <code>gamenight-&lt;game-id&gt;</code> GitHub environment per game, each holding its <code>GAMENIGHT_API_TOKEN</code>. Native repositories use a <code>gamenight</code> environment. Set the repository variable <code>GAMENIGHT_PUBLISH_ENABLED=true</code> after registering ownership and configuring secrets. These workflows upload previews; CI does not silently replace a public release.</p>
+<h3 id="api-keys-for-other-ci-systems">API keys, for other CI systems</h3>
+<p>Under <strong>Builds</strong>, <strong>Manage API keys</strong>, create a named key for your game and store it as the secret <code>GAMENIGHT_API_TOKEN</code>. It is shown once. A key works for one game and can upload builds and publish releases, so keep it secret. Keys expire after a year by default; you can choose 30 or 90 days, or no expiry. Revoking one works immediately, also during an upload. In GitHub Actions a key still works too: pass it as <code>token</code> to the action, or as the secret <code>GAMENIGHT_API_TOKEN</code> to the reusable workflow.</p>
 <h3 id="ci-pitfalls-we-hit">CI pitfalls we hit</h3>
 <ul>
 <li><strong>Every preview needs a new version.</strong> A version identifies immutable bytes,
 so a rebuilt commit cannot reuse <code>${{ github.sha }}</code>. Add the run:
 <code>ci-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}</code>.</li>
-<li><strong>Pin what you run with your key.</strong> Pin <code>ontola/gamepad-party</code> actions and
+<li><strong>Pin what you publish with.</strong> Pin <code>ontola/splitscreen-club</code> actions and
 reusable workflows to a reviewed commit, and check out a pinned copy of
 <code>scripts/gamenight-publish.py</code> for the store step. Keep both on the same
 commit, and update them together.</li>
@@ -133,6 +150,14 @@ instead of a tag push.</li>
 <td>Promote a ready build to preview or stable</td>
 </tr>
 <tr>
+<td><code>POST /v1/developer/games/{game}/review</code></td>
+<td>Send a build for review: <code>{&quot;build&quot;:&quot;BUILD_ID&quot;}</code></td>
+</tr>
+<tr>
+<td><code>POST /v1/developer/github/key</code></td>
+<td>Trade a GitHub Actions identity token for a one-hour key</td>
+</tr>
+<tr>
 <td><code>GET /v1/developer/games/{game}/preview-catalog</code></td>
 <td>Get your private preview manifest</td>
 </tr>
@@ -171,9 +196,9 @@ Show real gameplay and check the loop on a phone. Follow the
 <a href="/docs/store-clip">gameplay preview guide</a>; duration validation does not
 establish that the footage is good or representative.</p>
 <h3 id="from-the-command-line-or-ci">From the command line or CI</h3>
-<p>One command fills the store page with a publish key (the same key CI uses for
-releases):</p>
-<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">GAMENIGHT_API_TOKEN=gn_pub_... python3 gamenight-publish.py store
+<p>One command fills the store page. In GitHub Actions it needs no key, and adds
+the game when it is new; elsewhere set <code>GAMENIGHT_API_TOKEN</code>:</p>
+<div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-sh">python3 gamenight-publish.py --publisher my-studio store
 </code></pre></div>
 <p>Run it in your game's folder. It reads <code>gamenight.json</code> (title, tagline,
 developer, players and what they play with, tags, round length, open beta,
@@ -254,7 +279,7 @@ another game cannot satisfy this game's requirement.</p>
 <p>Run the <a href="/docs/testing">integration checks</a> against the package players will download. Evidence from a different operating system or build does not count for this release. Missing checks remain untested.</p>
 <p>The integration rating separates smooth play, player personalisation and optional extras. Faces are checked separately from colours and names. Staff review the build and distribution permission before publication; sending a message or submitting a build does not publish it automatically.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="b21831b2518119a4ff5a71c4530c44033f169b779ce7b5fadee5056ea98b1467">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="2b416a37b55e1883af6dd1dbb9aabce64faac2d181aee3a8a67ced6586e7f370">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/testing"><small>Previous</small>Test your integration</a><a href="/docs/store-clip"><small>Next</small>Store clip</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#where-your-games-data-lives">Where your game&#x27;s data lives</a><a href="#prepare-a-release">Prepare a release</a><a href="#playtests">Playtests</a><a href="#connect-github-actions">Connect GitHub Actions</a><a href="#other-ci-systems-and-local-previews">Other CI systems and local previews</a><a href="#publishing-api">Publishing API</a><a href="#catalog-updates">Catalog updates</a><a href="#required-gameplay-video">Required gameplay video</a><a href="#optional-artwork">Optional artwork</a><a href="#review-the-exact-build">Review the exact build</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

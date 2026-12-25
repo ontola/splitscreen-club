@@ -1,9 +1,15 @@
 name: Upload a GameNight build
-description: Upload and promote an immutable game package using a game-scoped portal key.
+description: Upload and promote an immutable game package, as the approved repository it runs in or with a portal key.
 inputs:
   token:
-    description: Publishing key from the GameNight developer portal
-    required: true
+    description: Publishing key from the developer portal. Leave it out when GitHub is connected there and the job has id-token write permission.
+    default: ''
+  publisher:
+    description: Your publisher name from the developer portal; adds a game that does not exist yet to your account
+    default: ''
+  manifest:
+    description: The game's gamenight.json, used to add a new game
+    default: gamenight.json
   game:
     description: Registered game ID
     required: true
@@ -46,6 +52,8 @@ runs:
       shell: bash
       env:
         GAMENIGHT_API_TOKEN: ${{ inputs.token }}
+        GAMENIGHT_PUBLISHER: ${{ inputs.publisher }}
+        GN_MANIFEST: ${{ inputs.manifest }}
         GN_GAME: ${{ inputs.game }}
         GN_FILE: ${{ inputs.file }}
         GN_PLATFORM: ${{ inputs.platform }}
@@ -54,4 +62,4 @@ runs:
         GN_CHANNEL: ${{ inputs.channel }}
         GN_SERVER: ${{ inputs.server }}
         GN_ACTION_PATH: ${{ github.action_path }}
-      run: python "$GN_ACTION_PATH/scripts/gamenight-publish.py" --server "$GN_SERVER" push --game "$GN_GAME" --file "$GN_FILE" --platform "$GN_PLATFORM" --entrypoint "$GN_ENTRYPOINT" --version "$GN_VERSION" --channel "$GN_CHANNEL"
+      run: python "$GN_ACTION_PATH/scripts/gamenight-publish.py" --server "$GN_SERVER" push --game "$GN_GAME" --manifest "$GN_MANIFEST" --file "$GN_FILE" --platform "$GN_PLATFORM" --entrypoint "$GN_ENTRYPOINT" --version "$GN_VERSION" --channel "$GN_CHANNEL"
