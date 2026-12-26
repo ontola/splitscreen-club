@@ -6,7 +6,7 @@ const out=process.env.GAMENIGHT_TEST_SCREENSHOTS;
 const ids=['blast-party','frog-fighter','spaceracer'];
 const games=ids.map(id=>{
  const g=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../../catalog/games',id+'.json')));
- const png=path.resolve(__dirname,'../../../catalog/art',id,'screenshot.png');
+ const png=path.resolve(__dirname,'../../../catalog/art/blast-party/screenshot.png');
  g.media={items:[]};g.screenshot=null;g.cover='data:image/png;base64,'+fs.readFileSync(png).toString('base64');
  return g;
 });
