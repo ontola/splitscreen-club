@@ -39,8 +39,7 @@ player artwork. The instrumented <code>scripts/test-love-integration.py</code> r
 names, colours and avatar draw calls, synthetic host controller ownership,
 hidden/silent preload, gameplay start, frozen simulation while paused, resume,
 Back press/release debounce through the real event handler, and native process
-switching/cleanup. Volley names are checked on its winning-side score screens,
-where the game actually displays them. Its feature results can fail independently.
+switching/cleanup. Its feature results can fail independently.
 Physical controller ownership still requires hardware testing; synthetic frames
 and roster assertions are not proof of hardware behavior.
 For SpaceRacer, the packaged native probe covers protocol connection, start,
@@ -107,7 +106,7 @@ feature as passed only after it observes that feature, retaining logs/artifacts.
 The existing <code>run_games</code> adapter handles LÖVE. SpaceRacer's pinned native
 adapter runs its released ZIP; other native/Godot games still need their own
 artifact runner. Unavailable sources stay untested until their tested package
-is supplied. Volley Trouble is part of the public shared LÖVE package.
+is supplied. Blast Party is the game in the public shared LÖVE package.
 Use a distinct feature when a unit test covers only part of a hardware behavior;
 do not relabel an entire shared test suite as proof of every game feature.</p>
 <p>When a requirement changes, change <code>requirements.json</code>. Old reports then fail the
@@ -221,7 +220,7 @@ connection order, a pad unplugged and plugged back in, repeated Back and
 Resume, and several game switches. Tuning against bots alone misses how the
 controls feel.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/game-contract-verification.md">Edit this page</a><span data-source-fingerprint="d453acde8155bfa86a3d4e1f19c4c583215b62eeb72d4e51d11a863d4528c459">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/game-contract-verification.md">Edit this page</a><span data-source-fingerprint="d42bca6703ca5acf8e4a616512afb871b213c8f8dd028df099d002e824d8c63f">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/performance"><small>Previous</small>Performance</a><a href="/docs/publishing"><small>Next</small>Publish a game</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#one-matrix-including-missing-integrations">One matrix, including missing integrations</a><a href="#running-it">Running it</a><a href="#ci-and-publication">CI and publication</a><a href="#extending-coverage">Extending coverage</a><a href="#grouped-ratings-contract-v4">Grouped ratings (contract v4)</a><a href="#continuous-play">Continuous play</a><a href="#ci-builds-versus-publication">CI builds versus publication</a><a href="#your-games-own-tests">Your game&#x27;s own tests</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

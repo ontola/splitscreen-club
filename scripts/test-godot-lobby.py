@@ -117,7 +117,7 @@ def run(godot, capture=None, narrow=False, settings=False, game_ids=None, assist
         if settings: godot_args += ["--capture-settings"]
         if assistant: godot_args += ["--capture-assistant"]
         if menu: godot_args += ["--capture-menu"]
-        game_ids = game_ids or ["neon-trails", "bubble-buddies", "blast-party"]
+        game_ids = game_ids or ["blast-party", "spaceracer", "mineclonia"]
         shelf = []
         for game_id in game_ids:
             catalog = json.loads((ROOT / "catalog/games" / (game_id + ".json")).read_text())

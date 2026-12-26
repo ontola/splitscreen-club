@@ -536,9 +536,9 @@ your engine, then follow its guide. If your engine is not listed as
 
 | Engine | Level | Start with | Games using it |
 | --- | --- | --- | --- |
-| [Warp / Luau](https://splitscreen.club/docs/warp) | Full | `warp new`, no SDK to add | Neon Siege, Dead Miles, Relay Keepers, Stack Together, Neon Trails |
+| [Warp / Luau](https://splitscreen.club/docs/warp) | Full | `warp new`, no SDK to add | Neon Siege, Dead Miles, Relay Keepers, Stack Together, Neon Trails, Volley Trouble, Bubble Buddies |
 | [Godot 4](https://splitscreen.club/docs/godot) | Full | [Godot template](https://splitscreen.club/docs/playbook) and `sdk/godot` addon | Spaceracer, Ballkickers, Spellstorm, Hexstead, Downhill Rush, Bombing Bugs, The Builders, Growing Guns, Frog Fighter, The Voice and the Will |
-| [LÖVE / Lua](https://splitscreen.club/docs/love) | Full | Shared party runner | Blast Party, Neon Trails, Volley Trouble, Bubble Buddies |
+| [LÖVE / Lua](https://splitscreen.club/docs/love) | Full | Shared party runner | Blast Party |
 | [Bevy](https://splitscreen.club/docs/bevy) | New | `gamenight-bevy` plugin and the Star Catch demo | Star Catch (demo) |
 | [Rust](https://splitscreen.club/docs/rust) | Partial | `gamenight-sdk` crate | Terminal demo game |
 | [C / C++](https://splitscreen.club/docs/c) | Partial | `sdk/c/gamenight.h` | None yet (transport example only) |
@@ -984,39 +984,15 @@ This starts the standalone menu. The host supplies `GAMENIGHT=1`, its address, g
 
 ## Add your game module
 
-Keep simulation in a game module and leave lifecycle handling in the runner. A module defines `new(players, rng)` and `update(state, dt, inputs)`. This is the beginning of the real Neon Trails module:
+Keep simulation in a game module and leave lifecycle handling in the runner. A module defines `new(players, rng)` and `update(state, dt, inputs)`. This is the start of the real Blast Party module:
 
 ```lua
 function M.new(players, rng)
-	local s = { players = players, rng = rng }
+	local s = { roster = players, players = players, rng = rng, time = 0 }
 	reset(s)
-	return s
-end
-function M.update(s, dt, inputs)
-	if s.intermission then
-		s.intermission = s.intermission - dt
-		if s.intermission <= 0 then
-			reset(s)
-		end
-		return
-	end
-	for i, p in ipairs(s.players) do
-		local c = inputs[i]
-		local dx, dy = 0, 0
-		if math.abs(c.x) > math.abs(c.y) and math.abs(c.x) > 0.3 then
-			dx = c.x > 0 and 1 or -1
-		elseif math.abs(c.y) > 0.3 then
-			dy = c.y > 0 and 1 or -1
-		end
-		if dx ~= 0 or dy ~= 0 then
-			if dx ~= -p.dx or dy ~= -p.dy then
-				p.nextX, p.nextY = dx, dy
-			end
-		end
-	end
 ```
 
-[Source: games/love-party/games/trails.lua](https://github.com/ontola/gamenight-games/blob/2872ee72d2b897c8e4fda62793523edf9c98554d/love-party/games/trails.lua#L30)
+[Source: games/love-party/games/blast.lua](https://github.com/ontola/gamenight-games/blob/0c482c7fd2be0a168a59a25e72bb9d322625f49a/love-party/games/blast.lua#L130)
 
 The input entries belong to the supplied player slots. Do not replace them with `love.joystick.getJoysticks()` in managed mode. The shared input adapter neutralises disconnected devices and frames older than 250 ms.
 
@@ -3788,7 +3764,7 @@ function M.updateHost(controllers)
 end
 ```
 
-[Source: games/love-party/shared/input.lua](https://github.com/ontola/gamenight-games/blob/2872ee72d2b897c8e4fda62793523edf9c98554d/love-party/shared/input.lua#L19)
+[Source: games/love-party/shared/input.lua](https://github.com/ontola/gamenight-games/blob/0c482c7fd2be0a168a59a25e72bb9d322625f49a/love-party/shared/input.lua#L19)
 
 AI seats receive bots. Empty seats receive no controllable pawn. Keep standalone device enumeration separate from managed input.
 
@@ -3899,9 +3875,7 @@ See the [Godot lobby example](https://splitscreen.club/docs/lobbies#faces-and-na
 Living Room shows each current player's name beside their face and repaints
 when a profile changes.
 
-Blast Party and Bubble Buddies draw the face on the character. Neon Trails
-uses player portraits beside their names, preserving
-the shape of the trail.
+Blast Party draws the face on the character.
 
 Pass `{outline = player.color}` for a small clothing-coloured portrait rim.
 The circle itself remains skin-coloured. This is optional and does not change
@@ -4357,8 +4331,7 @@ player artwork. The instrumented `scripts/test-love-integration.py` runner also 
 names, colours and avatar draw calls, synthetic host controller ownership,
 hidden/silent preload, gameplay start, frozen simulation while paused, resume,
 Back press/release debounce through the real event handler, and native process
-switching/cleanup. Volley names are checked on its winning-side score screens,
-where the game actually displays them. Its feature results can fail independently.
+switching/cleanup. Its feature results can fail independently.
 Physical controller ownership still requires hardware testing; synthetic frames
 and roster assertions are not proof of hardware behavior.
 For SpaceRacer, the packaged native probe covers protocol connection, start,
@@ -4437,7 +4410,7 @@ feature as passed only after it observes that feature, retaining logs/artifacts.
 The existing `run_games` adapter handles LÖVE. SpaceRacer's pinned native
 adapter runs its released ZIP; other native/Godot games still need their own
 artifact runner. Unavailable sources stay untested until their tested package
-is supplied. Volley Trouble is part of the public shared LÖVE package.
+is supplied. Blast Party is the game in the public shared LÖVE package.
 Use a distinct feature when a unit test covers only part of a hardware behavior;
 do not relabel an entire shared test suite as proof of every game feature.
 
@@ -4989,10 +4962,7 @@ installed releases need newly built packages before the controls appear.
 
 | Game | Controls | When they apply |
 | --- | --- | --- |
-| Neon Trails | Speed 50–175%; round pause 0.5–5 seconds | Next round |
 | Blast Party | Crate density 20–85%; crate pickup chance 0–60%; bomb fuse 1–4 seconds | Next round |
-| Volley Trouble | Court; exploding ball; rotating rules; 1–21 points to win | Next match, not the next point |
-| Bubble Buddies | 2–12 shared hearts; 1–10 waves; 30–150 seconds per wave | Next run |
 | Mineclonia | Gravity, jump, movement speed, air steering, sneaking speed, clock time, day/night speed and bounce pads; [ranges and effects](https://github.com/ontola/gamenight-mineclonia#reversible-live-changes) | Live, after the world acknowledges the change |
 
 The default values preserve the existing games. Blast Party's pickup chance

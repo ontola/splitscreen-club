@@ -60,10 +60,7 @@ def running(game):
                     except subprocess.TimeoutExpired:p.kill();p.wait()
 
 CASES={
- "neon-trails":{"speed":75,"round_pause":"2.0 s"},
  "blast-party":{"pickups":10,"fuse":"3.0 s"},
- "volley-trouble":{"arena":"lava","target":3,"bomb":True},
- "bubble-buddies":{"hearts":8,"waves":3},
 }
 
 def selection(host,values=None,action="set"):

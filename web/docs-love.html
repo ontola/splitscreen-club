@@ -19,36 +19,12 @@ love ../gamenight-games/love-party
 <p>The fetch command checks out the revision in <code>game-sources.json</code> beside the host repository. For local edits, set <code>GAMENIGHT_GAMES_DIR</code> to your game checkout before testing or packaging.</p>
 <p>This starts the standalone menu. The host supplies <code>GAMENIGHT=1</code>, its address, game ID and launch token when launching a managed build. Do not set a made-up token yourself.</p>
 <h2 id="add-your-game-module">Add your game module</h2>
-<p>Keep simulation in a game module and leave lifecycle handling in the runner. A module defines <code>new(players, rng)</code> and <code>update(state, dt, inputs)</code>. This is the beginning of the real Neon Trails module:</p>
+<p>Keep simulation in a game module and leave lifecycle handling in the runner. A module defines <code>new(players, rng)</code> and <code>update(state, dt, inputs)</code>. This is the start of the real Blast Party module:</p>
 <div class="docs-code"><button type="button" class="docs-copy" aria-label="Copy code example">Copy</button><pre><code class="language-lua">function M.new(players, rng)
-	local s = { players = players, rng = rng }
+	local s = { roster = players, players = players, rng = rng, time = 0 }
 	reset(s)
-	return s
-end
-function M.update(s, dt, inputs)
-	if s.intermission then
-		s.intermission = s.intermission - dt
-		if s.intermission &lt;= 0 then
-			reset(s)
-		end
-		return
-	end
-	for i, p in ipairs(s.players) do
-		local c = inputs[i]
-		local dx, dy = 0, 0
-		if math.abs(c.x) &gt; math.abs(c.y) and math.abs(c.x) &gt; 0.3 then
-			dx = c.x &gt; 0 and 1 or -1
-		elseif math.abs(c.y) &gt; 0.3 then
-			dy = c.y &gt; 0 and 1 or -1
-		end
-		if dx ~= 0 or dy ~= 0 then
-			if dx ~= -p.dx or dy ~= -p.dy then
-				p.nextX, p.nextY = dx, dy
-			end
-		end
-	end
 </code></pre></div>
-<p><a href="https://github.com/ontola/gamenight-games/blob/2872ee72d2b897c8e4fda62793523edf9c98554d/love-party/games/trails.lua#L30">Source: games/love-party/games/trails.lua</a></p>
+<p><a href="https://github.com/ontola/gamenight-games/blob/0c482c7fd2be0a168a59a25e72bb9d322625f49a/love-party/games/blast.lua#L130">Source: games/love-party/games/blast.lua</a></p>
 <p>The input entries belong to the supplied player slots. Do not replace them with <code>love.joystick.getJoysticks()</code> in managed mode. The shared input adapter neutralises disconnected devices and frames older than 250 ms.</p>
 <p>Register a new module in <code>modes</code> in <a href="https://github.com/ontola/gamenight-games/blob/main/love-party/main.lua">main.lua</a>, add its renderer and add its ID to <code>GAMES</code> in <a href="https://github.com/ontola/gamepad-party/blob/main/scripts/package-love-party.py">the packaging script</a>. These are explicit registries, not automatic plugin discovery. Use an existing game as the full worked example.</p>
 <h2 id="draw-a-player-face">Draw a player face</h2>
@@ -68,7 +44,7 @@ python scripts/package-love-party.py --output dist/my-party-build
 <h2 id="game-settings">Game settings</h2>
 <p>Use the <a href="/docs/settings">settings helper and game reference</a> to expose choices, toggles and bounded numbers to the lobby and phone. Validate each change and snapshot round rules when creating a round.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/love.md">Edit this page</a><span data-source-fingerprint="8482d7fa7dcc3154f1e623b606789178f3058cd693a39fb199a0a22d30992816">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/love.md">Edit this page</a><span data-source-fingerprint="eeada18cbf2dc3d93a733aaf2ffeadd1650ca49f8cee6790d208ae5db345dd3c">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/warp"><small>Previous</small>Warp / Luau</a><a href="/docs/bevy"><small>Next</small>Bevy</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#run-the-reference-game">Run the reference game</a><a href="#add-your-game-module">Add your game module</a><a href="#draw-a-player-face">Draw a player face</a><a href="#keep-the-shared-window-path">Keep the shared window path</a><a href="#package-and-test">Package and test</a><a href="#optional-performance-diagnostics">Optional performance diagnostics</a><a href="#game-settings">Game settings</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

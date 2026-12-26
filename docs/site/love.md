@@ -17,9 +17,9 @@ This starts the standalone menu. The host supplies `GAMENIGHT=1`, its address, g
 
 ## Add your game module
 
-Keep simulation in a game module and leave lifecycle handling in the runner. A module defines `new(players, rng)` and `update(state, dt, inputs)`. This is the beginning of the real Neon Trails module:
+Keep simulation in a game module and leave lifecycle handling in the runner. A module defines `new(players, rng)` and `update(state, dt, inputs)`. This is the start of the real Blast Party module:
 
-::: source lua games/love-party/games/trails.lua "function M.new(players, rng)" "\ts.clock = s.clock + dt"
+::: source lua games/love-party/games/blast.lua "function M.new(players, rng)" "\treturn s"
 
 The input entries belong to the supplied player slots. Do not replace them with `love.joystick.getJoysticks()` in managed mode. The shared input adapter neutralises disconnected devices and frames older than 250 ms.
 

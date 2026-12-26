@@ -75,7 +75,7 @@ Do not substitute WGI based only on foreground tests.
 
 Before changing an input backend, test with physical controllers:
 
-1. Move and jump in the lobby. Start Volley Trouble while holding the stick.
+1. Move and jump in the lobby. Start Blast Party while holding the stick.
 2. Confirm the same player moves and jumps in the game, then return with Back.
 3. Repeat with two controllers, including disconnecting and reconnecting one.
 4. Check the relay still sends changing axes and buttons while the lobby is

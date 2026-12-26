@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/ontola/gamenight-games.git",
-  "revision": "2872ee72d2b897c8e4fda62793523edf9c98554d",
+  "revision": "0c482c7fd2be0a168a59a25e72bb9d322625f49a",
   "mineclonia": {
     "repository": "https://github.com/ontola/gamenight-mineclonia.git",
     "revision": "8392bcbe6b87c94d258e88279e17147b29c2c77b"

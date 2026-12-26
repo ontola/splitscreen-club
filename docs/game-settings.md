@@ -11,10 +11,7 @@ installed releases need newly built packages before the controls appear.
 
 | Game | Controls | When they apply |
 | --- | --- | --- |
-| Neon Trails | Speed 50–175%; round pause 0.5–5 seconds | Next round |
 | Blast Party | Crate density 20–85%; crate pickup chance 0–60%; bomb fuse 1–4 seconds | Next round |
-| Volley Trouble | Court; exploding ball; rotating rules; 1–21 points to win | Next match, not the next point |
-| Bubble Buddies | 2–12 shared hearts; 1–10 waves; 30–150 seconds per wave | Next run |
 | Mineclonia | Gravity, jump, movement speed, air steering, sneaking speed, clock time, day/night speed and bounce pads; [ranges and effects](https://github.com/ontola/gamenight-mineclonia#reversible-live-changes) | Live, after the world acknowledges the change |
 
 The default values preserve the existing games. Blast Party's pickup chance

@@ -10,7 +10,7 @@ import 'package:gamenight/theme.dart';
 
 void main() {
   final data = jsonDecode(
-          File('../catalog/games/bubble-buddies.json').readAsStringSync())
+          File('../catalog/games/blast-party.json').readAsStringSync())
       as Map<String, dynamic>;
   data['screenshot'] = null;
   data['media'] = <String, dynamic>{};

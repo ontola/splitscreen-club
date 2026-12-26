@@ -13,22 +13,15 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
- 'neon-trails': 'gamenight-love-party/catalog-neon-trails.png',
  'blast-party': 'gamenight-love-party/catalog-blast-party.png',
- 'volley-trouble': 'volley-trouble/preview-beach.png',
- 'bubble-buddies': 'gamenight-coop-arcade/preview-bubbles.png',
 }
 # Tiny game-specific glyphs derived from the games' mechanics. Palette stays
 # shared across the icon family; a publisher can replace any PNG independently.
 def icon(game):
  im=Image.new('RGBA',(32,32),(15,21,34,255));d=ImageDraw.Draw(im)
  ink='#e5ecf5';accent='#6be4d7'
- if game=='neon-trails': d.line([(5,25),(5,10),(15,10),(15,20),(26,20),(26,5)],fill=accent,width=4)
- elif game=='blast-party':
+ if game=='blast-party':
   d.ellipse((5,11,23,29),fill=ink);d.line([(18,12),(20,6),(26,6)],fill=accent,width=2);d.rectangle((25,3,28,6),fill='#ffc565')
- elif game in ('volley-trouble','bubble-buddies'):
-  for box in ([(5,5,27,27)] if game=='volley-trouble' else [(3,3,17,17),(14,13,29,28),(4,22,10,28)]):d.ellipse(box,outline=accent,width=2)
-  if game=='volley-trouble':d.arc((7,5,22,27),-80,90,fill=ink,width=2);d.line([(7,21),(25,12)],fill=ink,width=2)
  else:d.rectangle((6,24,26,28),fill=accent);d.ellipse((12,6,20,14),fill=ink)
  return im.resize((64,64),Image.Resampling.NEAREST)
 

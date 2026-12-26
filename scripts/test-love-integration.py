@@ -15,7 +15,7 @@ import threading
 
 
 # Games that draw no text during play (Joep's call for the co-op games).
-TEXT_FREE = {'bubble-buddies'}
+TEXT_FREE = set()
 
 def wait_until(read, predicate, timeout=12):
     deadline = time.monotonic() + timeout
@@ -253,15 +253,6 @@ def check(love, artifact, output):
                 resumed = wait_until(first.read, lambda s: s['phase']=='running' and s['visible'])
                 borderless(resumed)
             observations['borderless_resumes'] = 5
-            if artifact.stem == 'volley-trouble':
-                # Volley deliberately shows names only on its score screen.
-                # Render each winning side through the normal game renderer.
-                for winner in (1, 2):
-                    first.command(winner=winner)
-                    names = wait_until(first.read, lambda s: any(players[winner-1]['name'] in t for t in s['rendered']['text']))
-                observations['results_names'] = names
-                verdict('profile.identity', carried('name') and all(any(p['name'] in t for t in names['rendered']['text']) for p in players),
-                        'Updated names retained in state and drawn on both winning-side result screens')
             first.send('dispose')
             disposed = first.phase('idle')
             assert not disposed['players'] and not disposed['visible'] and disposed['audio']==0

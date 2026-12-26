@@ -61,9 +61,7 @@ See the [Godot lobby example](site/lobbies.md#faces-and-names) for usage. The
 Living Room shows each current player's name beside their face and repaints
 when a profile changes.
 
-Blast Party and Bubble Buddies draw the face on the character. Neon Trails
-uses player portraits beside their names, preserving
-the shape of the trail.
+Blast Party draws the face on the character.
 
 Pass `{outline = player.color}` for a small clothing-coloured portrait rim.
 The circle itself remains skin-coloured. This is optional and does not change

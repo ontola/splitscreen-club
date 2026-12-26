@@ -93,7 +93,7 @@ void main() {
       await icons.load();
     }
     _games = [
-      for (final id in ['blast-party', 'bubble-buddies', 'volley-trouble'])
+      for (final id in ['blast-party', 'frog-fighter', 'spaceracer'])
         (() {
           final data =
               jsonDecode(File('../catalog/games/$id.json').readAsStringSync())
@@ -102,7 +102,7 @@ void main() {
           // this deterministic layout/share test. All other metadata is real.
           data['media'] = <String, dynamic>{};
           data['screenshot'] =
-              'data:image/png;base64,${base64Encode(File('../catalog/art/$id/screenshot.png').readAsBytesSync())}';
+              'data:image/png;base64,${base64Encode(File('../catalog/art/blast-party/screenshot.png').readAsBytesSync())}';
           data['media'] = {
             'items': [
               {'kind': 'image', 'url': data['screenshot'], 'label': 'Gameplay'}

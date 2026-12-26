@@ -33,8 +33,7 @@ player artwork. The instrumented `scripts/test-love-integration.py` runner also 
 names, colours and avatar draw calls, synthetic host controller ownership,
 hidden/silent preload, gameplay start, frozen simulation while paused, resume,
 Back press/release debounce through the real event handler, and native process
-switching/cleanup. Volley names are checked on its winning-side score screens,
-where the game actually displays them. Its feature results can fail independently.
+switching/cleanup. Its feature results can fail independently.
 Physical controller ownership still requires hardware testing; synthetic frames
 and roster assertions are not proof of hardware behavior.
 For SpaceRacer, the packaged native probe covers protocol connection, start,
@@ -113,7 +112,7 @@ feature as passed only after it observes that feature, retaining logs/artifacts.
 The existing `run_games` adapter handles LÖVE. SpaceRacer's pinned native
 adapter runs its released ZIP; other native/Godot games still need their own
 artifact runner. Unavailable sources stay untested until their tested package
-is supplied. Volley Trouble is part of the public shared LÖVE package.
+is supplied. Blast Party is the game in the public shared LÖVE package.
 Use a distinct feature when a unit test covers only part of a hardware behavior;
 do not relabel an entire shared test suite as proof of every game feature.
 

@@ -17,9 +17,9 @@ your engine, then follow its guide. If your engine is not listed as
 
 | Engine | Level | Start with | Games using it |
 | --- | --- | --- | --- |
-| [Warp / Luau](/docs/warp) | Full | `warp new`, no SDK to add | Neon Siege, Dead Miles, Relay Keepers, Stack Together, Neon Trails |
+| [Warp / Luau](/docs/warp) | Full | `warp new`, no SDK to add | Neon Siege, Dead Miles, Relay Keepers, Stack Together, Neon Trails, Volley Trouble, Bubble Buddies |
 | [Godot 4](/docs/godot) | Full | [Godot template](/docs/playbook) and `sdk/godot` addon | Spaceracer, Ballkickers, Spellstorm, Hexstead, Downhill Rush, Bombing Bugs, The Builders, Growing Guns, Frog Fighter, The Voice and the Will |
-| [LÖVE / Lua](/docs/love) | Full | Shared party runner | Blast Party, Neon Trails, Volley Trouble, Bubble Buddies |
+| [LÖVE / Lua](/docs/love) | Full | Shared party runner | Blast Party |
 | [Bevy](/docs/bevy) | New | `gamenight-bevy` plugin and the Star Catch demo | Star Catch (demo) |
 | [Rust](/docs/rust) | Partial | `gamenight-sdk` crate | Terminal demo game |
 | [C / C++](/docs/c) | Partial | `sdk/c/gamenight.h` | None yet (transport example only) |

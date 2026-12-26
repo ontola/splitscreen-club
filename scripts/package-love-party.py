@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import zipfile
 
-GAMES = {"neon-trails": "Neon Trails", "blast-party": "Blast Party", "volley-trouble": "Volley Trouble", "bubble-buddies": "Bubble Buddies"}
+GAMES = {"blast-party": "Blast Party"}
 RUNTIME = {
     "id": "love-11-5",
     "url": "https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip",
