@@ -53,6 +53,13 @@
         "null"
       ]
     },
+    "hidden": {
+      "description": "Playable in rooms, but not shown in the store. Absent keeps the store's\ncurrent choice; `false` lists the game again.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
     "icon": {
       "description": "Square game icon (favicon), used on case spines.",
       "type": [

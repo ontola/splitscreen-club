@@ -63,6 +63,10 @@ pub struct CatalogEntry {
     /// table for feedback afterwards (the developer's choice).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub beta: bool,
+    /// Playable in rooms, but not shown in the store. Absent keeps the store's
+    /// current choice; `false` lists the game again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden: Option<bool>,
     /// The game's version; beta feedback is grouped by it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,

@@ -202,7 +202,7 @@ the game when it is new; elsewhere set <code>GAMENIGHT_API_TOKEN</code>:</p>
 </code></pre></div>
 <p>Run it in your game's folder. It reads <code>gamenight.json</code> (title, tagline,
 developer, players and what they play with, tags, round length, open beta,
-links) and uploads what it finds in
+hidden, links) and uploads what it finds in
 <code>assets/gamenight/</code>:</p>
 <table>
 <thead>
@@ -248,10 +248,11 @@ contains <code>url</code> and <code>kind</code>. Invalid video returns <code>422
 Uploading the same bytes again returns the same <code>url</code>.</li>
 <li><code>PUT /v1/developer/games/{game}/store</code> with any of <code>title</code>, <code>tagline</code>,
 <code>players_min</code>, <code>players_max</code>, <code>keyboard</code>, <code>mouse</code>, <code>shared_keyboard</code>,
-<code>play_with</code>, <code>min_phones</code>, <code>tags</code>, <code>match_minutes</code>, <code>beta</code>, <code>homepage</code>, <code>source</code>,
+<code>play_with</code>, <code>min_phones</code>, <code>tags</code>, <code>match_minutes</code>, <code>beta</code>, <code>hidden</code>, <code>homepage</code>, <code>source</code>,
 <code>cover</code>, <code>icon</code>, <code>screenshot</code>, <code>video</code>, <code>poster</code> and <code>images</code> (up to 9 URLs).
 Fields you leave out stay as they are, so end an open beta with
-<code>&quot;beta&quot;: false</code>; an empty string removes artwork or a link. <code>video</code> replaces the gameplay clip and <code>images</code> replaces the gallery
+<code>&quot;beta&quot;: false</code>; <code>&quot;hidden&quot;: true</code> keeps the game playable in rooms but out
+of the store list, and <code>&quot;hidden&quot;: false</code> lists it again; an empty string removes artwork or a link. <code>video</code> replaces the gameplay clip and <code>images</code> replaces the gallery
 images; YouTube trailers added in the portal are kept. The response says
 whether <code>preview_ready</code> is true.</li>
 </ol>
@@ -279,7 +280,7 @@ another game cannot satisfy this game's requirement.</p>
 <p>Run the <a href="/docs/testing">integration checks</a> against the package players will download. Evidence from a different operating system or build does not count for this release. Missing checks remain untested.</p>
 <p>The integration rating separates smooth play, player personalisation and optional extras. Faces are checked separately from colours and names. Staff review the build and distribution permission before publication; sending a message or submitting a build does not publish it automatically.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="2b416a37b55e1883af6dd1dbb9aabce64faac2d181aee3a8a67ced6586e7f370">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="c64c71e4ac6732e613169b5e4d3480fd82bfdfbbadd5e0b613892f705ff807cc">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/testing"><small>Previous</small>Test your integration</a><a href="/docs/store-clip"><small>Next</small>Store clip</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#where-your-games-data-lives">Where your game&#x27;s data lives</a><a href="#prepare-a-release">Prepare a release</a><a href="#playtests">Playtests</a><a href="#connect-github-actions">Connect GitHub Actions</a><a href="#other-ci-systems-and-local-previews">Other CI systems and local previews</a><a href="#publishing-api">Publishing API</a><a href="#catalog-updates">Catalog updates</a><a href="#required-gameplay-video">Required gameplay video</a><a href="#optional-artwork">Optional artwork</a><a href="#review-the-exact-build">Review the exact build</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>

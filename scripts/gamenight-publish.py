@@ -250,7 +250,7 @@ def store(args):
     if not game:
         raise ValueError('Pass --game or run next to a gamenight.json with an "id"')
     client = connect(args, game, manifest)
-    body = {k: manifest[k] for k in ('title', 'tagline', 'developer', 'tags', 'match_minutes', 'beta') if k in manifest}
+    body = {k: manifest[k] for k in ('title', 'tagline', 'developer', 'tags', 'match_minutes', 'beta', 'hidden') if k in manifest}
     players = manifest.get('players', {})
     body.update({f'players_{k}': players[k] for k in ('min', 'max') if k in players})
     body.update({k: players[k] for k in ('keyboard', 'mouse', 'shared_keyboard', 'play_with', 'min_phones') if players.get(k) is not None})

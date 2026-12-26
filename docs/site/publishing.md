@@ -211,7 +211,7 @@ python3 gamenight-publish.py --publisher my-studio store
 
 Run it in your game's folder. It reads `gamenight.json` (title, tagline,
 developer, players and what they play with, tags, round length, open beta,
-links) and uploads what it finds in
+hidden, links) and uploads what it finds in
 `assets/gamenight/`:
 
 | File | Becomes |
@@ -234,10 +234,11 @@ The script uses two endpoints, which accept a publish key or an owner session:
    Uploading the same bytes again returns the same `url`.
 2. `PUT /v1/developer/games/{game}/store` with any of `title`, `tagline`,
    `players_min`, `players_max`, `keyboard`, `mouse`, `shared_keyboard`,
-   `play_with`, `min_phones`, `tags`, `match_minutes`, `beta`, `homepage`, `source`,
+   `play_with`, `min_phones`, `tags`, `match_minutes`, `beta`, `hidden`, `homepage`, `source`,
    `cover`, `icon`, `screenshot`, `video`, `poster` and `images` (up to 9 URLs).
    Fields you leave out stay as they are, so end an open beta with
-   `"beta": false`; an empty string removes artwork or a link. `video` replaces the gameplay clip and `images` replaces the gallery
+   `"beta": false`; `"hidden": true` keeps the game playable in rooms but out
+   of the store list, and `"hidden": false` lists it again; an empty string removes artwork or a link. `video` replaces the gameplay clip and `images` replaces the gallery
    images; YouTube trailers added in the portal are kept. The response says
    whether `preview_ready` is true.
 
