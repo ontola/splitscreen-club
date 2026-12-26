@@ -76,7 +76,9 @@ message with a link that opens the approval, filled in.
 
 Use `channel: stable` for automated public releases. Until Splitscreen Club has approved
 the game, such a build becomes a preview and goes to review by itself; a newer build
-takes its place while it waits. After approval every stable run goes live.
+takes its place while it waits. After approval every stable run goes live. For a game
+with more platforms, push the others with `--no-review`, so the review keeps
+to one build.
 
 Only runs on `main`, `master` or a tag can publish, started by a push, release, schedule,
 `workflow_run` or by hand. Pull requests never can. Everyone who can push to those

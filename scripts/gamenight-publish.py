@@ -159,8 +159,8 @@ def push(args):
             raise
         # A new game: players get it once Splitscreen Club has looked at it.
         release = release_to('preview')
-        review = client.request('POST', f'/v1/developer/games/{game}/review', {'build': build['id']})['status']
-        release['state'] = {'submitted': 'waiting_for_review', 'under_review': 'waiting_for_review'}.get(review, review)
+        review = 'not sent' if args.no_review else client.request('POST', f'/v1/developer/games/{game}/review', {'build': build['id']})['status']
+        release['state'] = {'submitted': 'waiting_for_review', 'under_review': 'waiting_for_review', 'not sent': 'preview'}.get(review, review)
         print(f'{args.game} is not approved for players yet; this build is a preview. Review: {review}.', file=sys.stderr)
         if release['state'] == 'approved':
             raise ValueError('This key may upload builds but not publish them')
@@ -418,6 +418,7 @@ def main():
     p.add_argument('--entrypoint', required=True)
     p.add_argument('--version', required=True)
     p.add_argument('--channel', choices=['preview', 'stable'], default='preview')
+    p.add_argument('--no-review', action='store_true', help='Before the game is approved, keep a stable build as a preview without sending it for review (for a second platform)')
     notes = p.add_mutually_exclusive_group()
     notes.add_argument('--changelog', default='')
     notes.add_argument('--changelog-file', type=Path)

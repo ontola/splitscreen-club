@@ -67,7 +67,9 @@ folder (<code>manifest:</code> for another path). A repository that is not appro
 message with a link that opens the approval, filled in.</p>
 <p>Use <code>channel: stable</code> for automated public releases. Until Splitscreen Club has approved
 the game, such a build becomes a preview and goes to review by itself; a newer build
-takes its place while it waits. After approval every stable run goes live.</p>
+takes its place while it waits. After approval every stable run goes live. For a game
+with more platforms, push the others with <code>--no-review</code>, so the review keeps
+to one build.</p>
 <p>Only runs on <code>main</code>, <code>master</code> or a tag can publish, started by a push, release, schedule,
 <code>workflow_run</code> or by hand. Pull requests never can. Everyone who can push to those
 branches can publish, so protect them like you protect a release.</p>
@@ -280,7 +282,7 @@ another game cannot satisfy this game's requirement.</p>
 <p>Run the <a href="/docs/testing">integration checks</a> against the package players will download. Evidence from a different operating system or build does not count for this release. Missing checks remain untested.</p>
 <p>The integration rating separates smooth play, player personalisation and optional extras. Faces are checked separately from colours and names. Staff review the build and distribution permission before publication; sending a message or submitting a build does not publish it automatically.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="5a597022d9553d55b92f93f06ec8ebb9c1503f9067e655e3f8165282de337da6">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/site/publishing.md">Edit this page</a><span data-source-fingerprint="0f4914416ff697ff01295f6d5b71edcc2d367225d5829ef7b2e6b7c6f75b0f20">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/testing"><small>Previous</small>Test your integration</a><a href="/docs/store-clip"><small>Next</small>Store clip</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#where-your-games-data-lives">Where your game&#x27;s data lives</a><a href="#prepare-a-release">Prepare a release</a><a href="#playtests">Playtests</a><a href="#connect-github-actions">Connect GitHub Actions</a><a href="#other-ci-systems-and-local-previews">Other CI systems and local previews</a><a href="#publishing-api">Publishing API</a><a href="#catalog-updates">Catalog updates</a><a href="#required-gameplay-video">Required gameplay video</a><a href="#optional-artwork">Optional artwork</a><a href="#review-the-exact-build">Review the exact build</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>
