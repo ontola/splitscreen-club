@@ -5640,8 +5640,10 @@ change; it is absent when the game itself or the TV menu changed it.
 
 A room nobody touches for three hours (no controller press, no change from a
 phone or the overlay) closes by itself: any game stops, everyone leaves and the
-log starts empty for the next evening. Games finishing rounds on their own do
-not keep it open.
+log starts empty for the next evening. Then the host quits, lobby and all, so
+a forgotten window does not keep the screen and the computer busy; this also
+happens when nobody joined at all. Games finishing rounds on their own do not
+keep it open.
 
 A game may add a line of its own about its running session, such as a new run
 or a winner. Keep it to moments worth remembering: the host keeps one line per

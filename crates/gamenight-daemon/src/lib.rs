@@ -1181,6 +1181,12 @@ impl Shared {
                     self.room_log.start_over(party);
                     broadcast = true;
                 }
+                Effect::HostIdle => {
+                    // A plain stop, no resume file: the launcher exits too,
+                    // so nothing stays on screen until someone starts it.
+                    info!("nobody played for a long while: quitting");
+                    self.shutdown_requested = true;
+                }
                 Effect::SettingsAccepted {
                     game,
                     session,
@@ -5752,6 +5758,7 @@ mod update_restart_tests {
         let party = s.snapshot();
         assert!(party.players.is_empty());
         assert!(party.activity.is_empty(), "no line per person leaving");
+        assert!(s.shutdown_requested, "a forgotten host quits by itself");
         join(&mut s, "Cy", "xinput:0");
         let texts: Vec<_> = s
             .snapshot()

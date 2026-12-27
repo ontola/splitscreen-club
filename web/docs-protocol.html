@@ -609,8 +609,10 @@ The party snapshot's <code>settings[].changed_by</code> holds the player behind 
 change; it is absent when the game itself or the TV menu changed it.</p>
 <p>A room nobody touches for three hours (no controller press, no change from a
 phone or the overlay) closes by itself: any game stops, everyone leaves and the
-log starts empty for the next evening. Games finishing rounds on their own do
-not keep it open.</p>
+log starts empty for the next evening. Then the host quits, lobby and all, so
+a forgotten window does not keep the screen and the computer busy; this also
+happens when nobody joined at all. Games finishing rounds on their own do not
+keep it open.</p>
 <p>A game may add a line of its own about its running session, such as a new run
 or a winner. Keep it to moments worth remembering: the host keeps one line per
 two seconds per game and cuts text after 120 characters.</p>
@@ -1224,7 +1226,7 @@ fallback colours. When a colour becomes available, a player waiting for that
 preference receives it. Games can still use team colours when required by their
 rules. Older profiles without this field retain automatic colour selection.</p>
 
-<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="fcccb9e2ce5164495a6bcd6bd919a7cae15d6432c5e81b9d0c59832d7ea4de03">Built from repository sources</span></footer>
+<footer class="docs-source"><a href="https://github.com/ontola/gamepad-party/blob/main/docs/protocol.md">Edit this page</a><span data-source-fingerprint="c1fa068278ed80859ade00ab47b69a6d382e6d545be97fd55e78f5bf453bc2a2">Built from repository sources</span></footer>
 <nav class="docs-pager" aria-label="Adjacent documentation pages"><a href="/docs/settings"><small>Previous</small>Game settings</a></nav></article>
 <aside class="docs-toc" aria-label="On this page"><strong>On this page</strong><a href="#transport">Transport</a><a href="#roles">Roles</a><a href="#session-lifecycle">Session lifecycle</a><a href="#party-commands-overlay-daemon">Party commands (overlay → daemon)</a><a href="#party-state-daemon-overlays">Party state (daemon → overlays)</a><a href="#room-log">Room log</a><a href="#phone-buttons">Phone buttons</a><a href="#the-hosts-music">The host&#x27;s music</a><a href="#match-settings">Match settings</a><a href="#phone-screens">Phone screens</a><a href="#plain-text-requests">Plain-text requests</a><a href="#the-night-end-to-end">The night, end to end</a><a href="#rules-the-daemon-enforces">Rules the daemon enforces</a><a href="#errors">Errors</a><a href="#future-kept-off-v1-on-purpose">Future (kept off v1 on purpose)</a><a href="#player-activity-sleep-and-joining-during-play">Player activity, sleep and joining during play</a><a href="#circular-player-faces">Circular player faces</a><a href="#session-diagnostics">Session diagnostics</a><a href="#preferred-player-colours">Preferred player colours</a></aside>
 <p class="docs-copy-status" role="status" aria-live="polite"></p></main></body></html>
