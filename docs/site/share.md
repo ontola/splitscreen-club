@@ -177,13 +177,11 @@ text or media anywhere else.
    phone, the table gets your preview. Afterwards every phone asks how it went;
    the answers appear in the tab.
 2. **Send for review.** In the **Review** tab, or by itself when CI pushes with
-   `--channel stable`. We play the exact build and
-   check that you may distribute it.
-3. **Publish.** Once approved, choose **Publish to players**. Every host
-   picks it up from the catalog; nothing needs to change in any Splitscreen
-   Club repository.
+   `--channel stable`. We play the exact build and put it live, or send it back
+   with a message by email.
 
-Later versions: upload a new build (step 4) and publish it. Rolling back is
+Later versions need no review: upload a new build (step 4), choose **Publish to
+players**, and it goes live after a malware scan, usually within minutes. Rolling back is
 choosing an older build. Details, the API and pricing:
 [Publish a game](/docs/publishing).
 

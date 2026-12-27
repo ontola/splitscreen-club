@@ -14,6 +14,7 @@ import '../catalog_filter_spec.dart';
 import '../room_controls.dart';
 import '../theme.dart';
 import 'game_detail_screen.dart';
+import 'review_section.dart';
 import '../navigation/browse_page.dart';
 import '../navigation/open_website.dart';
 import '../apps.dart';
@@ -64,6 +65,9 @@ class _CatalogSectionState extends State<CatalogSection> {
   /// Games this account develops: they get a Manage game button, a My games
   /// filter, and the unreviewed ones join the list for that filter.
   List<CatalogGame> _mine = const [];
+
+  /// Whether this account reviews games of other makers.
+  bool _staff = false;
   Set<String> get _developing => {for (final game in _mine) game.id};
   String? _developingAccount;
   late CatalogFilter _filter = CatalogFilter(
@@ -184,8 +188,9 @@ class _CatalogSectionState extends State<CatalogSection> {
     if (account == _developingAccount) return;
     _developingAccount = account;
     if (cloud == null || account == null) {
-      if (_mine.isNotEmpty) {
+      if (_mine.isNotEmpty || _staff) {
         setState(() {
+          _staff = false;
           _mine = const [];
           _filter = _filter.copyWith(mine: false, mineGames: const {});
         });
@@ -193,10 +198,11 @@ class _CatalogSectionState extends State<CatalogSection> {
       return;
     }
     try {
-      final games = await cloud.developerGames();
+      final (:games, :staff) = await cloud.developerGames();
       if (mounted && cloud.token == account) {
         setState(() {
           _mine = games;
+          _staff = staff;
           _filter = _filter.copyWith(mineGames: _developing);
         });
       }
@@ -419,6 +425,12 @@ class _CatalogSectionState extends State<CatalogSection> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: MakeGameCard(state: widget.state!),
+            ),
+          if (_staff && widget.cloud != null)
+            ReviewSection(
+              key: ValueKey('review-${widget.cloud!.token}'),
+              cloud: widget.cloud!,
+              controls: () => mounted ? widget.controls : null,
             ),
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

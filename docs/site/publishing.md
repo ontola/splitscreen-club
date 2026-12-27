@@ -21,7 +21,7 @@ From GitHub Actions a new game adds itself: see [Connect GitHub Actions](#connec
 1. Choose your game, then **Builds**.
 2. Enter a version and platform. Upload a ZIP containing your exported executable and assets, or a standalone executable. Alternatively, import a direct HTTPS URL from S3 or another host. URL imports require the filename; signed URLs must remain valid throughout the import and must not redirect.
 3. Set the executable path relative to the ZIP root, such as `Game.exe` or `Game.app/Contents/MacOS/Game`. For a bare file, use its filename. Add release notes.
-4. After package verification, choose **Use as preview** and [playtest](#playtests) the exact build at real tables, then **Send for review** in the **Review** tab. Once approved, choose **Publish to players**.
+4. After package verification, choose **Use as preview** and [playtest](#playtests) the exact build at real tables, then **Send for review** in the **Review** tab. Once approved, choose **Publish to players**. Every build passes a malware scan before players get it, usually within minutes; the game's first release also needs a look by Splitscreen Club.
 
 Packages may be at most 512 MiB, with at most 2 GiB extracted from a ZIP. Use a ZIP for executables with DLLs, PCK files or other assets. LÖVE packages need a platform runtime registered by Splitscreen Club. Splitscreen Club copies URL imports into its own storage; gamers never depend on an expiring source URL.
 
@@ -76,7 +76,7 @@ message with a link that opens the approval, filled in.
 
 Use `channel: stable` for automated public releases. Until Splitscreen Club has approved
 the game, such a build becomes a preview and goes to review by itself; a newer build
-takes its place while it waits. After approval every stable run goes live. For a game
+takes its place while it waits. After approval every stable run goes live by itself, once its malware scan is clean (the state is `scanning` until then). For a game
 with more platforms, push the others with `--no-review`, so the review keeps
 to one build.
 
@@ -278,4 +278,4 @@ This is a local shelf artwork example. Downloadable catalog packages use the man
 
 Run the [integration checks](/docs/testing) against the package players will download. Evidence from a different operating system or build does not count for this release. Missing checks remain untested.
 
-The integration rating separates smooth play, player personalisation and optional extras. Faces are checked separately from colours and names. Staff review the build and distribution permission before publication; sending a message or submitting a build does not publish it automatically.
+The integration rating separates smooth play, player personalisation and optional extras. Faces are checked separately from colours and names. Before your first release someone at Splitscreen Club plays the build and puts it live or sends it back with a message. Later versions only wait for the malware scan.

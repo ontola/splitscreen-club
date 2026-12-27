@@ -49,6 +49,9 @@ class GameDetailScreen extends StatefulWidget {
   /// The player's Want to play list; no Want to play button without it.
   final AppState? state;
 
+  /// Staff: the decision on a submitted game, in place of the usual buttons.
+  final Widget? review;
+
   /// Opens a page with every game by this developer.
   final ValueChanged<String>? onDeveloper;
 
@@ -70,6 +73,7 @@ class GameDetailScreen extends StatefulWidget {
       this.onManage,
       this.cloud,
       this.state,
+      this.review,
       this.onDeveloper,
       this.browserGames,
       this.browserBlocker = browserHostBlocker,
@@ -159,6 +163,7 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
                   share: widget.share,
                   cloud: widget.cloud,
                   state: widget.state,
+                  review: widget.review,
                   onDeveloper: widget.onDeveloper,
                   onTagSelected: widget.onTagSelected,
                   browserId: _browser[_games[index].id],
@@ -181,6 +186,7 @@ class _GameDetailPage extends StatefulWidget {
       this.onManage,
       this.cloud,
       this.state,
+      this.review,
       this.onDeveloper,
       this.share,
       this.browserId,
@@ -198,6 +204,7 @@ class _GameDetailPage extends StatefulWidget {
   final Future<void> Function(CatalogGame)? onAdd;
   final void Function(CatalogGame)? onManage;
   final CloudApi? cloud;
+  final Widget? review;
   final AppState? state;
   final ValueChanged<String>? onDeveloper;
   final Future<ShareResult> Function(ShareParams)? share;
@@ -350,7 +357,7 @@ class _GameDetailPageState extends State<_GameDetailPage> {
                                   cloud: widget.cloud),
                             ],
                             const SizedBox(height: 16),
-                            _actions(),
+                            widget.review ?? _actions(),
                             if (game.tags.isNotEmpty) ...[
                               const SizedBox(height: 16),
                               Wrap(spacing: 6, runSpacing: 6, children: [

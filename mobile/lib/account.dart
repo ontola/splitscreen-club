@@ -443,33 +443,63 @@ class CloudApi {
     }
   }
 
+  /// The games this account develops, as catalog entries from the developer
+  /// portal, reviewed or not, and whether it also reviews other makers'
+  /// games. Empty when signed out.
+  Future<({List<CatalogGame> games, bool staff})> developerGames() async {
+    if (!signedIn) return (games: const <CatalogGame>[], staff: false);
+    final data = await _send('GET', '/v1/developer/games');
+    final games = data is Map ? data['games'] : null;
+    return (
+      staff: data is Map && data['staff'] == true,
+      games: [
+        if (games is List)
+          for (final game in games)
+            if (game is Map && game['id'] is String)
+              if (CatalogGame.fromJson({
+                if (game['metadata'] is Map) ...game['metadata'] as Map,
+                'id': game['id'],
+                if (game['metadata'] is! Map ||
+                    game['metadata']['title'] is! String)
+                  'title': game['id'],
+                'unreviewed': game['approved'] != true,
+              })
+                  case final entry?)
+                entry
+      ],
+    );
+  }
+
+  /// Staff: games of other makers that wait for a decision.
+  Future<List<SubmittedGame>> submittedGames() async {
+    final data = await _send('GET', '/v1/staff/games');
+    final waiting = data is Map ? data['waiting'] : null;
+    return [
+      if (waiting is List)
+        for (final game in waiting)
+          if (SubmittedGame.fromJson(game) case final entry?) entry
+    ];
+  }
+
+  /// Staff: "test" brings the game to this player's table, "publish" puts
+  /// it in the store (true when it is live now, false when it waits for the
+  /// malware scan) and "return" sends it back with [note].
+  Future<bool> reviewGame(SubmittedGame game, String action,
+      {String note = ''}) async {
+    final data = await _send(
+        'POST', '/v1/staff/games/${Uri.encodeComponent(game.id)}',
+        body: {
+          'action': action,
+          if (note.isNotEmpty) 'note': note,
+          if (action == 'publish') 'builds': game.builds,
+        });
+    return data is Map && data['state'] == 'live';
+  }
+
   /// A one-time link that opens [path] on the website already signed in as
   /// this account, so the browser does not ask for another email code.
   /// Null when there is nothing to hand over (signed out, or the web app,
   /// which shares the website's cookies already).
-  /// The games this account develops, as catalog entries from the developer
-  /// portal, reviewed or not. Empty when signed out.
-  Future<List<CatalogGame>> developerGames() async {
-    if (!signedIn) return const [];
-    final data = await _send('GET', '/v1/developer/games');
-    final games = data is Map ? data['games'] : null;
-    if (games is! List) return const [];
-    return [
-      for (final game in games)
-        if (game is Map && game['id'] is String)
-          if (CatalogGame.fromJson({
-            if (game['metadata'] is Map) ...game['metadata'] as Map,
-            'id': game['id'],
-            if (game['metadata'] is! Map ||
-                game['metadata']['title'] is! String)
-              'title': game['id'],
-            'unreviewed': game['approved'] != true,
-          })
-              case final entry?)
-            entry
-    ];
-  }
-
   Future<Uri?> webHandoff(String path) async {
     if (browserCookies || token == null) return null;
     final data =
@@ -789,4 +819,71 @@ class CloudApi {
         410: 'This QR expired. Scan the lobby QR again.',
         404: 'This QR expired. Scan the lobby QR again.',
       });
+}
+
+/// A game that waits for a staff decision, as `/v1/staff/games` tells it.
+class SubmittedGame {
+  final String id;
+
+  /// Its store page, as players will see it.
+  final CatalogGame game;
+
+  /// The builds this is about: one per platform.
+  final List<String> builds;
+  final Set<String> platforms;
+
+  /// The worst scan result of [builds]: "infected", "waiting", "allowed" or
+  /// "clean"; [found] names what the scanner saw.
+  final String scan;
+  final String? found;
+  final String? contact, repository, notes;
+
+  const SubmittedGame(
+      {required this.id,
+      required this.game,
+      this.builds = const [],
+      this.platforms = const {},
+      this.scan = 'waiting',
+      this.found,
+      this.contact,
+      this.repository,
+      this.notes});
+
+  static SubmittedGame? fromJson(Object? j) {
+    if (j is! Map || j['id'] is! String || j['game'] is! Map) return null;
+    final id = j['id'] as String;
+    final game = CatalogGame.fromJson(
+        {...j['game'] as Map, 'id': id, 'unreviewed': true});
+    if (game == null) return null;
+    final builds = [
+      if (j['builds'] case final List list)
+        for (final b in list)
+          if (b is Map && b['id'] is String) b
+    ];
+    final scans = [
+      for (final b in builds)
+        if (b['scan'] case final Map scan) scan
+    ];
+    Map? worst;
+    for (final state in ['infected', 'waiting', 'allowed', 'clean']) {
+      worst ??= scans.where((s) => s['state'] == state).firstOrNull;
+    }
+    final review = j['review'] is Map ? j['review'] as Map : const {};
+    String? text(Object? value) =>
+        value is String && value.trim().isNotEmpty ? value.trim() : null;
+    return SubmittedGame(
+      id: id,
+      game: game,
+      builds: [for (final b in builds) b['id'] as String],
+      platforms: {
+        for (final b in builds)
+          if (b['platform'] case final String platform) platform
+      },
+      scan: worst?['state']?.toString() ?? 'waiting',
+      found: worst?['state'] == 'infected' ? text(worst?['detail']) : null,
+      contact: text(review['contact']),
+      repository: text(review['repository']),
+      notes: text(review['notes']),
+    );
+  }
 }
