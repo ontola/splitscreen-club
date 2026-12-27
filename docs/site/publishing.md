@@ -21,7 +21,7 @@ From GitHub Actions a new game adds itself: see [Connect GitHub Actions](#connec
 1. Choose your game, then **Builds**.
 2. Enter a version and platform. Upload a ZIP containing your exported executable and assets, or a standalone executable. Alternatively, import a direct HTTPS URL from S3 or another host. URL imports require the filename; signed URLs must remain valid throughout the import and must not redirect.
 3. Set the executable path relative to the ZIP root, such as `Game.exe` or `Game.app/Contents/MacOS/Game`. For a bare file, use its filename. Add release notes.
-4. After package verification, choose **Use as preview** and [playtest](#playtests) the exact build at real tables, then **Send for review** in the **Review** tab. Once approved, choose **Publish to players**. Every build passes a malware scan before players get it, usually within minutes; the game's first release also needs a look by Splitscreen Club.
+4. After package verification, choose **Use as preview** and [playtest](#playtests) the exact build at real tables, then **Send for review** in the **Review** tab. Once approved, choose **Publish to players**. Every build passes a malware scan before players get it, usually within a few hours; the game's first release also needs a look by Splitscreen Club.
 
 Packages may be at most 512 MiB, with at most 2 GiB extracted from a ZIP. Use a ZIP for executables with DLLs, PCK files or other assets. LÖVE packages need a platform runtime registered by Splitscreen Club. Splitscreen Club copies URL imports into its own storage; gamers never depend on an expiring source URL.
 

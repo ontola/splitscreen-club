@@ -181,7 +181,7 @@ text or media anywhere else.
    with a message by email.
 
 Later versions need no review: upload a new build (step 4), choose **Publish to
-players**, and it goes live after a malware scan, usually within minutes. Rolling back is
+players**, and it goes live after a malware scan, usually within a few hours. Rolling back is
 choosing an older build. Details, the API and pricing:
 [Publish a game](/docs/publishing).
 
