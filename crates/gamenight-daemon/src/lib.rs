@@ -301,15 +301,86 @@ fn process_ancestry(pid: u32) -> Vec<u32> {
         }
         CloseHandle(snapshot);
     }
+    ancestry(pid, &parents, process_started)
+}
+
+/// When a running process started, in Windows' own clock (100 ns units).
+#[cfg(windows)]
+fn process_started(pid: u32) -> Option<u64> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, FILETIME},
+        System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    };
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+        let mut times: [FILETIME; 4] = std::mem::zeroed();
+        let [created, exited, kernel, user] = &mut times;
+        let ok = GetProcessTimes(process, created, exited, kernel, user);
+        CloseHandle(process);
+        (ok != 0)
+            .then(|| (u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime))
+    }
+}
+
+/// Follow `parents` up from `pid`. Windows keeps a parent's id after that
+/// parent exits and gives the id to a new process later, so a "parent" that
+/// started after its child is a stranger: the walk ends there. Without that,
+/// the launcher process that an update replaced left its id to a process of
+/// the waiting game, the lobby counted as that game's window, and going back
+/// to the lobby started it (27 December 2026).
+#[cfg(any(windows, test))]
+fn ancestry(
+    pid: u32,
+    parents: &HashMap<u32, u32>,
+    started: impl Fn(u32) -> Option<u64>,
+) -> Vec<u32> {
     let mut chain = vec![pid];
+    let mut child_started = started(pid);
     while let Some(&parent) = parents.get(chain.last().expect("never empty")) {
-        // Parent ids are reused once a parent exits; stop at any loop.
         if parent == 0 || chain.contains(&parent) || chain.len() > 16 {
             break;
         }
+        let parent_started = started(parent);
+        if matches!((parent_started, child_started), (Some(p), Some(c)) if p > c) {
+            break;
+        }
         chain.push(parent);
+        child_started = parent_started;
     }
     chain
+}
+
+#[cfg(test)]
+mod ancestry_tests {
+    use super::*;
+
+    #[test]
+    fn a_reused_parent_id_ends_the_chain() {
+        // room <- daemon <- launcher <- a dead process whose id went to a
+        // console of the waiting game, which hangs under that game (7).
+        let parents = HashMap::from([(1, 2), (2, 3), (3, 4), (4, 7), (7, 2)]);
+        let started = |pid| {
+            Some(match pid {
+                3 => 10,
+                2 => 20,
+                1 => 30,
+                7 => 90,
+                _ => 100,
+            })
+        };
+        assert_eq!(ancestry(1, &parents, started), [1, 2, 3]);
+        // The game's own window still leads to the process the host started.
+        assert_eq!(ancestry(4, &parents, started), [4, 7, 2, 3]);
+    }
+
+    #[test]
+    fn a_process_that_hides_its_start_keeps_its_place() {
+        let parents = HashMap::from([(1, 2), (2, 3)]);
+        assert_eq!(ancestry(1, &parents, |_| None), [1, 2, 3]);
+    }
 }
 
 /// Whether the window in front belongs to `executable`.
