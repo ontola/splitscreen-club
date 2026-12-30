@@ -1033,6 +1033,7 @@ mod night_tests {
         night.handle(Command::SessionFinished { session });
         let fx = tick(&mut night, 11);
         assert!(fx.iter().any(|e| matches!(e, Effect::RoomClosed)));
+        assert!(fx.contains(&Effect::HostIdle), "the host quits too");
         assert!(fx.iter().any(|e| matches!(
             e,
             Effect::ToGame { session: s, command: GameCommand::Dispose, .. } if *s == session
@@ -1041,9 +1042,11 @@ mod night_tests {
         assert!(after.players.is_empty());
         assert!(after.seats.iter().all(|s| s.occupant.is_empty()));
         assert!(after.active_session.is_none());
-        // An empty room stays quietly empty.
+        // An empty room has nothing to close, but a host nobody touched
+        // still quits: a lobby left on screen keeps the computer busy too.
         let fx = tick(&mut night, 200);
         assert!(!fx.iter().any(|e| matches!(e, Effect::RoomClosed)));
+        assert!(fx.contains(&Effect::HostIdle));
         // An update restart keeps counting.
         night.handle(join_cmd("B", None, None));
         tick(&mut night, 120);

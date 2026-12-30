@@ -357,6 +357,10 @@ pub enum Effect {
     /// Nobody touched anything for [`ROOM_CLOSES_AFTER`]: everyone left and
     /// any game stopped. The next person to join starts a new evening.
     RoomClosed,
+    /// Nobody touched anything for [`ROOM_CLOSES_AFTER`], whether or not
+    /// anyone had joined: the host should quit, so a forgotten window does
+    /// not keep the screen (and the computer) busy all night.
+    HostIdle,
     /// Tell the lobby game whether it currently has the couch's attention.
     /// See `ServerMessage::LobbyFocus`.
     LobbyFocus { game: GameId, active: bool },
@@ -767,6 +771,7 @@ impl GameNight {
                 if self.quiet >= ROOM_CLOSES_AFTER {
                     self.quiet = std::time::Duration::ZERO;
                     self.close_room(&mut fx);
+                    fx.push(Effect::HostIdle);
                 }
             }
             Command::GameConnected { game } => {
