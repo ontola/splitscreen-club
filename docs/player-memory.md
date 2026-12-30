@@ -17,8 +17,12 @@ guests. Remembering is per installation, separate from saved game preferences
 and account sign-in. In the controller QR confirmation, the first-player default
 is explained and can be declined by unchecking Remember me.
 
-On host startup, the main profile and remembered guests wait at the pickup door,
-with the main profile listed first. A controller must still collect a profile:
+On host startup, the main profile and remembered guests wait at the pickup doors.
+The room has three doors and shows the last three profiles: those last on a seat,
+last to come by code, or last to leave. A profile whose player leaves in the room
+(the exit, being thrown out, a swap at the door, 30 quiet minutes) waits there again
+at once, remembered or not, until the room closes; its phone counts as out of the
+room. Leaving on the phone itself does not bring the profile back. A controller must still collect a profile:
 the main profile is never handed to a seat automatically, because whoever holds
 the first controller is not necessarily the main player. The phone of a
 waiting profile lists the room's free players instead, so its owner can tap the

@@ -505,6 +505,10 @@ impl Bridge {
             waiting: Arc::new(Mutex::new(serde_json::json!({}))),
         })
     }
+    /// Poll now: something changed that the lobby waits for.
+    pub(crate) fn poll_now(&self) {
+        self.refresh.notify_one();
+    }
     pub fn origin(&self) -> &str {
         &self.origin
     }

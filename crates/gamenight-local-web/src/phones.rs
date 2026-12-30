@@ -61,6 +61,42 @@ fn abandoned(
     leaving
 }
 
+/// Players who left the party since the last look (`seated`: the linked ones
+/// then) free their profile for the doors, so it can be picked up again at
+/// once (Joep, 29 December 2026). In a cloud room the cloud does that when it
+/// hears about the seats: tell it now instead of at the next heartbeat.
+fn free_profiles(state: &SharedState, seated: &mut Vec<PlayerId>, present: &[PlayerId]) {
+    let mut local = state.lock().unwrap();
+    let left: Vec<_> = seated
+        .iter()
+        .filter(|p| !present.contains(p))
+        .copied()
+        .collect();
+    *seated = local
+        .bindings
+        .values()
+        .filter(|p| present.contains(p))
+        .copied()
+        .collect();
+    if left.is_empty() {
+        return;
+    }
+    if let Some(cloud) = &local.cloud {
+        cloud.poll_now();
+        return;
+    }
+    let profiles: Vec<_> = local
+        .bindings
+        .iter()
+        .filter(|(_, p)| left.contains(p))
+        .map(|(id, _)| id.clone())
+        .collect();
+    for id in profiles {
+        local.bindings.remove(&id);
+        local.local_room.returned(&id);
+    }
+}
+
 /// Compares bindings with the party once a second and corrects the daemon
 /// when they differ. Comparing against the party, not the last send, also
 /// covers a restarted daemon.
@@ -68,10 +104,12 @@ pub async fn watch(state: SharedState) {
     let hub = state.lock().unwrap().companions.clone();
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     let mut gone = std::collections::HashMap::new();
+    let mut seated = vec![];
     loop {
         tick.tick().await;
         let Some(party) = hub.party() else { continue };
         let present: Vec<_> = party.players.iter().map(|p| p.id).collect();
+        free_profiles(&state, &mut seated, &present);
         for player in abandoned(&state, &present, &mut gone) {
             tracing::info!(?player, "phone left the room, its player leaves the party");
             remove(&state, player).await;
@@ -185,5 +223,25 @@ mod tests {
         *gone.get_mut(&player).unwrap() -= PHONE_GONE;
         assert_eq!(abandoned(&state, &party, &mut gone), vec![player]);
         assert!(state.lock().unwrap().phone_players.is_empty());
+    }
+
+    #[test]
+    fn a_profile_whose_player_leaves_waits_at_the_doors_again() {
+        let state = std::sync::Arc::new(std::sync::Mutex::new(crate::ServerState::new(
+            "127.0.0.1:1".into(),
+        )));
+        let (a, b) = (
+            PlayerId(uuid::Uuid::new_v4()),
+            PlayerId(uuid::Uuid::new_v4()),
+        );
+        let mut seated = vec![];
+        state.lock().unwrap().bindings = [("alice".to_string(), a), ("bob".to_string(), b)].into();
+        free_profiles(&state, &mut seated, &[a, b]);
+        assert!(!state.lock().unwrap().local_room.waiting("alice"));
+        free_profiles(&state, &mut seated, &[b]);
+        let local = state.lock().unwrap();
+        assert!(local.local_room.waiting("alice"));
+        assert!(!local.bindings.contains_key("alice"));
+        assert!(local.bindings.contains_key("bob") && !local.local_room.waiting("bob"));
     }
 }

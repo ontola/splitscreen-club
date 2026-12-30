@@ -54,6 +54,12 @@ impl Room {
             (uuid::Uuid::new_v4().to_string(), now() + 86400),
         );
     }
+    /// Its player left the room: it waits at the doors again, as the newest.
+    pub fn returned(&mut self, profile: &str) {
+        self.restore(profile);
+        self.arrivals.insert(profile.into(), self.next_arrival);
+        self.next_arrival += 1;
+    }
     pub fn waiting(&self, profile: &str) -> bool {
         self.pending
             .get(profile)
