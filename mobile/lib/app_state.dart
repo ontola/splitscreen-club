@@ -155,6 +155,29 @@ class AppState extends ChangeNotifier {
   /// What the room gives this phone now: a game's screen or the lobby's pad.
   Companion? _screen;
 
+  /// The play [_screen] belongs to, and since when the room no longer
+  /// offers it.
+  String? _screenPlay;
+  DateTime? _screenGoneAt;
+  static const screenGrace = Duration(seconds: 15);
+
+  /// Shows what the hosted room offers. A game's page that is missing while
+  /// that same play goes on stays a moment: the host's line to the cloud
+  /// dropped, and removing the page would load it again when it is back.
+  void _showHostedScreen(Companion? next) {
+    final play = currentPlay;
+    if (next == null &&
+        companion != null &&
+        play?.game == companion!.game &&
+        play?.key == _screenPlay) {
+      final goneAt = _screenGoneAt ??= clock();
+      if (clock().difference(goneAt) < screenGrace) return;
+    }
+    _screen = next;
+    _screenPlay = play?.key;
+    _screenGoneAt = null;
+  }
+
   @visibleForTesting
   set phoneScreen(Companion? screen) => _screen = screen;
 
@@ -702,7 +725,12 @@ class AppState extends ChangeNotifier {
         // latest drawing so the character matches what is on screen.
         if (!wasLinked) unawaited(pushProfile());
       }
-      _screen = next.linked ? await api.companion(profileId) : null;
+      // In a hosted room only that room says what this phone shows. Both
+      // answering took the game's page away and loaded it again every check.
+      if (!inHostedRoom) {
+        final screen = next.linked ? await api.companion(profileId) : null;
+        if (!inHostedRoom) _screen = screen;
+      }
     } on ApiError catch (e) {
       // A remembered GameNight PC off this Wi-Fi says nothing about a
       // hosted room that works over the internet.
@@ -1282,7 +1310,7 @@ class AppState extends ChangeNotifier {
               throw const ApiError('Invalid phone screen address.', 422);
             }
           }
-          _screen = next;
+          _showHostedScreen(next);
         } on GuestRoomExpired catch (e) {
           await _forgetGuestRoom();
           sessionError = e.message;

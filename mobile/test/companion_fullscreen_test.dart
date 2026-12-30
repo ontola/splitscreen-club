@@ -316,6 +316,101 @@ void main() {
     state.dispose();
   });
 
+  testWidgets('the phone page loads once while the room keeps playing',
+      (tester) async {
+    // A phone that also remembers a Splitscreen Club PC on this Wi-Fi, where
+    // it is not linked: that PC's answer says nothing about the online room.
+    SharedPreferences.setMockInitialValues({
+      'cloud_token': 'test-only',
+      'hosted_room': true,
+      'host': 'http://192.168.1.20:7913',
+    });
+    String? game = 'goose-trail';
+    Map<String, dynamic>? phone = {
+      'game': 'goose-trail',
+      'title': 'Goose Trail',
+      'url': '/v1/companion/a/index.html'
+    };
+    final state = AppState(await SharedPreferences.getInstance(),
+        apiFactory: (base) => GameNightApi(base,
+            client: MockClient((_) async => http.Response('{}', 200))),
+        cloud: CloudApi(
+            client: MockClient((request) async => http.Response(
+                jsonEncode(request.url.path == '/v1/rooms/companion'
+                    ? phone ?? {'game': null}
+                    : {
+                        'status': 'connected',
+                        'room_code': 'TEST42',
+                        'players': 2,
+                        'fresh': true,
+                        'discovery': {
+                          'current': game,
+                          if (game != null)
+                            'session': {
+                              'id': 's1',
+                              'game': game,
+                              'phase': 'running'
+                            },
+                          'games': [],
+                          'playlist': {'entries': []}
+                        }
+                      }),
+                200))));
+    final platform = PhonePlatform();
+    WebViewPlatform.instance = platform;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var now = DateTime(2026, 12, 29, 16);
+    state.clock = () => now;
+    // One background check, as every 4 seconds, drawing between its parts.
+    Future<void> poll() async {
+      now = now.add(const Duration(seconds: 4));
+      await state.refreshSession();
+      await tester.pump();
+      await state.refreshHostedRoom();
+      await tester.pump();
+    }
+
+    await state.refreshHostedRoom();
+    await tester.pumpWidget(GameNightApp(state: state));
+    await tester.pumpAndSettle();
+    expect(platform.loads, hasLength(1));
+    for (var i = 0; i < 5; i++) {
+      await poll();
+    }
+    expect(platform.loads, hasLength(1),
+        reason: 'The PC on the Wi-Fi must not take the page away');
+
+    // The host's line to the cloud drops and comes back: same page.
+    final page = phone;
+    phone = null;
+    await poll();
+    await poll();
+    phone = page;
+    await poll();
+    expect(platform.loads, hasLength(1));
+    expect(state.companionFullscreen, isTrue);
+
+    // Gone for good, though the game still runs.
+    phone = null;
+    for (var i = 0; i < 6; i++) {
+      await poll();
+    }
+    expect(state.companion, isNull);
+
+    // The end of the game takes the page away at once.
+    phone = page;
+    await poll();
+    expect(state.companion, isNotNull);
+    phone = null;
+    game = null;
+    await poll();
+    expect(state.companion, isNull);
+    await tester.pumpWidget(const SizedBox());
+    state.dispose();
+  });
+
   testWidgets("the lobby's pad sits under the room page", (tester) async {
     SharedPreferences.setMockInitialValues(
         {'cloud_token': 'test-only', 'hosted_room': true});
