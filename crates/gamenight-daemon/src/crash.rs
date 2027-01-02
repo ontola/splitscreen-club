@@ -2,7 +2,7 @@
 //!
 //! The daemon only writes a small file when it panics; the launcher, which
 //! outlives it, sends the files to the cloud's `/v1/reports` (which redacts
-//! them again and copies them to Sentry). A crash that runs no Rust code, such
+//! them again and copies them to GlitchTip). A crash that runs no Rust code, such
 //! as an abort or an access violation, is recorded by the launcher from the
 //! exit status. A report that cannot be sent waits for the next start.
 //!

@@ -141,8 +141,8 @@ class ReportService {
 
   /// [redact] for a stack trace, but frames in the app's own script keep
   /// their position (`app:///main.dart.js:line:column`). The server turns
-  /// those into a stack trace that Sentry maps back to Dart code with the
-  /// published source map. Other lines are redacted as usual.
+  /// those into a stack trace that GlitchTip maps back to Dart code with the
+  /// source map mobile.yml uploads. Other lines are redacted as usual.
   static String redactStack(String stack) => stack.split('\n').map((line) {
         final m = _scriptFrame.firstMatch(line);
         if (m == null) return redact(line);
